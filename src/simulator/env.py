@@ -80,10 +80,14 @@ class CRBattleEnv(gym.Env):
         obs_noise=None,
         with_units: bool = False,
         critic_tier=None,
+        card_names: list[str] | None = None,
     ):
         super().__init__()
         self.cards = cards
-        self.card_index = {name: i for i, name in enumerate(cards)}
+        # A network knows a card by its number. One that comes from a checkpoint
+        # must get the numbers it was trained with (the checkpoint's
+        # `card_names`): the card table's own order shifts with every new card.
+        self.card_index = {name: i for i, name in enumerate(card_names or cards)}
         self.arena = arena
         self.deck_bottom = deck_bottom
         self.deck_top = deck_top

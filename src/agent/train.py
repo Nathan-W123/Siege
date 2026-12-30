@@ -283,7 +283,8 @@ def train_exploiter(
                            regulation=stage.match_time, opponent=opponent,
                            tier=tier,
                            with_units=getattr(net.config, "use_set_encoder", False),
-                           critic_tier=getattr(net.config, "critic_tier", None))
+                           critic_tier=getattr(net.config, "critic_tier", None),
+                           card_names=card_names)
 
     envs = SyncVecEnv([env_fn for _ in range(n_envs)])
     obs, masks = envs.reset(seed=seed)
@@ -373,7 +374,8 @@ def train_stage(
                                regulation=stage.match_time, setup_fn=setup_fn,
                                tier=tier, obs_noise=noise,
                                with_units=getattr(net.config, "use_set_encoder", False),
-                               critic_tier=getattr(net.config, "critic_tier", None))
+                               critic_tier=getattr(net.config, "critic_tier", None),
+                               card_names=card_names)
 
         return env_fn
 

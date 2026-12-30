@@ -128,7 +128,7 @@ class SimulationSource(_ThreadedSource):
                       if self.opponent_name in catalog.decks else self.deck_name, rng=rng)
         env = CRBattleEnv(cards, arena, deck, list(deck),
                           opponent=BotOpponent(bot), tier=net.config.tier,
-                          with_units=net.config.use_set_encoder)
+                          with_units=net.config.use_set_encoder, card_names=card_names)
 
         probe = NetworkProbe(net, graph).attach()
         # Weights are frozen during play, so movement is zero forever and the
@@ -230,7 +230,7 @@ class TrainingSource(_ThreadedSource):
                           deck_name=self.deck_name, rng=rng)
             return CRBattleEnv(cards, arena, deck, list(deck),
                                opponent=BotOpponent(bot), tier=net.config.tier,
-                               with_units=net.config.use_set_encoder)
+                               with_units=net.config.use_set_encoder, card_names=card_names)
 
         envs = SyncVecEnv([env_fn for _ in range(self.n_envs)])
         obs, masks = envs.reset(seed=self.seed)

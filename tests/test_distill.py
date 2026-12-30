@@ -289,40 +289,56 @@ def test_zero_lambda_is_plain_ppo():
 # ------------------------------------------------------------- the whole loop
 
 
-def test_with_noise_on_the_teacher_is_asked_about_the_real_arena(
-        cards, arena, monkeypatch, tmp_path):
-    """The student trains on what a camera would report. A teacher asked about
-    that same picture would teach it to believe the errors."""
+@pytest.fixture
+def one_rollout(cards, arena, monkeypatch, tmp_path):
+    """Runs one round of `distill_stage` and gives what it would learn from."""
     from src.agent import distill
     from src.decks.catalog import DeckCatalog
-    from src.simulator.constants import CardType
     from src.training.config import load_training_config
     from src.training.curriculum import load_curriculum
 
-    config = load_training_config()
-    config.raw["obs_noise"] = {"p_miss": 1.0, "own_units": True}
-    stage = next(s for s in load_curriculum() if s.name == "my_deck")
-    catalog = DeckCatalog()
-    teacher = make_network(len(cards), dict(_SMALL, tier="full"))
-    student = student_from_teacher(teacher)
-    seen = {}
+    def run(card_names, **noise):
+        config = load_training_config()
+        config.raw["obs_noise"] = noise
+        stage = next(s for s in load_curriculum() if s.name == "my_deck")
+        teacher = make_network(len(cards), dict(_SMALL, tier="full"))
+        seen = {}
 
-    def capture(student, teacher, optimizer, buffer, teacher_obs, *args):
-        seen["student"] = buffer.obs["spatial"].copy()
-        seen["teacher"] = teacher_obs.spatial.copy()
-        return {"distill_kl": 0.0, "kl_masked_frac": 0.0, "entropy": 0.0}
+        def capture(student, teacher, optimizer, buffer, teacher_obs, *args):
+            seen.update(student=buffer.obs["spatial"].copy(), cards=buffer.obs["cards"].copy(),
+                        teacher=teacher_obs.spatial.copy() if noise else None)
+            return {"distill_kl": 0.0, "kl_masked_frac": 0.0, "entropy": 0.0}
 
-    monkeypatch.setattr(distill, "distill_update", capture)
-    monkeypatch.chdir(tmp_path)          # it writes its opponent pool to the cwd
-    end = distill.distill_stage(
-        student, teacher, None, stage, card_names=list(cards), catalog=catalog,
-        arena=arena, cards=cards, training_cfg=config,
-        ppo_cfg=PPOConfig(n_steps=60), distill_cfg=DistillConfig(),
-        run_dir=tmp_path / "runs" / "t", global_step=1000, step_budget=60,
-        n_envs=1, seed=0)
+        monkeypatch.setattr(distill, "distill_update", capture)
+        monkeypatch.chdir(tmp_path)          # it writes its opponent pool to the cwd
+        seen["end"] = distill.distill_stage(
+            student_from_teacher(teacher), teacher, None, stage, card_names=card_names,
+            catalog=DeckCatalog(), arena=arena, cards=cards, training_cfg=config,
+            ppo_cfg=PPOConfig(n_steps=60), distill_cfg=DistillConfig(),
+            run_dir=tmp_path / "runs" / "t", global_step=1000, step_budget=60,
+            n_envs=1, seed=0)
+        return seen
 
-    assert end == 1060
+    return run
+
+
+def test_with_noise_on_the_teacher_is_asked_about_the_real_arena(cards, one_rollout, tmp_path):
+    """The student trains on what a camera would report. A teacher asked about
+    that same picture would teach it to believe the errors."""
+    seen = one_rollout(list(cards), p_miss=1.0, own_units=True)
+    assert seen["end"] == 1060
     troops = slice(0, 4)
     assert not seen["student"][:, :, troops].any(), "every unit is missed"
     assert seen["teacher"][:, :, troops].any(), "and the teacher still sees them"
     assert (tmp_path / "checkpoints" / "t" / "pool").exists()
+
+
+def test_cards_keep_the_numbers_the_checkpoint_gave_them(cards, one_rollout):
+    """The card table grows, and then its order is no longer the one a
+    checkpoint learned. Live play goes by the checkpoint's own list."""
+    from src.decks.catalog import DeckCatalog
+
+    learned = sorted(cards, reverse=True)
+    seen = one_rollout(learned)
+    deck = {c.name for c in DeckCatalog().resolve("my_deck")}
+    assert {learned[i] for i in np.unique(seen["cards"]).astype(int)} <= deck
