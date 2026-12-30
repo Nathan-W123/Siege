@@ -126,6 +126,19 @@ def test_a_capture_that_fails_does_not_end_enrolling(config, monkeypatch, capsys
     assert capsys.readouterr().out.count("client area is empty") == 2
 
 
+def test_enrolling_goes_on_with_what_it_has_when_the_game_was_closed(config, monkeypatch):
+    device = _Recording(_match([DECK[:4], DECK[4:]]), monkeypatch)
+    show = device.screenshot
+
+    def closed():
+        if device.shown == 4 + 2 * 3:       # the lobby and both hands
+            raise RuntimeError("No visible window titled 'Clash Royale'.")
+        return show()
+
+    device.screenshot = closed
+    cli.enroll_hand(config, device, lambda q, names=iter(DECK): next(names))
+
+
 def test_a_name_outside_the_deck_is_asked_again(config, monkeypatch, capsys):
     device = _Recording(_match([DECK[:4], DECK[4:]]), monkeypatch)
     answers = iter(["nonsense", "9", *DECK])

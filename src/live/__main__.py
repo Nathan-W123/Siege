@@ -70,7 +70,8 @@ def _diagnose_arena(reader, image, homography, out_path: Path) -> None:
     print(f"What was found in the arena -> {out_path}\n"
           "Its thin lines must lie on the seams between the floor tiles, the river "
           "must fill the two rows in the middle, and every princess tower that still "
-          "stands must be listed above with its health. If not, run --calibrate.")
+          "stands must be listed above with its health. (A king shows no bar until "
+          "he is hit or wakes up.) If not, run --calibrate.")
 
 
 def calibrate(config: LiveConfig, device: LiveDevice, captures: int = 8) -> None:
@@ -159,15 +160,17 @@ def enroll_hand(config: LiveConfig, device: LiveDevice, ask=input) -> None:
 
 def _watch_hand(config: LiveConfig, device: LiveDevice):
     """(the hand's part of one capture a second, for one match; the slots in it)"""
-    strips, slots, size, box, last_seen = [], [], None, None, None
+    strips, slots, size, box, last_seen, failed = [], [], None, None, None, 0
     try:
-        while True:
+        while failed < 10:
             try:
                 image, now = device.screenshot(), time.monotonic()
             except (RuntimeError, OSError) as error:    # minimised for a moment
                 print(f"No capture: {error}")
+                failed += 1
                 time.sleep(1.0)
                 continue
+            failed = 0
             if match_on_screen(config, image, already=last_seen is not None):
                 last_seen = now
                 if size is None:
