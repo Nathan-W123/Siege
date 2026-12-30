@@ -1,12 +1,13 @@
 import numpy as np
+import pytest
 
 from src.bots.archetypes import RusherBot
-from src.bots.base import affordable_slots
+from src.bots.base import affordable_slots, best_spell_action
 from src.bots.champion import ChampionBot, RandomBot
 from src.bots.registry import get_bot
 from src.decks.catalog import DeckCatalog
 from src.simulator.constants import Side
-from tests.conftest import make_engine
+from tests.conftest import make_engine, spawn_unit
 
 
 def test_champion_bot_returns_legal_action(cards, arena):
@@ -48,3 +49,19 @@ def test_affordable_slots_respects_elixir(cards, arena, rng):
     player.elixir = 2.0
     slots = affordable_slots(player)
     assert all(player.hand[s].cost <= 2 for s in slots)
+
+
+@pytest.mark.parametrize("side", [Side.BOTTOM, Side.TOP])
+def test_bots_send_the_log_from_their_own_ground(cards, arena, side):
+    """Goblins just over the river: The Log cannot be dropped on them, but it can roll there."""
+    engine = make_engine(cards, arena, deck=[cards["log"]] * 8)
+    engine.players[side].elixir = 10.0
+    y = 18.5 if side == Side.BOTTOM else arena.height - 18.5
+    for x in (2.0, 2.5, 3.0, 3.5, 4.0, 4.5):
+        spawn_unit(engine, cards["goblins"], side.other, x, y)
+    action = best_spell_action(engine, side, min_value=1.0)
+    assert action is not None
+    engine.play_card(side, action.slot, action.x, action.y)
+    engine.tick()
+    engine.tick()
+    assert not engine.units_of(side.other)

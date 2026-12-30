@@ -19,7 +19,7 @@ from src.simulator import (
     targeting,
 )
 from src.simulator.cards import ArenaConfig, CardStats, load_cards
-from src.simulator.constants import TIME_EPS, CardType, MatchResult, Side
+from src.simulator.constants import POCKET_DEPTH, TIME_EPS, CardType, MatchResult, Side
 from src.simulator.entities import PendingSpell, Tower, Unit
 from src.simulator.player import PlayerState
 
@@ -123,7 +123,7 @@ class BattleEngine:
             return False
         if self.lanes == "right" and x < a.width / 2:
             return False  # single-lane curriculum: left half closed entirely
-        if card.type == CardType.SPELL:
+        if card.type == CardType.SPELL and not card.own_ground:
             return True
         if card.deploy_anywhere:
             # Miner/Goblin Drill tunnel: the whole board is legal, which is
@@ -138,16 +138,14 @@ class BattleEngine:
             return True
         if card.type == CardType.BUILDING:
             return False
-        # Troop in enemy territory: only in an unlocked pocket, up to the
-        # enemy princess-tower line.
+        # Troop in enemy territory: only in an unlocked pocket.
         lane = "left" if x < a.width / 2 else "right"
         if self.lanes == "right" and lane == "left":
             return False
         if not self.pocket_unlocked(side, lane):
             return False
-        princess_y = a.princess_left_pos[1]
-        limit = a.height - princess_y  # enemy princess row from bottom's view
-        return y <= limit if side == Side.BOTTOM else y >= a.height - limit
+        behind_river = y - a.river_y_max if side == Side.BOTTOM else a.river_y_min - y
+        return behind_river < POCKET_DEPTH
 
     # ------------------------------------------------------------- actions
 
@@ -161,19 +159,23 @@ class BattleEngine:
         events: list[dict] = [{"type": "deploy", "side": side, "card": card.name,
                                "cost": card.cost, "x": x, "y": y}]
         if card.type == CardType.SPELL:
-            ticks = spell_effects.total_ticks(card.name)
-            zone_until = (self.time + card.spell_delay + spell_effects.RAGE_DURATION
-                          if card.name == "rage" else 0.0)
-            self.spells.append(PendingSpell(
-                side=side, x=x, y=y, radius=card.spell_radius, damage=card.spell_damage,
-                tower_multiplier=card.tower_multiplier,
-                resolve_at=self.time + card.spell_delay, card_name=card.name,
-                ticks_left=ticks, zone_until=zone_until))
+            self.spells.append(self.cast(side, card, x, y))
             return events
         spawned = self.spawn_units(card, side, x, y, card.count)
         for u in spawned:
             events.append({"type": "spawn", "side": side, "card": card.name, "unit_id": u.id})
         return events
+
+    def cast(self, side: Side, card: CardStats, x: float, y: float) -> PendingSpell:
+        """The spell `card` becomes when it is played at (x, y) now."""
+        zone_until = (self.time + card.spell_delay + spell_effects.RAGE_DURATION
+                      if card.name == "rage" else 0.0)
+        return PendingSpell(
+            side=side, x=x, y=y, radius=card.spell_radius, damage=card.spell_damage,
+            tower_multiplier=card.tower_multiplier,
+            resolve_at=self.time + card.spell_delay, card_name=card.name,
+            ticks_left=spell_effects.total_ticks(card.name), zone_until=zone_until,
+            roll_range=card.roll_range)
 
     def spawn_units(
         self,

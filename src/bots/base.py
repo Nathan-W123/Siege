@@ -4,8 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
-import numpy as np
-
 from src.simulator.cards import CardStats
 from src.simulator.constants import CardType, Side
 from src.simulator.engine import BattleEngine
@@ -78,21 +76,38 @@ def spell_value(engine: BattleEngine, side: Side, card: CardStats, x: float, y: 
     if card.type != CardType.SPELL:
         return 0.0
     score = 0.0
-    r = card.spell_radius
+    cast = engine.cast(side, card, x, y)
     for u in enemy_units(engine, side):
-        if np.hypot(u.x - x, u.y - y) <= r + u.radius:
+        if cast.hits(u):
             if card.spell_damage >= u.hp:
                 score += u.elixir_value
             elif card.spell_damage >= 0.5 * u.hp:
                 score += 0.5 * u.elixir_value
     tower_chip = card.spell_damage * card.tower_multiplier
     for t in engine.towers_of(side.other):
-        if np.hypot(t.x - x, t.y - y) <= r + t.radius:
+        if cast.hits(t):
             if tower_chip >= t.hp:
                 score += 10.0  # finisher
             elif tower_chip >= 80.0:
                 score += 1.0
     return score
+
+
+def spell_tap(engine: BattleEngine, side: Side, card: CardStats,
+              x: float, y: float) -> tuple[float, float]:
+    """Where to put a spell that is to hit (x, y).
+
+    Right there, except for The Log and its like: they land on our own ground,
+    and one that rolls starts a little in front of its target, so that it also
+    takes what stands around it.
+    """
+    if not card.own_ground:
+        return x, y
+    a = engine.arena
+    lead = 2.0 if card.roll_range else 0.0
+    if side == Side.BOTTOM:
+        return x, max(min(y - lead, a.river_y_min - 1.0), 0.5)
+    return x, min(max(y + lead, a.river_y_max + 1.0), a.height - 0.5)
 
 
 def best_spell_action(
@@ -109,16 +124,13 @@ def best_spell_action(
             continue
         # A spell must beat its own cost, not just the caller's floor.
         threshold = max(best_score, card.cost + 0.5)
-        for u in threat_units(engine, side) or enemy_units(engine, side):
-            score = spell_value(engine, side, card, u.x, u.y)
-            if score > threshold:
+        for target in (*(threat_units(engine, side) or enemy_units(engine, side)),
+                       *alive_princesses(engine, side.other)):
+            x, y = spell_tap(engine, side, card, target.x, target.y)
+            score = spell_value(engine, side, card, x, y)
+            if score > threshold and engine.legal_deploy(side, card, x, y):
                 best_score = threshold = score
-                best = Action(slot, u.x, u.y)
-        for t in alive_princesses(engine, side.other):
-            score = spell_value(engine, side, card, t.x, t.y)
-            if score > threshold:
-                best_score = threshold = score
-                best = Action(slot, t.x, t.y)
+                best = Action(slot, x, y)
     return best
 
 

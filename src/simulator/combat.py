@@ -75,10 +75,10 @@ def resolve_spell(
     enemy_towers: list[Tower],
     events: list[dict],
 ) -> None:
-    """Area damage to all enemy units and towers in radius (reduced vs towers)."""
+    """Damage to every enemy unit and tower the spell covers (reduced vs towers)."""
     for e in enemy_units:
-        if e.hp > 0 and dist(spell.x, spell.y, e.x, e.y) <= spell.radius + e.radius:
+        if e.hp > 0 and spell.hits(e):
             damage_unit(e, spell.damage, events)
     for t in enemy_towers:
-        if t.hp > 0 and dist(spell.x, spell.y, t.x, t.y) <= spell.radius + t.radius:
+        if t.hp > 0 and spell.hits(t):
             damage_tower(t, spell.damage * spell.tower_multiplier, events)

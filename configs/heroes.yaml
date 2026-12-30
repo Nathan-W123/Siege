@@ -327,9 +327,11 @@ hero_barbarian_barrel:
   cost: 2
   is_hero: true
   spell_damage: 100
-  spell_radius: 2.5
+  spell_radius: 1.3
   spell_delay: 0.5
   tower_multiplier: 0.35
+  own_ground: true
+  roll_range: 4.5
   ability: dash
   ability_charge: 18.0
   ability_damage: 120

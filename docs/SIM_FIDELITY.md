@@ -77,6 +77,22 @@ clips its own push.
 entire reason those cards exist, and it changes the action mask, so it
 affects the policy directly rather than only the simulation.
 
+### The Log, Barbarian Barrel, Royal Delivery — only from our own ground
+
+These three spells may only land where a troop may (`own_ground`), and the
+first two roll forward from there in a lane (`roll_range`), hitting what
+stands on the ground and nothing that flies. They used to be circles thrown
+anywhere, so a policy learned to drop The Log on the enemy tower: a tap that
+the real game refuses.
+
+The ground behind a fallen princess tower was too deep as well. Recordings
+of the game show it open for four tiles behind the river
+(`constants.POCKET_DEPTH`), not up to the tower's own row.
+
+*Simplified:* the whole lane is hit at once instead of over the three seconds
+the roll takes, nothing is pushed back, and the barrel's Barbarian does not
+climb out.
+
 ### Pathing — steer around bodies
 
 Straight-line movement plus reject-on-overlap meant a unit that walked into

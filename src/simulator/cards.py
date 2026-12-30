@@ -62,7 +62,13 @@ class CardStats:
     deploy_anywhere: bool = False
     # Spell fields
     spell_damage: float = 0.0
-    spell_radius: float = 0.0
+    spell_radius: float = 0.0     # a rolling spell: half the width of its lane
+    #   own_ground   The Log, Barbarian Barrel, Royal Delivery: may only land
+    #                where a troop may be placed.
+    #   roll_range   The Log, Barbarian Barrel: tiles they roll forward from
+    #                there. They hit what stands in the lane, never flyers.
+    own_ground: bool = False
+    roll_range: float = 0.0
     spell_delay: float = 0.0
     tower_multiplier: float = 1.0
     stun_duration: float = 0.0    # zap/lightning: brief stun that resets wind-ups

@@ -71,6 +71,37 @@ def test_spell_kills_units_full_damage(cards, arena):
     assert deaths[0]["value"] == pytest.approx(cards["goblins"].cost / cards["goblins"].count)
 
 
+@pytest.mark.parametrize("side", [Side.BOTTOM, Side.TOP])
+def test_the_log_rolls_forward_through_its_lane(cards, arena, side):
+    log = cards["log"]
+    eng = make_engine(cards, arena, deck=[log] * 8)
+    forward = 1 if side == Side.BOTTOM else -1
+    start = 10.0 if side == Side.BOTTOM else arena.height - 10.0
+
+    def standing(dx, ahead, flying=False):
+        return spawn_unit(eng, dummy_stats(flying=flying), side.other, 9.0 + dx, start + forward * ahead)
+
+    hit = [standing(0.0, 0.0), standing(2.0, 5.0), standing(-2.0, 10.0)]
+    missed = [standing(0.0, -2.0), standing(3.5, 5.0), standing(0.0, 11.5),
+              standing(0.0, 5.0, flying=True)]
+    spell = eng.cast(side, log, 9.0, start)
+    combat.resolve_spell(spell, eng.units_of(side.other), eng.towers_of(side.other), [])
+    assert [u.hp for u in hit] == [1_000_000.0 - log.spell_damage] * 3
+    assert [u.hp for u in missed] == [1_000_000.0] * 4
+
+
+def test_the_log_reaches_the_princess_tower_from_the_bridge(cards, arena):
+    log = cards["log"]
+    eng = make_engine(cards, arena, deck=[log] * 8)
+    tower = next(t for t in eng.towers if t.side == Side.TOP and t.kind == "princess_left")
+    with pytest.raises(ValueError, match="illegal deploy"):
+        eng.play_card(Side.BOTTOM, 0, tower.x, tower.y)
+    eng.play_card(Side.BOTTOM, 0, tower.x, 14.5)
+    eng.tick()
+    eng.tick()
+    assert tower.hp == pytest.approx(tower.stats.hp - log.spell_damage * log.tower_multiplier)
+
+
 def test_death_event_elixir_ledger(cards, arena):
     eng = make_engine(cards, arena)
     knight = spawn_unit(eng, cards["knight"], Side.TOP, 9.0, 20.0)

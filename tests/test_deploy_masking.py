@@ -63,11 +63,10 @@ def test_building_mask_own_half_even_with_pocket(cards, arena):
     assert rows_of(masks["place"][b_slot]) == set(range(7))
     troop_rows = rows_of(masks["place"][t_slot])
     assert troop_rows > set(range(7))  # pocket rows unlocked for troops
-    # Pocket only on the left lane (cols with x<9) and up to the princess row.
+    # The four tiles behind the river, y = 17 to 21: of the cells' middles only y = 19, row 9.
     pocket_cells = np.flatnonzero(masks["place"][t_slot])
-    pocket = [(c // PLACE_COLS, c % PLACE_COLS) for c in pocket_cells if c // PLACE_COLS > 7]
-    assert pocket and all(col <= 3 for _, col in pocket)
-    assert all(row <= 12 for row, _ in pocket)  # princess line y=25.5 -> row 12
+    pocket = {(c // PLACE_COLS, c % PLACE_COLS) for c in pocket_cells if c // PLACE_COLS > 7}
+    assert pocket == {(9, col) for col in range(4)}  # the fallen tower's half only
 
 
 def test_perspective_flip_mask_for_top(cards, arena):
@@ -123,3 +122,21 @@ def test_only_cards_that_tunnel_may_go_anywhere(cards, arena, hand):
     for slot, name in enumerate(hand):
         tunnels = name in ("miner", "goblin_drill")
         assert rows_of(place[slot]) == set(range(16 if tunnels else 7)), name
+
+
+@pytest.mark.parametrize("side", [Side.BOTTOM, Side.TOP])
+def test_the_log_lands_only_where_a_troop_could(cards, arena, side):
+    env = make_env(cards, arena)
+    env.reset(seed=0)
+    hand = ["fireball", "log", "knight", "royal_delivery"]
+    force_hand(env.engine.players[side], cards, hand)
+    env.engine.players[side].elixir = 10.0
+    place = env.build_masks(side)["place"]
+    assert place[0].all()
+    assert (place[1] == place[2]).all() and rows_of(place[1]) == set(range(7))
+    assert (place[3] == place[2]).all()
+
+    fallen = next(t for t in env.engine.towers if t.side == side.other and t.kind == "princess_right")
+    fallen.hp = 0.0
+    place = env.build_masks(side)["place"]
+    assert (place[1] == place[2]).all() and rows_of(place[1]) == {*range(7), 9}

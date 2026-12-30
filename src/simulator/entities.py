@@ -1,7 +1,9 @@
 """Runtime entities: units (troops + buildings), towers, pending spells."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from typing import ClassVar
 
 from src.simulator.cards import CardStats, TowerStats
 from src.simulator.constants import CardType, Side, TargetType
@@ -72,6 +74,7 @@ class Tower:
     target_id: int | None = None
     activated: bool = False       # king starts False until triggered; always set explicitly at construction
     radius: float = TOWER_RADIUS
+    flying: ClassVar[bool] = False
 
     @property
     def is_king(self) -> bool:
@@ -90,3 +93,14 @@ class PendingSpell:
     card_name: str
     ticks_left: int = 0           # remaining applications (0 = one-shot spell)
     zone_until: float = 0.0       # rage: sim time the buff zone ends (0 = unset)
+    roll_range: float = 0.0       # tiles it rolls forward (0 = hits a circle)
+
+    def hits(self, body: "Unit | Tower") -> bool:
+        """Whether `body` stands in what the spell covers."""
+        reach = self.radius + body.radius
+        dx, dy = body.x - self.x, body.y - self.y
+        if self.roll_range <= 0:
+            return math.hypot(dx, dy) <= reach
+        ahead = dy if self.side == Side.BOTTOM else -dy
+        return (not body.flying and abs(dx) <= reach
+                and -body.radius <= ahead <= self.roll_range + body.radius)

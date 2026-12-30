@@ -85,9 +85,9 @@ FIELD_EXCLUSIONS: dict[str, frozenset[str]] = {
     # table. The flattened 4.0-tile area this simulator uses is correct;
     # its damage (48) is not affected and does sync.
     "arrows": frozenset({"spell_radius"}),
-    # Rolling projectiles: a swept 1.95x0.6-tile rectangle travelling 10
-    # tiles, which this simulator approximates as one circle. Not the same
-    # shape, so the radius is a modelling choice rather than a fact.
+    # Rolling projectiles: `spell_radius` holds half the width of the lane
+    # they sweep (upstream's `projectile_radius`), which `distil()` does not
+    # read; the reference has 0 for them.
     "log": frozenset({"spell_radius"}),
     "barbarian_barrel": frozenset({"spell_radius"}),
     # Chain lightning, not area damage: upstream carries no radius at all, so
