@@ -69,15 +69,13 @@ def build_action_masks(engine: BattleEngine, side: Side) -> dict[str, np.ndarray
     player = engine.players[side]
     card = action_mask_cards(player)
     place = np.zeros((HAND_SIZE, N_CELLS), dtype=bool)
-    type_masks: dict[CardType, np.ndarray] = {}
+    # Where a card may go depends on these two things and nothing else about it.
+    masks: dict[tuple[CardType, bool], np.ndarray] = {}
     for slot in range(HAND_SIZE):
         if not card[slot]:
             continue
-        ctype = player.hand[slot].type
-        tm = type_masks.get(ctype)
-        if tm is None:
-            tm = action_mask_placement(engine, side, slot)
-            type_masks[ctype] = tm
-        if tm.any():
-            place[slot] = tm
+        kind = (player.hand[slot].type, player.hand[slot].deploy_anywhere)
+        if kind not in masks:
+            masks[kind] = action_mask_placement(engine, side, slot)
+        place[slot] = masks[kind]
     return {"card": card, "place": place}

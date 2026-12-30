@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from src.simulator.constants import HAND_SIZE, PLACE_COLS, CardType, Side
 from src.simulator.env import CRBattleEnv
@@ -109,3 +110,16 @@ def test_unmasked_actions_never_illegal(cards, arena):
             break
         masks = info["masks"]
     assert env._illegal == 0
+
+
+@pytest.mark.parametrize("hand", [["miner", "knight", "goblin_drill", "cannon"],
+                                  ["knight", "miner", "cannon", "goblin_drill"]])
+def test_only_cards_that_tunnel_may_go_anywhere(cards, arena, hand):
+    env = make_env(cards, arena)
+    env.reset(seed=0)
+    force_hand(env.engine.players[Side.BOTTOM], cards, hand)
+    env.engine.players[Side.BOTTOM].elixir = 10.0
+    place = env.build_masks(Side.BOTTOM)["place"]
+    for slot, name in enumerate(hand):
+        tunnels = name in ("miner", "goblin_drill")
+        assert rows_of(place[slot]) == set(range(16 if tunnels else 7)), name

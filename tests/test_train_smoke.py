@@ -69,3 +69,25 @@ def test_ppo_rollout_and_update():
     assert np.isfinite(rewards).all()
     assert stats["policy_loss"] == stats["policy_loss"]  # not NaN
     assert stats["value_loss"] >= 0.0
+
+
+def test_every_checkpoint_of_a_run_says_its_card_levels(tmp_path, monkeypatch):
+    """Live play takes the levels from the checkpoint, and people stop early:
+    `latest.pt` and `<stage>_final.pt` have to say them too, not just `final.pt`."""
+    from src.agent import train
+    from src.simulator.levels import CardLevels
+
+    levels = tmp_path / "levels.yaml"
+    levels.write_text("card_levels: {default: 11, tower: 9}\n", encoding="utf-8")
+    seen = {}
+
+    def stage(*args, global_step, **kwargs):
+        seen.update(kwargs)
+        return global_step
+
+    monkeypatch.setattr(train, "train_stage", stage)
+    monkeypatch.setattr("sys.argv", ["train", "--run", "t", "--stage", "one_lane",
+                                     "--card-levels", str(levels)])
+    monkeypatch.chdir(tmp_path)
+    train.main()
+    assert seen["card_levels"] == CardLevels(default=11, tower=9)

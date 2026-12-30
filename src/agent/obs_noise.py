@@ -145,11 +145,12 @@ class ObservationNoise:
         """
         a = engine.arena
         anchor = seen[self.rng.integers(len(seen))] if seen else None
-        friendly = False
+        friendly = is_building = flying = False
         if anchor is not None:
             x = anchor.x + float(self.rng.normal(0.0, 1.5))
             y = anchor.y + float(self.rng.normal(0.0, 1.5))
             card, max_hp, friendly = anchor.card, anchor.max_hp, anchor.friendly
+            is_building, flying = anchor.is_building, anchor.flying
         else:
             x = float(self.rng.uniform(0.0, a.width))
             # Enemy half in the acting player's frame.
@@ -158,6 +159,7 @@ class ObservationNoise:
             troops = [n for n, c in engine.cards.items() if c.type == CardType.TROOP]
             card = str(self.rng.choice(troops)) if troops else "knight"
             max_hp = max(engine.cards[card].hp, 1.0) if card in engine.cards else 1000.0
+            flying = card in engine.cards and engine.cards[card].flying
         return UnitView(
             card=card,
             x=min(max(x, 0.0), a.width - 0.01),
@@ -165,6 +167,8 @@ class ObservationNoise:
             hp=max_hp * float(self.rng.uniform(0.4, 1.0)),
             max_hp=max_hp,
             friendly=friendly,
+            is_building=is_building,
+            flying=flying,
         )
 
     # ---------------------------------------------------------------- main

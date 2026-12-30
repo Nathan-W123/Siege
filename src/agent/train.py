@@ -741,7 +741,7 @@ def main() -> None:
             training_cfg=training_cfg, ppo_cfg=ppo_cfg, pool=pool,
             run_dir=run_dir, global_step=global_step, step_budget=budget,
             n_envs=n_envs, n_workers=n_workers, seed=args.seed, tier=tier,
-            obs_noise_cfg=obs_noise_cfg)
+            obs_noise_cfg=obs_noise_cfg, card_levels=card_levels)
     save_checkpoint(net, card_names, run_dir / "final.pt", card_levels=card_levels)
     print(f"[train] done at step {global_step}; saved {run_dir / 'final.pt'}")
 

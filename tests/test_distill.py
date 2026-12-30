@@ -1,6 +1,8 @@
 """Privileged-teacher -> human-student distillation (#37)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -20,6 +22,7 @@ from src.agent.ppo import PPOConfig, RolloutBuffer
 from src.simulator.constants import HAND_SIZE, PLACE_COLS, PLACE_ROWS, Side
 from tests.conftest import make_engine
 
+CONFIG = Path(__file__).resolve().parents[1] / "configs" / "training_human.yaml"
 N_CARDS = 16
 DEVICE = torch.device("cpu")
 SPATIAL_SHAPE = (obs_layout.SPATIAL_CHANNELS, PLACE_ROWS, PLACE_COLS)
@@ -297,9 +300,10 @@ def one_rollout(cards, arena, monkeypatch, tmp_path):
     from src.training.config import load_training_config
     from src.training.curriculum import load_curriculum
 
-    def run(card_names, **noise):
+    def run(card_names, league=None, **noise):
         config = load_training_config()
         config.raw["obs_noise"] = noise
+        config.raw["league"].update(league or {})
         stage = next(s for s in load_curriculum() if s.name == "my_deck")
         teacher = make_network(len(cards), dict(_SMALL, tier="full"))
         seen = {}
@@ -342,3 +346,44 @@ def test_cards_keep_the_numbers_the_checkpoint_gave_them(cards, one_rollout):
     seen = one_rollout(learned)
     deck = {c.name for c in DeckCatalog().resolve("my_deck")}
     assert {learned[i] for i in np.unique(seen["cards"]).astype(int)} <= deck
+
+
+def test_the_student_practises_at_the_teachers_card_levels(cards, arena, tmp_path, monkeypatch):
+    from src.agent import distill
+    from src.agent.selfplay import checkpoint_card_levels, load_checkpoint, save_checkpoint
+    from src.simulator.levels import CardLevels, scale_arena, scale_cards
+
+    levels = CardLevels(default=11, tower=9)
+    save_checkpoint(make_network(len(cards), dict(_SMALL, tier="full")), list(cards),
+                    tmp_path / "teacher.pt", card_levels=levels)
+    monkeypatch.chdir(tmp_path)
+    seen = {}
+
+    def stage(student, teacher, optimizer, stage, *, global_step, **kwargs):
+        seen.update(kwargs)
+        return global_step
+
+    monkeypatch.setattr(distill, "distill_stage", stage)
+    command = ["distill", "--teacher", "teacher.pt", "--from-teacher", "--run", "t"]
+    monkeypatch.setattr("sys.argv", command + ["--config", str(CONFIG)])
+    distill.main()
+    assert seen["cards"]["knight"].hp == scale_cards(cards, levels)["knight"].hp
+    assert seen["catalog"].cards["knight"].hp == seen["cards"]["knight"].hp
+    assert seen["arena"].king.hp == scale_arena(arena, levels).king.hp
+    assert seen["card_levels"] == levels
+    final = tmp_path / "runs" / "t" / "final.pt"
+    assert checkpoint_card_levels(final) == levels
+    assert load_checkpoint(final)[0].config.tier == "human"
+
+    other = tmp_path / "other.yaml"
+    other.write_text(CONFIG.read_text(encoding="utf-8") + "\ncard_levels: {default: 13}\n",
+                     encoding="utf-8")
+    monkeypatch.setattr("sys.argv", command + ["--config", str(other)])
+    with pytest.raises(SystemExit, match="other card levels"):
+        distill.main()
+
+
+def test_the_opponent_pool_grows_as_often_as_configured(cards, one_rollout, tmp_path):
+    one_rollout(list(cards), league={"snapshot_every": 60}, p_miss=0.1)
+    names = sorted(p.name for p in (tmp_path / "checkpoints" / "t" / "pool").iterdir())
+    assert names == ["step_0.pt", "step_60.pt"]

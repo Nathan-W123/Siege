@@ -209,6 +209,8 @@ class CRBattleEnv(gym.Env):
             lanes=self.lanes, regulation=self.regulation, cards=self.cards)
         self._usage = {}
         self._illegal = 0
+        if self.obs_noise is not None:
+            self.obs_noise.reset()      # it remembers the last frame of the match before
         return self.build_obs(Side.BOTTOM), {"masks": self.build_masks(Side.BOTTOM)}
 
     def step(self, action, opponent_action=UNSET):

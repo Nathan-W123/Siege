@@ -157,6 +157,16 @@ def test_false_positives_add_phantom_enemies(cards, arena):
     assert all(0.0 <= v.x < arena.width for v in enemies)
 
 
+def test_an_invented_copy_is_of_the_same_kind_as_the_real_unit(cards, arena):
+    """Live play tells buildings from troops by the card's name, and so does the grid."""
+    engine = make_engine(cards, arena)
+    spawn_unit(engine, cards["cannon"], Side.TOP, 9.0, 22.0)
+    noise = _noise(p_false_positive=1.0, max_false_positives=1)
+    real, invented = [v for v in noise.perturb(unit_views(engine, Side.BOTTOM), engine, Side.BOTTOM)
+                      if not v.is_tower]
+    assert real.is_building and invented.is_building and invented.card == "cannon"
+
+
 def test_identity_confusion_swaps_for_a_real_card(cards, arena):
     engine = _engine_with_units(cards, arena)
     noise = _noise(p_identity_confusion=1.0)
@@ -189,6 +199,20 @@ def test_staleness_reuses_the_previous_frame(cards, arena):
     stale = [v for v in second if not v.friendly and not v.is_tower]
     fresh = [v for v in first if not v.friendly and not v.is_tower]
     assert [(v.x, v.y) for v in stale] == [(v.x, v.y) for v in fresh]
+
+
+def test_a_new_match_does_not_open_with_units_of_the_last_one(cards, arena, decks):
+    from src.simulator.env import CRBattleEnv
+
+    deck = [cards[n] for n in decks["training_mirror"]]
+    env = CRBattleEnv(cards, arena, deck, list(deck), tier=TIER_HUMAN, seed=1,
+                      obs_noise=_noise(p_stale=1.0))
+    env.reset(seed=1)
+    spawn_unit(env.engine, cards["golem"], Side.TOP, 9.0, 22.0)
+    env.obs_noise.reset()                       # so that the golem gets seen
+    assert env.build_obs(Side.BOTTOM)["spatial"][1].any()
+    obs, _ = env.reset(seed=2)
+    assert not obs["spatial"][1].any()
 
 
 def test_config_from_dict_rejects_typos():

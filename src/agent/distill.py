@@ -50,7 +50,7 @@ from src.agent.network import (
     obs_to_tensors,
 )
 from src.agent.ppo import PPOConfig, RolloutBuffer
-from src.agent.selfplay import load_checkpoint, save_checkpoint
+from src.agent.selfplay import checkpoint_card_levels, load_checkpoint, save_checkpoint
 from src.simulator.constants import Side
 
 DEVICE = torch.device("cpu")
@@ -343,7 +343,7 @@ def distill_stage(
     n_envs: int,
     seed: int,
     minutes: float | None = None,
-    snapshot_every: int = 250_000,
+    card_levels=None,
 ) -> int:
     """One curriculum stage of student-collected, teacher-supervised PPO.
 
@@ -365,7 +365,11 @@ def distill_stage(
     shaper = RewardShaper()
     reward_fn = ShapedRewardFn(shaper)
     latest_bot = PolicyBot(student, card_names, name="latest", deterministic=False)
-    pool = CheckpointPool(Path("checkpoints") / run_dir.name)
+    league_cfg = training_cfg.raw.get("league", {})
+    snapshot_every = int(league_cfg.get("snapshot_every", 100_000))
+    pool = CheckpointPool(Path("checkpoints") / run_dir.name,
+                          pool_max=int(league_cfg.get("pool_max", 20)),
+                          anchor_every=int(league_cfg.get("anchor_every", 500_000)))
     setup_fn = make_setup_fn(stage, catalog, training_cfg, pool, latest_bot)
 
     noise_cfg = ObsNoiseConfig.from_dict(training_cfg.raw.get("obs_noise"))
@@ -448,18 +452,21 @@ def distill_stage(
               flush=True)
         updates += 1
         if updates % 10 == 0:
-            save_checkpoint(student, card_names, run_dir / "latest.pt")
+            save_checkpoint(student, card_names, run_dir / "latest.pt",
+                            card_levels=card_levels)
         if global_step >= next_snapshot:
             pool.snapshot(student, card_names, global_step - stage_start)
             next_snapshot += snapshot_every
 
-    save_checkpoint(student, card_names, run_dir / f"{stage.name}_final.pt")
+    save_checkpoint(student, card_names, run_dir / f"{stage.name}_final.pt",
+                    card_levels=card_levels)
     return global_step
 
 
 def main() -> None:  # pragma: no cover - CLI
     from src.decks.catalog import DeckCatalog
     from src.simulator.cards import load_arena, load_cards
+    from src.simulator.levels import describe, load_card_levels, scale_arena, scale_cards
     from src.training.config import load_training_config
     from src.training.curriculum import load_curriculum
 
@@ -488,10 +495,18 @@ def main() -> None:  # pragma: no cover - CLI
 
     torch.set_num_threads(max(1, args.torch_threads))
     torch.manual_seed(args.seed)
-    cards = load_cards()
-    arena = load_arena()
-    catalog = DeckCatalog()
     training_cfg = load_training_config(Path(args.config))
+    # The teacher knows the game at the card levels it learned it at, so that
+    # is where the student has to practise.
+    card_levels = checkpoint_card_levels(Path(args.teacher))
+    wanted = training_cfg.raw.get("card_levels")
+    if wanted and load_card_levels(wanted) != card_levels:
+        raise SystemExit(f"{args.config} asks for other card levels than the teacher's "
+                         f"({describe(card_levels)})")
+    print(f"[distill] {describe(card_levels)}")
+    cards = scale_cards(load_cards(), card_levels)
+    arena = scale_arena(load_arena(), card_levels)
+    catalog = DeckCatalog(cards=cards)
     raw_ppo = training_cfg.raw.get("ppo", {})
     ppo_cfg = PPOConfig(
         n_steps=int(raw_ppo.get("n_steps", 512)),
@@ -538,8 +553,8 @@ def main() -> None:  # pragma: no cover - CLI
             run_dir=run_dir, global_step=global_step,
             step_budget=args.steps or ppo_cfg.total_steps,
             n_envs=args.n_envs or int(raw_ppo.get("n_envs", 8)), seed=args.seed,
-            minutes=args.minutes)
-    save_checkpoint(student, card_names, run_dir / "final.pt")
+            minutes=args.minutes, card_levels=card_levels)
+    save_checkpoint(student, card_names, run_dir / "final.pt", card_levels=card_levels)
     print(f"[distill] done at step {global_step}; saved {run_dir / 'final.pt'}")
 
 
