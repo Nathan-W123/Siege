@@ -7,6 +7,9 @@ came from.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -225,6 +228,21 @@ def test_driver_respects_the_hand_it_was_given(cards, arena):
         action = driver.decide(_obs(hand=hand, own_elixir=10.0))
         if action is not None:
             assert action.card == hand[action.slot]
+
+
+def test_a_fresh_clone_has_a_policy_that_can_play_live():
+    """The example config as it comes, with nothing changed but the mode."""
+    from src.live.__main__ import _build_driver
+    from src.live.config import load_live_config
+
+    config = replace(load_live_config(Path("configs/live_play.example.yaml")),
+                     decision_mode="policy")
+    driver = _build_driver(config, None, lambda line: None)
+    deck = config.eight_cards()
+    action = driver.decide(_obs(hand=deck[:4], next_card=deck[4], own_elixir=10.0))
+    assert action is not None and action.card == deck[action.slot]
+    assert driver.last_engine.legal_deploy(
+        Side.BOTTOM, driver.last_engine.cards[action.card], *action.tile)
 
 
 def test_driver_is_deterministic_by_default(cards, arena):

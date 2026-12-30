@@ -1,8 +1,9 @@
 ﻿__pycache__/
 *.pyc
 .venv/
-checkpoints/
+checkpoints/*
 !checkpoints/full_pool_60m.pt
+!checkpoints/human_live.pt
 !checkpoints/README.md
 runs/
 !artifacts/
