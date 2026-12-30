@@ -203,6 +203,15 @@ def test_an_unsure_unit_still_gets_the_likeliest_name(cards):
     assert unit.card == "minions"
 
 
+def test_an_ability_button_at_the_bottom_edge_is_no_unit(cards):
+    button = (KIND_UNIT, 60, 107, 0.9, [16, 18, 16, 18], -5.0)
+    corner = (KIND_UNIT, 60, 98, 0.9, [8, 12, 8, 12], -5.0)
+    for thing, units in ((button, 0), (corner, 1)):
+        reader = ArenaReader(_Sees([thing]), CardNamer(_Fixed({"cannon": 1.0}), cards), cards)
+        seen = reader.read_frame(Image.new("RGB", (FRAME_W, FRAME_H)), 0.0)
+        assert (len(seen.units), len(seen.names)) == (units, units)
+
+
 @pytest.mark.parametrize("side, deck, card", [
     (-5.0, ["hero_goblins", "witch"], "goblins"),       # ours: a card of our deck is likelier
     (-5.0, ["knight", "witch"], "minions"),             # ours, but brought along by another card

@@ -19,7 +19,7 @@ from src.live.bridge import PerceivedUnit
 from src.live.homography import Homography
 from src.live.learned.bars import assign_bars, bar_fill
 from src.live.learned.cardnet import CardNamer, Named, load_cardnet
-from src.live.learned.frame import rectify
+from src.live.learned.frame import FRAME_H, rectify
 from src.live.learned.ground import tile_of
 from src.live.learned.towers import TowerReading, TowerTracker, read_towers
 from src.live.learned.track import Sighting, UnitTracker
@@ -28,6 +28,10 @@ from src.live.learned.unitnet import (KIND_BAR, KIND_UNIT, Found, UnitNet, decod
 
 # Scores from which on a unit, a health bar and a tower bar are looked at.
 THRESHOLDS = (0.15, 0.3, 0.3)
+# No unit reaches as close to the bottom edge of the view as this; none of the
+# 29,000 labelled ones of 2021 to 2024 does. The round ability buttons of heroes
+# and champions do, and with a face on them they look like units.
+LOWEST = FRAME_H - 6
 # How much less a card counts for one of our own units when it is not in our
 # deck. Not nothing, because cards also bring units that are no card themselves.
 NOT_IN_DECK = 0.1
@@ -83,7 +87,7 @@ class ArenaReader:
         device = next(self.net.parameters()).device
         with torch.no_grad():
             found = decode(self.net(to_input(frame).to(device)), threshold=THRESHOLDS)
-        units = [f for f in found if f.kind == KIND_UNIT]
+        units = [f for f in found if f.kind == KIND_UNIT and f.y1 < LOWEST]
         names = self.namer(frame, [(f.x0, f.y0, f.x1, f.y1) for f in units])
         tracks = self.tracker.update(self._sightings(picture, found, units, names), now)
         tower_bars = read_towers(picture, found)
