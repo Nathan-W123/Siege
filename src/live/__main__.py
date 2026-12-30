@@ -62,13 +62,15 @@ def _diagnose_arena(reader, image, homography, out_path: Path) -> None:
     for unit in sorted(seen.units, key=lambda u: -u.tile_y):
         print(f"{'theirs' if unit.hostile else 'ours':7}{unit.card or 'unknown':22}"
               f"tile ({unit.tile_x:4.1f}, {unit.tile_y:4.1f})  health {unit.hp_fraction:.0%}")
-    for (hostile, kind), (standing, health) in seen.towers.items():
-        print(f"{'theirs' if hostile else 'ours':7}{kind:22}"
-              f"{f'health {health:.0%}' if standing else 'fallen'}")
+    for (hostile, kind), bar in seen.tower_bars.items():
+        health = ("no bar seen" if not bar.seen else "bar cannot be read"
+                  if bar.hp_fraction is None else f"health {bar.hp_fraction:.0%}")
+        print(f"{'theirs' if hostile else 'ours':7}{kind:22}{health}")
     annotate(seen).save(out_path)
     print(f"What was found in the arena -> {out_path}\n"
-          "Its thin lines must lie on the seams between the floor tiles, and the "
-          "river must fill the two rows in the middle. If not, run --calibrate.")
+          "Its thin lines must lie on the seams between the floor tiles, the river "
+          "must fill the two rows in the middle, and every princess tower that still "
+          "stands must be listed above with its health. If not, run --calibrate.")
 
 
 def calibrate(config: LiveConfig, device: LiveDevice, captures: int = 8) -> None:

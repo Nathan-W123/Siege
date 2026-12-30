@@ -21,7 +21,7 @@ from src.live.learned.bars import assign_bars, bar_fill
 from src.live.learned.cardnet import CardNamer, Named, load_cardnet
 from src.live.learned.frame import rectify
 from src.live.learned.ground import tile_of
-from src.live.learned.towers import TowerTracker, read_towers
+from src.live.learned.towers import TowerReading, TowerTracker, read_towers
 from src.live.learned.track import Sighting, UnitTracker
 from src.live.learned.unitnet import (KIND_BAR, KIND_UNIT, Found, UnitNet, decode,
                                       load_unitnet, to_input)
@@ -47,6 +47,7 @@ class ArenaReading:
     frame: Image.Image | None = None
     found: list[Found] = field(default_factory=list)
     names: list[Named] = field(default_factory=list)
+    tower_bars: dict[tuple[bool, str], TowerReading] = field(default_factory=dict)
 
 
 class ArenaReader:
@@ -85,9 +86,10 @@ class ArenaReader:
         units = [f for f in found if f.kind == KIND_UNIT]
         names = self.namer(frame, [(f.x0, f.y0, f.x1, f.y1) for f in units])
         tracks = self.tracker.update(self._sightings(picture, found, units, names), now)
-        towers = self.towers.update(read_towers(picture, found), now)
+        tower_bars = read_towers(picture, found)
+        towers = self.towers.update(tower_bars, now)
         return ArenaReading(units=[self._perceived(t) for t in tracks], towers=towers,
-                            frame=frame, found=found, names=names)
+                            frame=frame, found=found, names=names, tower_bars=tower_bars)
 
     def _sightings(self, picture, found, units, names) -> list[Sighting]:
         bars = [f for f in found if f.kind == KIND_BAR]

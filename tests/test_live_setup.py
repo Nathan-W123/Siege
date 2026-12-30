@@ -209,11 +209,14 @@ def test_what_is_still_missing_may_be_missing_while_setting_up(tmp_path, arena):
 
 def test_diagnosing_prints_everything_that_is_read(config, monkeypatch, capsys, tmp_path):
     from src.live.learned.reader import ArenaReading
+    from src.live.learned.towers import TowerReading
 
     reading = ArenaReading(
         units=[PerceivedUnit("knight", 9.0, 20.0, True, 0.5), PerceivedUnit("", 3.0, 8.0, False)],
-        towers={(True, "king"): (True, 0.9), (False, "princess_left"): (False, 0.0)},
-        frame=Image.new("RGB", (568, 896)))
+        towers={}, frame=Image.new("RGB", (568, 896)),
+        tower_bars={(True, "king"): TowerReading(True, 0.9),
+                    (False, "princess_left"): TowerReading(False, None),
+                    (False, "princess_right"): TowerReading(True, None)})
     monkeypatch.setattr(cli, "_arena_reader", lambda *a: SimpleNamespace(read=lambda *a: reading))
     monkeypatch.setattr(cli, "_hand_reader", lambda *a: SimpleNamespace(
         read=lambda image, slots: SimpleNamespace(cards=("knight", "", None, "giant"), next_card=None)))
@@ -221,7 +224,8 @@ def test_diagnosing_prints_everything_that_is_read(config, monkeypatch, capsys, 
     out = capsys.readouterr().out
     assert "IN MATCH" in out and "elixir: 5" in out
     assert "hand: knight, (empty), ?, giant; next: ?" in out
-    assert "health 50%" in out and "unknown" in out and "health 90%" in out and "fallen" in out
+    assert "health 50%" in out and "unknown" in out and "health 90%" in out
+    assert "no bar seen" in out and "bar cannot be read" in out
     assert (tmp_path / "shot_arena.png").exists()
 
 
