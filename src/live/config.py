@@ -69,7 +69,7 @@ class LiveConfig:
     hand_pictures: str = "data/hand"
     # The indicator has to stay dark this long before the next sighting counts
     # as a new match.
-    match_end_seconds: float = 5.0
+    match_end_seconds: float = 10.0
 
     def eight_cards(self) -> list[str]:
         """The equipped deck, under whichever of its two names it was given."""

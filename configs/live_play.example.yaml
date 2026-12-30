@@ -116,8 +116,9 @@ live:
   card_weights: checkpoints/vision/cardnet.pt
 
   # How long the match must be out of sight before the next sighting counts as
-  # a new one.
-  match_end_seconds: 5.0
+  # a new one. Between two real matches it is always longer than this; a dialog
+  # that covers the elixir bar for a few seconds must not restart the clock.
+  match_end_seconds: 10.0
 
   # ---- known_deck mode only; ignored in the other modes ----
   # This mode does not read the hand. It assumes the cards come in exactly the
