@@ -1,6 +1,7 @@
 """The code that turns labelled footage into training targets, and the scoring."""
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import numpy as np
@@ -10,11 +11,11 @@ from PIL import Image
 
 from src.live.learned.unitnet import (HALF_H, HALF_W, KIND_BAR, KIND_TOWER_BAR, KIND_UNIT,
                                       Found, decode)
-from src.training.vision import find_junk
+from src.training.vision import find_junk, score
 from src.training.vision.find_junk import is_false_alarm
 from src.training.vision.packed import augment, build_targets
 from src.training.vision.prepare import (KIND_BACKGROUND, KIND_IGNORE, SIDE_OURS, SIDE_THEIRS,
-                                         SIDE_UNKNOWN, track_side)
+                                         SIDE_UNKNOWN, _bundle_frame, bundle_items, track_side)
 from src.training.vision.score import match
 
 BOXES = np.array([[40, 60, 80, 110], [44, 50, 76, 56], [100, 60, 146, 70]], np.float32)
@@ -91,7 +92,80 @@ def test_whose_unit_it_is_shows_in_where_it_walks(rows, name, side):
     assert track_side(_walk(*rows), name) == side
 
 
+@pytest.fixture
+def bundle(tmp_path):
+    """A recording with one picture of the arena, as the 2026 set stores it."""
+    def write(tracks, named):
+        folder = tmp_path / "some_video"
+        (folder / "ctx").mkdir(parents=True)
+        (folder / "tracks.json").write_text(json.dumps({"tracks": tracks}))
+        (folder / "trusted.json").write_text(json.dumps(named))
+        Image.new("RGB", (HALF_W, HALF_H)).save(folder / "ctx" / "1.jpg")
+        (_, _, _, payload), = bundle_items(tmp_path)
+        return _bundle_frame(payload)[1]
+    return write
+
+
+def _track(number, *boxes, frames=("m/1.jpg",), best=0, guess="knight"):
+    return dict(id=number, guess=guess, conf=0.9, best=best,
+                boxes=[dict(path=p, xyxy=list(b)) for p, b in zip(frames, boxes)])
+
+
+def test_a_verdict_no_unit_counts_only_for_the_picture_it_was_given_on(bundle):
+    """Beside it, the machine may have gone on from an elixir drop to a real unit."""
+    outlined, here, there = (10, 10, 50, 50), (100, 100, 140, 140), (200, 200, 240, 240)
+    rows = bundle([_track(1, outlined),
+                   _track(2, here),
+                   _track(3, there, here, frames=("m/1.jpg", "m/0.jpg"), best=1),
+                   _track(4, (300, 300, 500, 500))],
+                  {"2": "drop", "3": "drop", "4": "poison"})
+    kinds = {tuple(r[2:6]): r[0] for r in rows}
+    assert kinds[here] == KIND_BACKGROUND
+    assert kinds[there] == KIND_IGNORE
+    assert kinds[300, 300, 500, 500] == KIND_IGNORE          # units can stand in a spell
+
+
+def test_a_unit_that_was_tracked_twice_is_labelled_once(bundle):
+    rows = bundle([_track(1, (10, 10, 50, 50)),
+                   _track(2, (12, 11, 52, 49)),               # outlined in yellow, like track 1
+                   _track(3, (100, 100, 140, 140)),
+                   _track(4, (102, 100, 142, 140)),
+                   _track(5, (120, 130, 160, 170))],
+                  {"4": "giant"})
+    assert sorted(r[6] for r in rows if r[0] == KIND_UNIT) == ["giant", "~knight"]
+    assert [r[6] for r in rows if r[0] == KIND_IGNORE] == ["outlined"]
+
+
 # ------------------------------------------------------------------ scoring
+
+
+def test_precision_is_given_only_where_every_unit_is_labelled(monkeypatch, capsys):
+    class Footage:
+        starts, kinds = np.array([0, 2]), np.array([KIND_UNIT, KIND_IGNORE])
+
+        def __init__(self, complete):
+            self.complete = complete
+
+        def __len__(self):
+            return 1
+
+        def image(self, i):
+            return Image.new("RGB", (HALF_W, HALF_H))
+
+        def labels(self, i):
+            return (np.array([[80, 80, 120, 120], [280, 280, 320, 320]], np.float32), self.kinds,
+                    np.array([SIDE_THEIRS, SIDE_UNKNOWN]), None)
+
+    monkeypatch.setattr(score, "decode", lambda out, threshold: [
+        _found(100, 100), _found(300, 300), _found(500, 700)])
+    net = torch.nn.Conv2d(3, 1, 1)
+    net.forward = lambda x: {}
+    result = score.score_sets(net, {"all": Footage(True), "some": Footage(False)}, 1)
+    every, some = result["all"]["at"]["0.5"], result["some"]["at"]["0.5"]
+    assert every["recall"] == some["recall"] == 1.0
+    assert every["precision"] == 0.5 and "precision" not in some    # one lies in an ignored place
+    score.print_scores(result)
+    assert capsys.readouterr().out.count(" P 0.500") == len(score.THRESHOLDS)
 
 
 def _found(x, y, score=0.9, size=40, hostile=1.0):

@@ -39,7 +39,7 @@ from src.training.vision.classes import (KATACR_HELD_OUT, TOWER_BARS,
                                          video_is_held_out)
 
 KIND_IGNORE = 3
-KIND_BACKGROUND = 4           # a person looked and said: not a unit
+KIND_BACKGROUND = 4           # a person looked at this very box: no unit
 SIDE_OURS, SIDE_THEIRS, SIDE_UNKNOWN = 0, 1, -1
 
 # A tracked box nobody named is trusted as a unit only above this confidence of
@@ -47,6 +47,7 @@ SIDE_OURS, SIDE_THEIRS, SIDE_UNKNOWN = 0, 1, -1
 MIN_GUESS_CONFIDENCE = 0.35
 MIN_WALK_PX = 45.0            # vertical travel that settles a unit's side
 OUTLINE_PX = 5                # half-size width of the drawn yellow outline
+SAME_UNIT = 0.5               # boxes that overlap this much (IoU) are one unit
 
 
 def _jpeg(image: Image.Image) -> bytes:
@@ -142,8 +143,8 @@ def bundle_tracks(folder: Path):
             kind = KIND_IGNORE
         elif is_unit(name):
             kind = KIND_UNIT
-        else:
-            kind = KIND_BACKGROUND if label is not None else KIND_IGNORE
+        else:           # units can stand inside a spell, but not in a `drop`
+            kind = KIND_BACKGROUND if label == "drop" else KIND_IGNORE
         out.append((t, name if label is not None else "~" + name, kind,
                     track_side(t["boxes"], name) if kind == KIND_UNIT else SIDE_UNKNOWN))
     return out
@@ -159,11 +160,29 @@ def _band(box, grow: int) -> np.ndarray:
     return mask
 
 
+def _overlap(a, b) -> float:
+    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    shared = max(w, 0) * max(h, 0)
+    return shared / max((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - shared, 1)
+
+
+def _once_each(rows: list[tuple]) -> list[tuple]:
+    """Now and then the machine tracked one unit twice. One label is kept: a
+    person's name before a guess, a known side before an unknown one."""
+    kept = []
+    for row in sorted(rows, key=lambda r: (r[6].startswith("~"), r[1] == SIDE_UNKNOWN)):
+        if row[0] != KIND_UNIT or not any(
+                k[0] == KIND_UNIT and _overlap(row[2:6], k[2:6]) > SAME_UNIT for k in kept):
+            kept.append(row)
+    return kept
+
+
 def _bundle_frame(args):
     """One 2026 frame. Each preview has one unit outlined in yellow: with two
     previews of the same frame the outlines are swapped out for clean pixels;
     with one, the outlined unit is left out of the training loss."""
     previews, rows = args
+    rows = _once_each(rows)
     images = []
     for path, _ in previews:
         im = Image.open(path).convert("RGB")
@@ -173,7 +192,7 @@ def _bundle_frame(args):
     picture = images[0].copy()
     if len(images) == 1:
         x0, y0, x1, y1 = previews[0][1]
-        rows = [r for r in rows if tuple(r[2:6]) != tuple(previews[0][1])]
+        rows = [r for r in rows if _overlap(r[2:6], previews[0][1]) <= SAME_UNIT]
         rows.append((KIND_IGNORE, SIDE_UNKNOWN, x0 - 14, y0 - 14, x1 + 14, y1 + 14, "outlined"))
     else:
         bands = [_band(box, OUTLINE_PX) for _, box in previews]
@@ -190,8 +209,12 @@ def bundle_items(root: Path):
         split = "val" if video_is_held_out(folder.name) else "train"
         by_frame, previews = defaultdict(list), defaultdict(list)
         for t, name, kind, side in bundle_tracks(folder):
-            for b in t["boxes"]:
-                by_frame[b["path"]].append((kind, side, *b["xyxy"], name))
+            for i, b in enumerate(t["boxes"]):
+                # A person saw one picture of a track, its best. Before and after
+                # that the machine may have followed something else.
+                unsure = kind == KIND_BACKGROUND and i != t["best"]
+                by_frame[b["path"]].append((KIND_IGNORE if unsure else kind, side,
+                                            *b["xyxy"], name))
             best = t["boxes"][t["best"]]
             preview = folder / "ctx" / f"{t['id']}.jpg"
             if preview.exists():

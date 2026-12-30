@@ -79,8 +79,8 @@ def center(picture: np.ndarray) -> np.ndarray:
 
 
 class Sampler:
-    """Endless batches: rare classes more often, and every recording of a class
-    counts once or so, because crops from one recording are near copies."""
+    """Endless batches: rare classes more often, and each crop less often the
+    more there are of its class from one recording, because those are near copies."""
 
     def __init__(self, sets: list[Crops], classes: list[str], shares: list[float], seed: int):
         self.sets, self.rng = sets, np.random.default_rng(seed)

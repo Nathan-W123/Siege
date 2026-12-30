@@ -2,6 +2,8 @@
 
 A prediction counts as right when it is matched one-to-one to a labelled unit
 whose centre is close: within 0.6 of the unit's own size, at least 14 px.
+Precision is given only for footage in which every unit is labelled. In the
+2026 set most finds without a label are real units that nobody labelled.
 """
 from __future__ import annotations
 
@@ -70,12 +72,12 @@ def score_sets(net, sets, n_frames: int, rank: int = 0, world: int = 1) -> dict:
                 f = [x for x in found if x.kind == KIND_UNIT and x.score >= threshold]
                 pairs = match(f, boxes[unit])
                 hit = {a for a, _ in pairs}
-                f_free = [a for a in range(len(f)) if a not in hit
-                          and any(inside(f[a].center, b) for b in hide)]
+                f_free = {a for a in range(len(f)) if a not in hit
+                          and any(inside(f[a].center, b) for b in hide)}
                 known = [(a, b) for a, b in pairs if sides[unit[b]] >= 0]
                 right = sum((f[a].hostile > 0.5) == (sides[unit[b]] == 1) for a, b in known)
                 bad = sum(any(inside(f[a].center, b) for b in junk)
-                          for a in range(len(f)) if a not in hit)
+                          for a in range(len(f)) if a not in hit and a not in f_free)
                 tally[t] += (len(f) - len(f_free), len(pairs), right, len(known), bad)
             if data.complete:
                 for b, kind in enumerate((KIND_BAR, KIND_TOWER_BAR)):
@@ -93,10 +95,11 @@ def score_sets(net, sets, n_frames: int, rank: int = 0, world: int = 1) -> dict:
         for t, threshold in enumerate(THRESHOLDS):
             n, hit, right, known, bad = tally[t]
             p, r = hit / max(n, 1), hit / max(truth, 1)
-            rows[str(threshold)] = dict(
-                precision=round(p, 3), recall=round(r, 3),
-                f1=round(2 * p * r / max(p + r, 1e-9), 3),
-                side=round(right / max(known, 1), 3), junk=int(bad), found=int(n))
+            rows[str(threshold)] = row = dict(
+                recall=round(r, 3), side=round(right / max(known, 1), 3), junk=int(bad),
+                found=int(n))
+            if data.complete:
+                row.update(precision=round(p, 3), f1=round(2 * p * r / max(p + r, 1e-9), 3))
         result[name] = dict(units=int(truth), at=rows)
         if data.complete:
             for b, label in enumerate(("bar", "tower_bar")):
@@ -112,5 +115,6 @@ def print_scores(scores: dict) -> None:
               + "".join(f"; {k} P {s[k]['precision']} R {s[k]['recall']}"
                         for k in ("bar", "tower_bar") if k in s))
         for threshold, r in s["at"].items():
-            print(f"   at {threshold:>4}: P {r['precision']:.3f} R {r['recall']:.3f} "
-                  f"F1 {r['f1']:.3f} side {r['side']:.3f} junk {r['junk']}", flush=True)
+            print(f"   at {threshold:>4}: R {r['recall']:.3f} "
+                  + (f"P {r['precision']:.3f} F1 {r['f1']:.3f} " if "f1" in r else "")
+                  + f"side {r['side']:.3f} junk {r['junk']}", flush=True)
