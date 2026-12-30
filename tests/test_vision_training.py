@@ -114,7 +114,11 @@ def test_only_a_box_away_from_every_unit_is_a_false_alarm():
     assert is_false_alarm(_found(20, 20), np.zeros((0, 4), np.float32))
 
 
-def test_scenery_is_what_is_left_of_a_match_without_its_units(monkeypatch):
+@pytest.mark.parametrize("labelled_every, collected", [
+    (9, 4),             # units come by now and then: four frames that show the statue
+    (3, 0),             # it is no statue but a building that stood there all match
+])
+def test_scenery_is_what_is_left_of_a_match_without_its_units(monkeypatch, labelled_every, collected):
     statue, unit, covered = (200, 180, 60), (60, 60, 220), (255, 255, 255)
     frames = []
     for i in range(find_junk.VIEWS):
@@ -132,12 +136,17 @@ def test_scenery_is_what_is_left_of_a_match_without_its_units(monkeypatch):
         return [Found(KIND_UNIT, 0.5, 2.0 * xs.min(), 2.0 * ys.min(),
                       2.0 * xs.max() + 2, 2.0 * ys.max() + 2, 0.5)] if len(ys) else []
 
-    monkeypatch.setattr(find_junk, "_frames", SimpleNamespace(image=lambda i: frames[i]))
+    def labels(i):
+        n = int(i % labelled_every == 0)
+        return np.full((n, 4), (100, 200, 140, 240), np.float32), np.full(n, KIND_UNIT), None, None
+
+    monkeypatch.setattr(find_junk, "_frames",
+                        SimpleNamespace(image=lambda i: frames[i], labels=labels))
     monkeypatch.setattr(find_junk, "_net", lambda x: x)
     monkeypatch.setattr(find_junk, "to_input", lambda picture: picture)
     monkeypatch.setattr(find_junk, "decode", lambda out, threshold: looks_for_colour(out))
     crops = find_junk._search_empty_arena((range(len(frames)), 0.1))
-    assert len(crops) == 4                      # the statue, out of four frames that show it
+    assert len(crops) == collected
     for crop in crops:
         middle = crop[40:72, 40:72].reshape(-1, 3).mean(0)
         assert np.abs(middle - statue).max() < 6

@@ -285,7 +285,8 @@ def _arena_reader(config, log, cards=None):
     from src.live.learned.reader import ArenaReader
     from src.simulator.cards import load_cards
 
-    return ArenaReader.load(config.unit_weights, config.card_weights, cards or load_cards())
+    return ArenaReader.load(config.unit_weights, config.card_weights, cards or load_cards(),
+                            config.eight_cards())
 
 
 def _build_driver(config, checkpoint_override, log):

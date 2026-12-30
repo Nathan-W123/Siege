@@ -239,6 +239,7 @@ class LiveMatchRunner:
         """
         consecutive_errors = 0
         while True:
+            began = time.monotonic()
             try:
                 self.step()
             except KeyboardInterrupt:
@@ -256,7 +257,10 @@ class LiveMatchRunner:
                     ) from error
             else:
                 consecutive_errors = 0
-            time.sleep(self.config.poll_seconds)
+            # The policy learned to decide every half second, so the time that
+            # reading the screen takes must not come on top.
+            took = time.monotonic() - began
+            time.sleep(max(0.0, self.config.poll_seconds - took))
 
     def _in_match(self, image, now: float) -> bool:
         """Is a match on screen? Starts a new one after a long enough gap.

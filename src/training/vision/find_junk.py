@@ -10,7 +10,8 @@ The 2021-24 training frames are searched one by one: every unit in them is
 labelled, so a box far from every label really is a mistake. In a 2026 frame it
 could just as well be a unit that nobody labelled. There the empty arena is
 searched instead, which is what is left when all frames of a match are put
-together: whatever the detector finds in it is scenery, a tower or a button.
+together: whatever the detector finds in it is scenery, a tower or a button,
+or a building that stood there for most of the match, which the labels tell.
 
 Output: `junk_train.npy` + `junk_train.npz`, used by `train_cards --share-junk`.
 """
@@ -31,11 +32,12 @@ from src.live.learned.frame import FRAME_H, FRAME_W
 from src.live.learned.names import is_unit
 from src.live.learned.unitnet import KIND_UNIT, decode, load_unitnet, to_input
 from src.training.vision.packed import PackedFrames
-from src.training.vision.prepare import katacr_items
+from src.training.vision.prepare import KIND_IGNORE, katacr_items
 from src.training.vision.prepare_cards import SIZE, _save
 
 VIEWS = 45              # frames of a match that make up its empty arena
 SAME_LOOK = 14.0        # mean grey levels by which an uncovered spot may differ
+STAYS = 0.2             # a unit labelled in more of the views may be part of the empty arena
 
 _net = _frames = None
 
@@ -82,6 +84,12 @@ def _search(args) -> list[np.ndarray]:
             if f.kind == KIND_UNIT and is_false_alarm(f, units)]
 
 
+def _labelled(i: int) -> np.ndarray:
+    """Boxes of all units known in a packed frame, however sure their names are."""
+    boxes, kinds, _, _ = _frames.labels(i)
+    return boxes[np.isin(kinds, (KIND_UNIT, KIND_IGNORE))]
+
+
 def _search_empty_arena(args) -> list[np.ndarray]:
     """What is found in a 2026 arena without any units, as seen in up to four
     frames of the match in which nothing covers the spot."""
@@ -90,9 +98,10 @@ def _search_empty_arena(args) -> list[np.ndarray]:
     empty = np.median(views, axis=0).astype(np.uint8)
     with torch.no_grad():
         found = decode(_net(to_input(empty)), threshold=(threshold, 2.0, 2.0))
-    crops = []
+    crops, labelled = [], [_labelled(i) for i in rows]
     for f in found:
-        if f.kind != KIND_UNIT:
+        occupied = sum(not is_false_alarm(f, units) for units in labelled)
+        if f.kind != KIND_UNIT or occupied > STAYS * len(rows):
             continue
         x0, y0, x1, y1 = (int(v / 2) for v in (f.x0, f.y0, f.x1 + 1, f.y1 + 1))
         spot = np.s_[:, y0:y1 + 1, x0:x1 + 1]

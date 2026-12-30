@@ -59,6 +59,25 @@ def test_transient_error_does_not_end_the_session(monkeypatch):
     assert sum("Recoverable error" in m for m in logs) == 2
 
 
+@pytest.mark.parametrize("reading, pause", [(0.2, 0.3), (0.9, 0.0)])
+def test_decisions_come_every_half_second_however_long_reading_takes(monkeypatch, reading, pause):
+    runner = _runner(_Device(failures=set()), [])
+    object.__setattr__(runner.config, "poll_seconds", 0.5)
+    clock, pauses = [100.0], []
+    runner.step = lambda: clock.__setitem__(0, clock[0] + reading)
+
+    def fake_sleep(seconds):
+        pauses.append(seconds)
+        if len(pauses) == 3:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr("src.live.runner.time.monotonic", lambda: clock[0])
+    monkeypatch.setattr("src.live.runner.time.sleep", fake_sleep)
+    with pytest.raises(KeyboardInterrupt):
+        runner.run_forever()
+    assert pauses == pytest.approx([pause] * 3)
+
+
 def test_persistent_failure_gives_up_instead_of_spinning(monkeypatch):
     device = _Device(failures=set(range(1, 100)))
     logs: list[str] = []

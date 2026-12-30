@@ -12,6 +12,7 @@ from src.live.learned.cardnet import (CROP, CardNamer, CardNet, cut, load_cardne
 from src.live.learned.frame import (FRAME_H, FRAME_W, frame_to_tile, rectify,
                                     tile_to_frame)
 from src.live.learned.names import card_for_class, is_unit
+from src.live.learned.reader import ArenaReader
 from src.live.learned.unitnet import (KIND_BAR, KIND_TOWER_BAR, KIND_UNIT, NET_H,
                                       NET_W, STRIDE, Found, UnitNet, decode,
                                       load_unitnet, save_unitnet, suppress, to_input)
@@ -186,6 +187,31 @@ def test_no_card_is_named_when_none_stands_out(cards):
     named, = CardNamer(net, cards)(Image.new("RGB", (FRAME_W, FRAME_H)), [(10, 10, 50, 60)])
     assert named.card == "" and named.unit == pytest.approx(1.0)
     assert CardNamer(net, cards)(Image.new("RGB", (FRAME_W, FRAME_H)), []) == []
+
+
+class _Sees(UnitNet):
+    """A UnitNet that always finds the given things (see `_maps`)."""
+
+    def __init__(self, things):
+        super().__init__(16)
+        self.things = things
+
+    def forward(self, x):
+        return _maps(self.things)
+
+
+@pytest.mark.parametrize("side, deck, card", [
+    (-5.0, ["hero_goblins", "witch"], "goblins"),       # ours: a card of our deck is likelier
+    (-5.0, ["knight", "witch"], "minions"),             # ours, but brought along by another card
+    (-5.0, [], "minions"),                              # our deck is not known
+    (5.0, ["goblins", "witch"], "minions"),             # theirs: our deck says nothing
+])
+def test_our_own_deck_settles_which_card_a_unit_of_ours_is(cards, side, deck, card):
+    names = _Fixed({"goblin": 0.35, "minion": 0.55, "giant": 0.1}, side=side)
+    sees = _Sees([(KIND_UNIT, 30, 40, 0.9, [10, 12, 14, 16], side)])
+    reader = ArenaReader(sees, CardNamer(names, cards), cards, deck)
+    unit, = reader.read_frame(Image.new("RGB", (FRAME_W, FRAME_H)), 0.0).units
+    assert (unit.card, unit.hostile) == (card, side > 0)
 
 
 def test_cardnet_weights_survive_a_round_trip(tmp_path):
