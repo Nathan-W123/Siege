@@ -1,6 +1,7 @@
 """The code that turns labelled footage into training targets, and the scoring."""
 from __future__ import annotations
 
+import io
 import json
 from types import SimpleNamespace
 
@@ -11,12 +12,14 @@ from PIL import Image
 
 from src.live.learned.unitnet import (HALF_H, HALF_W, KIND_BAR, KIND_TOWER_BAR, KIND_UNIT,
                                       Found, decode)
-from src.training.vision import find_junk, score
+from src.training.vision import find_junk, prepare_cards, score
 from src.training.vision.find_junk import is_false_alarm
 from src.training.vision.packed import augment, build_targets
 from src.training.vision.prepare import (KIND_BACKGROUND, KIND_IGNORE, SIDE_OURS, SIDE_THEIRS,
                                          SIDE_UNKNOWN, _bundle_frame, bundle_items, track_side)
+from src.training.vision.prepare_cards import frames_2026, pack_frames
 from src.training.vision.score import match
+from src.training.vision.train_cards import Crops, Sampler
 
 BOXES = np.array([[40, 60, 80, 110], [44, 50, 76, 56], [100, 60, 146, 70]], np.float32)
 KINDS = np.array([KIND_UNIT, KIND_BAR, KIND_TOWER_BAR])
@@ -137,6 +140,54 @@ def test_a_unit_that_was_tracked_twice_is_labelled_once(bundle):
                   {"4": "giant"})
     assert sorted(r[6] for r in rows if r[0] == KIND_UNIT) == ["giant", "~knight"]
     assert [r[6] for r in rows if r[0] == KIND_IGNORE] == ["outlined"]
+
+
+# ------------------------------------------------------------ crops of units
+
+
+def test_named_units_are_cut_out_of_the_2026_frames(tmp_path, monkeypatch):
+    """Of three red and two blue units only two red ones are kept (the limit
+    per recording), and the blue one that a person named."""
+    monkeypatch.setattr(prepare_cards, "PER_RECORDING", 2)
+    red, blue = (200, 30, 30), (30, 30, 200)
+    frame = Image.new("RGB", (HALF_W, HALF_H), (90, 90, 90))
+    rows = [("knight", SIDE_OURS, red, 40), ("knight", SIDE_OURS, red, 200),
+            ("knight", SIDE_OURS, red, 360), ("wizard", SIDE_THEIRS, blue, 500),
+            ("~wizard", SIDE_THEIRS, blue, 660)]
+    for _, _, colour, y in rows:
+        frame.paste(colour, (50, y // 2, 70, y // 2 + 20))
+    for split in ("train", "val"):
+        blob = io.BytesIO()
+        frame.save(blob, "PNG")
+        (tmp_path / f"y2026_{split}.bin").write_bytes(b"other" + blob.getvalue())
+        np.savez(tmp_path / f"y2026_{split}.npz", complete=False, frames=["1.jpg"],
+                 offsets=[5, 5 + len(blob.getvalue())], starts=[0, len(rows)],
+                 boxes=np.float32([(100, y, 140, y + 40) for *_, y in rows]),
+                 kinds=[KIND_UNIT] * len(rows), sides=[r[1] for r in rows],
+                 names=[r[0] for r in rows], videos=["match"])
+    pack_frames("frames", frames_2026(tmp_path), tmp_path, jobs=1)
+    crops = Crops(tmp_path / "frames_train")
+    assert sorted(crops.labels) == ["knight", "knight", "wizard"]
+    for name, side, picture in zip(crops.labels, crops.sides, crops.pictures):
+        assert side == (SIDE_OURS if name == "knight" else SIDE_THEIRS)
+        middle = picture[40:72, 40:72].reshape(-1, 3).mean(0)
+        assert np.abs(middle - (red if name == "knight" else blue)).max() < 6
+
+
+def test_a_unit_is_as_rare_as_its_own_source_has_it():
+    """Skeletons are few in the first source and countless in the second. That
+    must not keep the first one's skeletons from being shown."""
+    def crops(**counts):
+        labels = np.repeat(list(counts), list(counts.values()))
+        return SimpleNamespace(labels=labels, videos=np.array([f"v{i}" for i in range(len(labels))]))
+
+    few, many = crops(goblin=100, skeleton=4, merge=50), crops(skeleton=5000)
+    sampler = Sampler([few, many], ["goblin", "skeleton"], [0.5, 0.5], seed=0)
+    share = np.diff(sampler.cdf[0], prepend=0.0)
+    shown = {name: share[few.labels == name].sum() for name in ("goblin", "skeleton", "merge")}
+    assert shown["goblin"] == pytest.approx(10 / 12)        # square roots of 100 and 4
+    assert shown["skeleton"] == pytest.approx(2 / 12)
+    assert shown["merge"] == 0                              # the network has no such class
 
 
 # ------------------------------------------------------------------ scoring

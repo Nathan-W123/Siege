@@ -14,7 +14,7 @@ import json
 import math
 import os
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +28,7 @@ from src.live.learned.cardnet import CROP, CardNet, load_cardnet, save_cardnet
 from src.live.learned.names import card_for_class
 from src.training.vision.train_units import _average
 
-SOURCES = ("y2026", "katacr", "junk")
+SOURCES = ("y2026", "frames", "katacr", "junk")
 
 
 class Crops:
@@ -80,22 +80,21 @@ def center(picture: np.ndarray) -> np.ndarray:
 
 class Sampler:
     """Endless batches: rare classes more often, and each crop less often the
-    more there are of its class from one recording, because those are near copies."""
+    more there are of its class from one recording, because those are near copies.
+
+    What is rare is counted for each source by itself. Counted over all of them,
+    a unit that only one source has many of is hardly ever shown as the others
+    see it: with its look of 2026, a skeleton passed for a goblin."""
 
     def __init__(self, sets: list[Crops], classes: list[str], shares: list[float], seed: int):
         self.sets, self.rng = sets, np.random.default_rng(seed)
         self.index = {c: i for i, c in enumerate(classes)}
         self.shares = np.asarray(shares) / np.sum(shares)
-        per_class = defaultdict(int)
-        for s in sets:
-            for c in s.labels:
-                per_class[c] += 1
         self.cdf = []
         for s in sets:
-            groups = defaultdict(int)
-            for key in zip(s.labels, s.videos):
-                groups[key] += 1
-            w = np.array([per_class[c] ** -0.5 * groups[c, v] ** -0.35
+            per_class, groups = Counter(s.labels), Counter(zip(s.labels, s.videos))
+            # A network that is trained further may not know every class.
+            w = np.array([per_class[c] ** -0.5 * groups[c, v] ** -0.35 * (c in self.index)
                           for c, v in zip(s.labels, s.videos)])
             self.cdf.append(np.cumsum(w / w.sum()))
 
@@ -185,8 +184,8 @@ def run(rank: int, args) -> None:
         dist.init_process_group("gloo", rank=rank, world_size=world)
     torch.manual_seed(args.seed + rank)
     data, cards = Path(args.data), load_cards()
-    share = dict(y2026=args.share_2026, katacr=1 - args.share_2026 - args.share_junk,
-                 junk=args.share_junk)
+    share = dict(y2026=args.share_2026, frames=args.share_frames, junk=args.share_junk)
+    share["katacr"] = 1 - sum(share.values())
     names = [s for s in SOURCES if (data / f"{s}_train.npz").exists() and share[s] > 0]
     train = [Crops(data / f"{s}_train") for s in names]
     val = {s: Crops(data / f"{s}_val") for s in SOURCES if (data / f"{s}_val.npz").exists()}
@@ -286,7 +285,10 @@ def main() -> None:
     ap.add_argument("--procs", type=int, default=1)
     ap.add_argument("--batch", type=int, default=32, help="crops per worker")
     ap.add_argument("--lr", type=float, default=1.5e-3)
-    ap.add_argument("--share-2026", type=float, default=0.65)
+    ap.add_argument("--share-2026", type=float, default=0.45,
+                    help="how much of a batch comes from the 2026 table of crops")
+    ap.add_argument("--share-frames", type=float, default=0.2,
+                    help="how much of a batch is units cut out of the 2026 frames")
     ap.add_argument("--share-junk", type=float, default=0.0,
                     help="how much of a batch is false alarms collected by `find_junk`")
     ap.add_argument("--seed", type=int, default=0)
