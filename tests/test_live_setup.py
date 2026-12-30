@@ -232,6 +232,13 @@ def test_diagnosing_works_before_anything_is_set_up(config, monkeypatch, capsys,
     assert "No arena models" in out and "hand cannot be read" in out
 
 
+def test_diagnosing_says_when_no_elixir_can_be_read(config, monkeypatch, capsys, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    cli.diagnose(config, _Recording([_screen(DECK[:4], in_match=False)], monkeypatch),
+                 tmp_path / "shot.png")
+    assert "elixir: cannot be read" in capsys.readouterr().out
+
+
 # ------------------------------------------------------------------- starting
 
 

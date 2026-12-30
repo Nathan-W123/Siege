@@ -41,7 +41,9 @@ def diagnose(config: LiveConfig, device: LiveDevice, out_path: Path) -> None:
         print(f"card_ready_regions[{slot}] {rect}: luma={luma:.1f} (threshold={config.card_ready_min_luma:.1f}) -> {ready}")
 
     if config.elixir_bar is not None:
-        print(f"elixir: {own_elixir(config, image)}")
+        elixir = own_elixir(config, image)
+        print("elixir: cannot be read, so a policy would play nothing" if elixir is None
+              else f"elixir: {elixir:.1f}")
     hand_reader = _hand_reader(config, print)
     if hand_reader is not None:
         reading = hand_reader.read(image, _card_slots(config, image))
