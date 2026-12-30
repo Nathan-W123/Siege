@@ -48,13 +48,22 @@ def test_an_unknown_card_is_taken_for_a_ground_troop(cards, card):
 # ----------------------------------------------------------- flying units
 
 
-def test_flying_units_stand_below_their_picture(cards):
+# Measured on match footage, good to about 5 pixels.
+@pytest.mark.parametrize("card, below", [
+    ("baby_dragon", 70), ("flying_machine", 70), ("lava_hound", 70), ("inferno_dragon", 80),
+    ("skeleton_dragons", 50), ("lava_pup", 50), ("phoenix", 40), ("minions", 30),
+    ("minion_horde", 30), ("bats", 30), ("mega_minion", 30)])
+def test_a_flying_unit_stands_this_far_below_the_middle_of_its_box(cards, card, below):
     box = _box((9.0, 16.0), 60, below=0)
-    drop = {card: ground_point(box, card, cards)[1] - _center(box)[1]
-            for card in ("minions", "baby_dragon", "balloon", "knight")}
-    assert drop["knight"] < drop["minions"] < drop["baby_dragon"] < drop["balloon"]
-    assert ground_point(box, "baby_dragon", cards)[1] > box[3]
-    assert ground_point(box, "baby_dragon", cards)[0] == pytest.approx(_center(box)[0])
+    x, y = _center(box)
+    assert ground_point(box, card, cards) == pytest.approx((x, y + below), abs=5)
+
+
+@pytest.mark.parametrize("card", ["balloon", "hero_balloon"])
+def test_a_balloon_box_without_the_basket_gives_the_same_spot(cards, card):
+    whole, no_basket = (200, 300, 288, 409), (200, 300, 288, 387)
+    assert ground_point(whole, card, cards) == pytest.approx((244, 443), abs=5)
+    assert ground_point(no_basket, card, cards) == ground_point(whole, card, cards)
 
 
 def test_beating_wings_do_not_move_a_flying_unit(cards):
@@ -80,6 +89,16 @@ def test_a_building_stays_put_while_its_box_trembles(cards, card, tile):
     for dx, dy in ((0, 0), (7, 0), (-7, 6), (0, -6)):
         x0, y0, x1, y1 = _box(tile, 75, below=25)
         box = (x0 + dx, y0 + dy, x1 + dx, y1 + dy)
+        assert tile_of(box, card, cards) == pytest.approx(tile)
+
+
+@pytest.mark.parametrize("card, tile, size, below", [
+    ("cannon", (8.5, 11.5), (42, 50), 31), ("tesla", (9.0, 10.0), (42, 50), 31),   # stopwatch
+    ("tesla", (9.0, 10.0), (48, 42), 21),                                          # hatch
+    ("mortar", (8.5, 11.5), (64, 62), 21)])                                        # whole, but low
+def test_a_low_box_still_gives_the_tile_of_the_building(cards, card, tile, size, below):
+    for dy in (0, 5, -5):
+        box = _box(tile, size[1], below + dy, width=size[0])
         assert tile_of(box, card, cards) == pytest.approx(tile)
 
 

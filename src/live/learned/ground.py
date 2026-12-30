@@ -23,13 +23,22 @@ TROOP_SHARE = 0.25
 SHARE = {"sparky": 0.4}
 BUILDING_SHARE = 0.33
 
+# No standing building is lower than this many pixels. A lower box holds only
+# the stopwatch of a new building or the hatch of a tesla under ground, and the
+# spot is near the middle of both.
+LOW_BUILDING, LOW_SHARE = 54.0, 0.55
+
 # In the air the spot is this many pixels below the middle of the box, known to
 # about 5 pixels (0.2 tile). The middle is used because wings and ropes move the
 # bottom edge. Most flyers share one height; those listed fly lower or higher.
 FLYER_LIFT = 70.0
 LIFT = {"minions": 30.0, "minion_horde": 30.0, "bats": 30.0, "mega_minion": 30.0,
         "phoenix": 40.0, "skeleton_dragons": 50.0, "lava_pup": 50.0,
-        "inferno_dragon": 80.0, "balloon": 85.0}
+        "inferno_dragon": 80.0}
+
+# The balloon is measured from the top edge of its box instead, because the box
+# often leaves out the basket.
+BALLOON_DROP = 143.0
 
 # A building fills whole tiles. Three tiles wide it is centred on a tile, two
 # tiles wide on a corner between tiles.
@@ -64,9 +73,12 @@ def _spot(box: tuple[float, float, float, float], card: str,
     stats = cards.get(card)
     plain = card.removeprefix("hero_").removesuffix("_evo")
     if stats is not None and stats.flying:
+        if plain == "balloon":
+            return frame_to_tile(x, y0 + BALLOON_DROP)
         return frame_to_tile(x, (y0 + y1) / 2.0 + LIFT.get(plain, FLYER_LIFT))
     if stats is not None and _stands_still(plain, stats):
-        return _on_grid(*frame_to_tile(x, y1 - BUILDING_SHARE * height), plain in TWO_WIDE)
+        share = LOW_SHARE if height < LOW_BUILDING else BUILDING_SHARE
+        return _on_grid(*frame_to_tile(x, y1 - share * height), plain in TWO_WIDE)
     return frame_to_tile(x, y1 - SHARE.get(plain, TROOP_SHARE) * height)
 
 
