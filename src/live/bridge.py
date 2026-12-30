@@ -22,11 +22,10 @@ The shadow engine is faithful about what perception can see and *silent*
 about what it cannot:
 
 - **Real:** own hand and elixir, tower health and whether each still stands,
-  enemy and friendly unit positions, unit identity where the classifier is
-  confident.
+  enemy and friendly unit positions.
 - **Approximated:** unit HP (from health-bar fill; full bars are
-  indistinguishable from occluded ones), and unit identity where the
-  classifier abstains.
+  indistinguishable from occluded ones), and unit identity (the likeliest
+  card).
 - **Absent:** attack cooldowns, targeting locks, deploy timers, charge and
   ramp state. The policy never observes these — they are not in any
   observation tier — so leaving them at defaults costs nothing.
@@ -59,7 +58,7 @@ _LONG_AGO = -1000.0
 class PerceivedUnit:
     """One unit the vision pipeline reported."""
 
-    card: str            # "" when the classifier abstained
+    card: str            # "" when nothing says which card it is
     tile_x: float
     tile_y: float
     hostile: bool

@@ -28,8 +28,6 @@ from src.live.learned.unitnet import (KIND_BAR, KIND_UNIT, Found, UnitNet, decod
 
 # Scores from which on a unit, a health bar and a tower bar are looked at.
 THRESHOLDS = (0.15, 0.3, 0.3)
-# A card has to hold at least this share of the evidence to be named.
-MIN_CONFIDENCE = 0.4
 # How much less a card counts for one of our own units when it is not in our
 # deck. Not nothing, because cards also bring units that are no card themselves.
 NOT_IN_DECK = 0.1
@@ -106,11 +104,11 @@ class ArenaReader:
 
     def _perceived(self, track) -> PerceivedUnit:
         evidence = track.cards if track.hostile else track.cards * self.weight_of_ours
-        likeliest = self.namer.cards[int(evidence.argmax())]
-        card = likeliest if evidence.max() >= MIN_CONFIDENCE * evidence.sum() else ""
-        # Even an unsure name is right about flying or not most of the time,
-        # and that alone moves a unit by up to three tiles.
-        x, y = tile_of(track.last.box, likeliest, self.cards)
+        # The likeliest card, however unsure. Even a wrong one is mostly right
+        # about health and about flying or not, and a policy that is told
+        # "unknown" instead strays further from what it would do with the truth.
+        card = self.namer.cards[int(evidence.argmax())]
+        x, y = tile_of(track.last.box, card, self.cards)
         return PerceivedUnit(card=card, tile_x=x, tile_y=y, hostile=track.hostile,
                              hp_fraction=track.health, hp_confident=track.health_read)
 

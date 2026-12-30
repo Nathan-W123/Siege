@@ -175,18 +175,13 @@ class _Fixed(CardNet):
 def test_forms_of_one_card_are_added_up(cards):
     """0.35 goblin + 0.2 baby goblin beats 0.4 minion."""
     net = _Fixed({"baby-goblin": 0.2, "goblin": 0.35, "minion": 0.4, "fireball": 0.05}, side=3.0)
-    named, = CardNamer(net, cards)(Image.new("RGB", (FRAME_W, FRAME_H)), [(10, 10, 50, 60)])
-    assert named.card == "goblins"
-    assert named.confidence == pytest.approx(0.55 / 0.95, abs=1e-3)
+    namer = CardNamer(net, cards)
+    named, = namer(Image.new("RGB", (FRAME_W, FRAME_H)), [(10, 10, 50, 60)])
+    assert namer.cards[named.by_card.argmax()] == "goblins"
+    assert named.by_card.max() == pytest.approx(0.55, abs=1e-3)
     assert named.unit == pytest.approx(0.95, abs=1e-3)
     assert named.hostile > 0.9
-
-
-def test_no_card_is_named_when_none_stands_out(cards):
-    net = _Fixed({"goblin": 0.2, "minion": 0.2, "knight": 0.2, "giant": 0.2, "witch": 0.2})
-    named, = CardNamer(net, cards)(Image.new("RGB", (FRAME_W, FRAME_H)), [(10, 10, 50, 60)])
-    assert named.card == "" and named.unit == pytest.approx(1.0)
-    assert CardNamer(net, cards)(Image.new("RGB", (FRAME_W, FRAME_H)), []) == []
+    assert namer(Image.new("RGB", (FRAME_W, FRAME_H)), []) == []
 
 
 class _Sees(UnitNet):
@@ -198,6 +193,14 @@ class _Sees(UnitNet):
 
     def forward(self, x):
         return _maps(self.things)
+
+
+def test_an_unsure_unit_still_gets_the_likeliest_name(cards):
+    names = _Fixed({"goblin": 0.2, "minion": 0.21, "knight": 0.2, "giant": 0.2, "witch": 0.19})
+    sees = _Sees([(KIND_UNIT, 30, 40, 0.9, [10, 12, 14, 16], 5.0)])
+    reader = ArenaReader(sees, CardNamer(names, cards), cards)
+    unit, = reader.read_frame(Image.new("RGB", (FRAME_W, FRAME_H)), 0.0).units
+    assert unit.card == "minions"
 
 
 @pytest.mark.parametrize("side, deck, card", [

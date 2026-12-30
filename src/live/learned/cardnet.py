@@ -63,8 +63,6 @@ class CardNet(nn.Module):
 class Named:
     """CardNet's opinion of one box."""
 
-    card: str            # "" when it is a unit but no card stands out
-    confidence: float    # of the card
     unit: float          # probability that the box holds a unit at all
     hostile: float       # probability that it is the opponent's
     # Probability of each of `CardNamer.cards`; they add up to at most `unit`.
@@ -87,11 +85,10 @@ def load_cardnet(path: Path | str) -> CardNet:
 class CardNamer:
     """CardNet plus the translation from footage classes to the project's cards."""
 
-    def __init__(self, net: CardNet, cards, min_confidence: float = 0.4):
+    def __init__(self, net: CardNet, cards):
         from src.live.learned.names import card_for_class
 
         self.net = net.eval()
-        self.min_confidence = min_confidence
         names = [card_for_class(c, cards) for c in net.classes]
         self.cards = sorted({n for n in names if n})
         index = {c: i for i, c in enumerate(self.cards)}
@@ -110,15 +107,5 @@ class CardNamer:
         crops = np.stack([cut(frame, b) for b in boxes])
         logits, side = self.net(normalise(crops).to(device))
         p = logits.softmax(1).cpu()
-        unit = p @ self.is_unit
-        by_card = p @ self.to_card
-        score, best = by_card.max(1)
-        hostile = side.sigmoid().cpu()
-        out = []
-        for i in range(len(boxes)):
-            # How sure of the card, given that something is there.
-            sure = float(score[i] / unit[i].clamp(min=1e-6))
-            out.append(Named(card=self.cards[int(best[i])] if sure >= self.min_confidence else "",
-                             confidence=sure, unit=float(unit[i]), hostile=float(hostile[i]),
-                             by_card=by_card[i].numpy()))
-        return out
+        return [Named(unit=float(u), hostile=float(h), by_card=c.numpy())
+                for u, h, c in zip(p @ self.is_unit, side.sigmoid().cpu(), p @ self.to_card)]
