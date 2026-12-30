@@ -21,6 +21,11 @@ import numpy as np
 JITTER_PX = 18.0
 SPEED_PX = 75.0
 
+# How much of the older evidence counts at each new sighting. What stands there
+# can have changed: a cage breaks and its brawler walks out, a golem falls apart
+# into golemites. They must not go by the old name for long.
+FADE = 0.7
+
 
 @dataclass
 class Sighting:
@@ -43,7 +48,7 @@ class Track:
 
     last: Sighting
     seen_at: float
-    side: float                       # summed evidence, like the cards
+    side: float                       # summed evidence, fading, like the cards
     cards: np.ndarray
     health: float = 1.0
     health_read: bool = False
@@ -116,8 +121,8 @@ class UnitTracker:
         (x0, y0), (x1, y1) = track.last.center, s.center
         vx, vy = track.velocity
         track.velocity = (0.5 * vx + 0.5 * (x1 - x0) / dt, 0.5 * vy + 0.5 * (y1 - y0) / dt)
-        track.side += s.side
-        track.cards = track.cards + s.cards * s.score
+        track.side = FADE * track.side + s.side
+        track.cards = FADE * track.cards + s.cards * s.score
         if s.health is not None:
             track.health, track.health_read = s.health, True
         track.last, track.seen_at = s, now

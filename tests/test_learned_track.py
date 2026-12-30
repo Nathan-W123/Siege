@@ -51,7 +51,17 @@ def test_card_and_side_are_what_the_sightings_agree_on():
         tracks = tracker.update([_seen(100, 200 + 10 * i, side=2.0)], 0.5 * i)
     track, = tracks
     assert track.hostile and track.cards.argmax() == 0
-    assert np.allclose(track.cards / track.cards.sum(), [0.75, 0.25])
+    assert 0.75 < track.cards[0] / track.cards.sum() < 0.95, "the first look still counts a bit"
+
+
+def test_what_walks_out_of_a_broken_building_gets_its_own_name():
+    """A brawler appears where its cage stood, so its sightings continue the cage's."""
+    tracker = UnitTracker()
+    for i in range(40):
+        tracker.update([_seen(100, 200, cards=GIANT, side=2.0)], 0.5 * i)
+    for i in range(3):
+        track, = tracker.update([_seen(100, 200 + 10 * i, side=-2.0)], 20.0 + 0.5 * i)
+    assert track.cards.argmax() == 0 and not track.hostile
 
 
 def test_one_clear_look_outweighs_several_doubtful_ones():

@@ -102,12 +102,16 @@ class Tally:
             tile_error_sigma=round(float(np.sqrt(np.mean(near ** 2) / 2)), 2))
 
 
-def run(read, reset, root: Path, cards, every: int = 1) -> dict[str, Tally]:
-    """`read(picture, seconds)` returns perceived units; one tally per recording."""
+def run(read, reset, root: Path, cards, share: float = 1.0) -> dict[str, Tally]:
+    """`read(picture, seconds)` returns perceived units; one tally per recording.
+
+    `share`: only this part of each recording, from its start. Leaving frames
+    out in between would be no fair test: units are followed from one to the next.
+    """
     tallies: dict[str, Tally] = defaultdict(Tally)
     for video, frames in recordings(root):
         reset()
-        for seconds, jpg, txt, names in frames[::every]:
+        for seconds, jpg, txt, names in frames[:math.ceil(share * len(frames))]:
             frame = Image.open(jpg).convert("RGB")
             if frame.size != (FRAME_W, FRAME_H):
                 frame = frame.resize((FRAME_W, FRAME_H), Image.Resampling.BILINEAR)
@@ -144,12 +148,13 @@ def main() -> None:
     ap.add_argument("--katacr", type=Path, required=True)
     ap.add_argument("--units", type=Path, default=Path("checkpoints/vision/unitnet.pt"))
     ap.add_argument("--cards", type=Path, default=Path("checkpoints/vision/cardnet.pt"))
-    ap.add_argument("--every", type=int, default=1, help="only every n-th frame")
+    ap.add_argument("--share", type=float, default=1.0,
+                    help="use only this part of each recording, from its start")
     args = ap.parse_args()
     cards = load_cards()
     reader = ArenaReader.load(args.units, args.cards, cards)
     tallies = run(lambda frame, now: reader.read_frame(frame, now).units, reader.reset,
-                  args.katacr, cards, args.every)
+                  args.katacr, cards, args.share)
     for video, t in tallies.items():
         print(json.dumps({"recording": video, **t.report()}))
     everything = total(tallies.values())

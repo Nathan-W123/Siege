@@ -148,12 +148,12 @@ def fit_seams(view: np.ndarray, middle: float | None = None):
                                 for lo, hi in SEAM_HALVES], TILE_H, my)
     if min(clear_x, clear_y) < MIN_SEAMS:
         return None
-    # Which of the level seams is the middle of the river? The towers know to
-    # about half a tile, the river itself has to decide the rest.
+    # Which of the level seams is the middle of the river? Some tower skins wear
+    # their bar almost a tile off, so the river itself has the bigger say.
     expected = my if middle is None else middle
     lines = [y + k * height for k in (-1, 0, 1)]
     rivers = [_river(view, line, height) for line in lines]
-    k = min(range(3), key=lambda i: 3.0 * ((lines[i] - expected) / height) ** 2
+    k = min(range(3), key=lambda i: 0.5 * ((lines[i] - expected) / height) ** 2
             - min(rivers[i], 2.0))
     return x, width, lines[k], height, rivers[k]
 
