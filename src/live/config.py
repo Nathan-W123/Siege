@@ -70,8 +70,6 @@ class LiveConfig:
     # The indicator has to stay dark this long before the next sighting counts
     # as a new match.
     match_end_seconds: float = 5.0
-    # How long to wait out an unreadable screen before the heuristic plays.
-    blind_patience_seconds: float = 3.0
 
     def eight_cards(self) -> list[str]:
         """The equipped deck, under whichever of its two names it was given."""
@@ -278,12 +276,16 @@ _StrictLoader.add_constructor(
 
 # Settings whose default lives in `LiveConfig`.
 _OPTIONAL = {"unit_weights": str, "card_weights": str, "hand_pictures": str,
-             "match_end_seconds": float, "blind_patience_seconds": float}
+             "match_end_seconds": float}
 
 
-def load_live_config(path: Path | str, setting_up: bool = False) -> LiveConfig:
+def load_live_config(path: Path | str, setting_up: bool = False,
+                     checkpoint: Path | str | None = None) -> LiveConfig:
+    """`checkpoint`: play with this policy, whatever mode the file names."""
     raw = yaml.load(Path(path).read_text(), Loader=_StrictLoader) or {}
     config = raw.get("live", raw)
+    if checkpoint:
+        config = {**config, "checkpoint": str(checkpoint), "decision_mode": "policy"}
     ready_regions = tuple(
         Rect.from_values(values, "card_ready_regions")
         for values in config["card_ready_regions"]
@@ -299,11 +301,12 @@ def load_live_config(path: Path | str, setting_up: bool = False) -> LiveConfig:
         card_slots=tuple(tuple(map(int, point)) for point in config["card_slots"]),
         card_ready_regions=ready_regions,
         card_ready_min_luma=float(config.get("card_ready_min_luma", 55.0)),
-        preset_deck=tuple(config.get("preset_deck", ())),
-        opening_hand=tuple(config.get("opening_hand", ())),
-        draw_order=tuple(config.get("draw_order", ())),
-        placements={name: tuple(map(int, point)) for name, point in config.get("placements", {}).items()},
-        priority=tuple(config.get("priority", ())),
+        preset_deck=tuple(config.get("preset_deck") or ()),
+        opening_hand=tuple(config.get("opening_hand") or ()),
+        draw_order=tuple(config.get("draw_order") or ()),
+        placements={name: tuple(map(int, point))
+                    for name, point in (config.get("placements") or {}).items()},
+        priority=tuple(config.get("priority") or ()),
         reference_size=tuple(map(int, config.get("reference_size", [1920, 1080]))),
         decision_mode=str(config.get("decision_mode", "dynamic_slots")).lower(),
         dynamic_target=tuple(map(int, config.get("dynamic_target", [960, 700]))),
@@ -314,7 +317,7 @@ def load_live_config(path: Path | str, setting_up: bool = False) -> LiveConfig:
         elixir_bar=(Rect.from_values(config["elixir_bar"], "elixir_bar")
                     if config.get("elixir_bar") else None),
         checkpoint=str(config["checkpoint"]) if config.get("checkpoint") else None,
-        deck=tuple(config.get("deck", ())),
+        deck=tuple(config.get("deck") or ()),
         **{key: kind(config[key]) for key, kind in _OPTIONAL.items()
            if config.get(key) is not None},
         homography_anchors=tuple(

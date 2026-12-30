@@ -22,6 +22,7 @@ from src.live.bridge import (
     PolicyDriver,
     ShadowEngine,
     check_tier,
+    restrict_to_the_game,
 )
 from src.simulator.constants import HAND_SIZE, Side
 
@@ -184,6 +185,13 @@ def test_full_tier_checkpoints_are_refused():
         check_tier(make_network(8, dict(SMALL, tier="full")))
 
 
+def test_policies_with_a_memory_are_refused():
+    """Nothing carries it from one decision to the next here."""
+    net = make_network(8, dict(SMALL, tier="restricted", use_recurrence=True))
+    with pytest.raises(ValueError, match="use_recurrence"):
+        check_tier(net)
+
+
 def test_human_and_restricted_tiers_are_accepted():
     check_tier(make_network(8, dict(SMALL, tier="human")))
     check_tier(make_network(8, dict(SMALL, tier="restricted")))
@@ -219,6 +227,49 @@ def test_driver_never_picks_a_slot_that_cannot_be_tapped(cards, arena):
     assert picked == {1, 3}
 
 
+CANNON = PerceivedUnit(card="cannon", tile_x=9.5, tile_y=10.5, hostile=False)
+
+
+def _drops(cards, arena, observation, slot):
+    """Where an untrained policy that never holds puts the card in `slot`."""
+    torch.manual_seed(4)
+    net = make_network(len(cards), SMALL)
+    net.card_head.bias.data[0] = -100.0
+    driver = PolicyDriver(net, list(cards), cards, arena, DECK, deterministic=False)
+    observation.playable = tuple(i == slot for i in range(HAND_SIZE))
+    return [driver.decide(observation).tile for _ in range(150)]
+
+
+def test_troops_are_not_put_on_top_of_a_building(cards, arena):
+    """The simulator allows it, the game does not."""
+    standing = [(9.5, 10.5, 1.5), (3.5, 6.5, 1.5), (14.5, 6.5, 1.5), (9.0, 2.5, 2.0)]
+    for x, y in _drops(cards, arena, _obs(units=[CANNON]), slot=0):
+        assert all(abs(x - bx) > half or abs(y - by) > half for bx, by, half in standing), (x, y)
+
+
+def test_a_building_keeps_clear_of_other_buildings(cards, arena):
+    hand = ["cannon", "archers", "goblins", "giant"]
+    for x, y in _drops(cards, arena, _obs(hand=hand, units=[CANNON]), slot=0):
+        assert abs(x - 9.5) >= 3.0 or abs(y - 10.5) >= 3.0, (x, y)
+
+
+def test_spells_may_land_on_buildings(cards, arena):
+    everywhere = _obs(hand=["fireball", "archers", "goblins", "giant"], units=[CANNON])
+    driver = PolicyDriver(make_network(len(cards), SMALL), list(cards), cards, arena, DECK)
+    engine = driver.shadow.build(everywhere)
+    place = masking.build_action_masks(engine, Side.BOTTOM)["place"]
+    restrict_to_the_game(place, engine, everywhere)
+    assert place[0].all() and not place[1].all()
+
+
+def test_a_refused_tile_is_not_tried_again_with_the_same_card(cards, arena):
+    refused = _obs(refused=[("knight", (9.0, 5.0))])
+    for x, y in _drops(cards, arena, refused, slot=0):
+        assert abs(x - 9.0) >= 2.5 or abs(y - 5.0) >= 2.5
+    assert any(abs(x - 9.0) < 2.5 and abs(y - 5.0) < 2.5
+               for x, y in _drops(cards, arena, refused, slot=1)), "another card may go there"
+
+
 def test_driver_respects_the_hand_it_was_given(cards, arena):
     torch.manual_seed(2)
     net = make_network(len(cards), SMALL)
@@ -237,7 +288,7 @@ def test_a_fresh_clone_has_a_policy_that_can_play_live():
 
     config = replace(load_live_config(Path("configs/live_play.example.yaml")),
                      decision_mode="policy")
-    driver = _build_driver(config, None, lambda line: None)
+    driver = _build_driver(config, lambda line: None)
     deck = config.eight_cards()
     action = driver.decide(_obs(hand=deck[:4], next_card=deck[4], own_elixir=10.0))
     assert action is not None and action.card == deck[action.slot]
@@ -312,9 +363,8 @@ def test_policy_mode_rejects_a_deck_that_is_not_eight_cards(tmp_path, arena):
         _policy_config(tmp_path, arena, deck=DECK[:6])
 
 
-def test_runner_falls_back_when_perception_fails(tmp_path, arena, cards):
-    """The reason the heuristic is kept: a fabricated observation is worse
-    than a dumb-but-safe decision."""
+def test_runner_does_nothing_when_perception_fails(tmp_path, arena, cards):
+    """A made-up observation is worse than no decision."""
     from PIL import Image
 
     from src.live.runner import LiveMatchRunner
@@ -327,11 +377,10 @@ def test_runner_falls_back_when_perception_fails(tmp_path, arena, cards):
     # Bright and featureless: neither magenta fill nor dark trough, so the
     # elixir bar cannot be located at all.
     blank = Image.new("RGB", (556, 1028), (240, 240, 240))
-    messages = []
-    runner = LiveMatchRunner(config, _FakeDevice(blank), armed=False,
-                             log=messages.append, driver=driver)
-    assert runner._step_policy(blank) is False
-    assert any("falling back" in m for m in messages)
+    device = _FakeDevice(blank)
+    runner = LiveMatchRunner(config, device, armed=True, log=lambda _: None, driver=driver)
+    runner._step_policy(blank, acting=True, now=1000.0)
+    assert driver.last_engine is None and device.taps == []
 
 
 def test_runner_taps_slot_then_tile_when_armed(tmp_path, arena, cards):
@@ -353,8 +402,8 @@ def test_runner_taps_slot_then_tile_when_armed(tmp_path, arena, cards):
     device = _FakeDevice(image)
     runner = LiveMatchRunner(config, device, armed=True, log=lambda _: None,
                              driver=driver)
-    handled = runner._step_policy(image)
-    assert handled is True
+    runner._step_policy(image, acting=True, now=1000.0)
+    assert driver.last_engine is not None
     if device.taps:
         assert len(device.taps) == 2, "one tap to pick the card, one to place it"
 
@@ -379,5 +428,5 @@ def test_dry_run_does_not_advance_the_hand_cycle(tmp_path, arena, cards):
     runner = LiveMatchRunner(config, _FakeDevice(image), armed=False,
                              log=lambda _: None, driver=driver)
     before = list(runner.hand.hand)
-    runner._step_policy(image)
+    runner._step_policy(image, acting=True, now=1000.0)
     assert runner.hand.hand == before

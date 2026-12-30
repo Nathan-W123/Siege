@@ -103,6 +103,29 @@ def test_a_card_that_never_came_is_named(config, monkeypatch):
         cli.enroll_hand(config, device, lambda q: next(names))
 
 
+def test_a_second_match_adds_what_the_first_one_did_not_show(config, monkeypatch):
+    first = _Recording(_match([DECK[:4]]), monkeypatch)
+    with pytest.raises(SystemExit, match="minions"):
+        cli.enroll_hand(config, first, lambda q, names=iter(DECK[:4]): next(names))
+    second = _Recording(_match([DECK[4:]]), monkeypatch)
+    cli.enroll_hand(config, second, lambda q, names=iter(DECK[4:]): next(names))
+
+
+def test_a_capture_that_fails_does_not_end_enrolling(config, monkeypatch, capsys):
+    device = _Recording(_match([DECK[:4], DECK[4:]]), monkeypatch)
+    show = device.screenshot
+
+    def sometimes():
+        image = show()
+        if device.shown in (2, 7):
+            raise RuntimeError("The game window's client area is empty.")
+        return image
+
+    device.screenshot = sometimes
+    cli.enroll_hand(config, device, lambda q, names=iter(DECK): next(names))
+    assert capsys.readouterr().out.count("client area is empty") == 2
+
+
 def test_a_name_outside_the_deck_is_asked_again(config, monkeypatch, capsys):
     device = _Recording(_match([DECK[:4], DECK[4:]]), monkeypatch)
     answers = iter(["nonsense", "9", *DECK])
@@ -227,3 +250,34 @@ def test_the_policy_does_not_start_on_a_guessed_hand(config, monkeypatch, tmp_pa
     monkeypatch.setattr("sys.argv", [*argv, "--guess-hand"])
     cli.main()
     assert len(started) == 1 and started[0].hand_reader is None
+
+
+def _start(monkeypatch, *flags):
+    """What `python -m src.live` with these flags would run."""
+    started = []
+    monkeypatch.setattr(cli, "WindowsDesktopDevice", lambda *a: object())
+    monkeypatch.setattr(cli.LiveMatchRunner, "run_forever", lambda self: started.append(self))
+    monkeypatch.setattr("sys.argv", ["live", *flags])
+    cli.main()
+    return started[0]
+
+
+def test_the_example_config_starts_as_it_comes(monkeypatch):
+    """`dynamic_slots` needs no policy, no weights and no pictures."""
+    runner = _start(monkeypatch, "--config", "configs/live_play.example.yaml")
+    assert runner.driver is None and runner.hand_reader is None
+
+
+def test_a_policy_on_the_command_line_is_played(config, monkeypatch, tmp_path, arena, cards):
+    from src.agent.network import make_network
+    from src.agent.selfplay import save_checkpoint
+    from tests.test_live_bridge import SMALL
+
+    save_checkpoint(make_network(len(cards), SMALL), list(cards), tmp_path / "mine.pt")
+    with pytest.raises(ValueError, match="checkpoint"):
+        _policy_config(tmp_path, arena, checkpoint=None)        # leaves the file behind
+    monkeypatch.setattr(cli, "_arena_reader", lambda *a: None)
+    flags = ["--config", str(tmp_path / "live.yaml"), "--guess-hand", "--checkpoint"]
+    assert _start(monkeypatch, *flags, str(tmp_path / "mine.pt")).driver is not None
+    with pytest.raises(SystemExit, match="no trained policy at"):
+        _start(monkeypatch, *flags, str(tmp_path / "nothing.pt"))

@@ -65,8 +65,8 @@ def _diagnose_arena(reader, image, homography, out_path: Path) -> None:
               f"{f'health {health:.0%}' if standing else 'fallen'}")
     annotate(seen).save(out_path)
     print(f"What was found in the arena -> {out_path}\n"
-          "Its thin lines must lie on the seams between the floor tiles. If they "
-          "do not, run --calibrate.")
+          "Its thin lines must lie on the seams between the floor tiles, and the "
+          "river must fill the two rows in the middle. If not, run --calibrate.")
 
 
 def calibrate(config: LiveConfig, device: LiveDevice, captures: int = 8) -> None:
@@ -115,13 +115,15 @@ def _elixir_bar(card_slots) -> list[int]:
 
 def enroll_hand(config: LiveConfig, device: LiveDevice, ask=input) -> None:
     """Watch the hand for one match, then ask for the name of every card seen."""
-    from src.live.hand import collect, save_named
+    from src.live.hand import HandReader, collect, save_named
 
     deck, folder = config.eight_cards(), Path(config.hand_pictures)
     if len(set(deck)) != 8:
         raise SystemExit("List the eight cards you play under `deck` in the config first.")
     print("Play one match as usual. This watches your four card slots and stops when "
-          "the match ends, or on Ctrl+C once all eight cards have been in your hand.")
+          "the match ends, or on Ctrl+C once all eight cards have been in your hand. "
+          "A card that can evolve must also be seen in its evolved look, so play it "
+          "often enough; later, give both pictures the same name.")
     strips, slots = _watch_hand(config, device)
     print(f"Looking for cards in {len(strips)} captures.")
     pictures = collect(strips, slots) if strips else []
@@ -143,10 +145,11 @@ def enroll_hand(config: LiveConfig, device: LiveDevice, ask=input) -> None:
             print("That is not in your deck.")
         names.append(answer)
     save_named(pictures, names, folder)
-    missing = [card for card in deck if card not in names]
-    if missing:
-        raise SystemExit(f"Not seen yet: {', '.join(missing)}. Run this once more and "
-                         "play them; what you named is kept.")
+    try:
+        HandReader.load(folder, deck)
+    except ValueError as missing:
+        raise SystemExit(f"There is still {missing}. Run this once more and play them; "
+                         "what you named is kept.") from None
     print("All eight cards saved. Check with --diagnose during a match.")
 
 
@@ -155,7 +158,12 @@ def _watch_hand(config: LiveConfig, device: LiveDevice):
     strips, slots, size, box, last_seen = [], [], None, None, None
     try:
         while True:
-            image, now = device.screenshot(), time.monotonic()
+            try:
+                image, now = device.screenshot(), time.monotonic()
+            except (RuntimeError, OSError) as error:    # minimised for a moment
+                print(f"No capture: {error}")
+                time.sleep(1.0)
+                continue
             if match_on_screen(config, image, already=last_seen is not None):
                 last_seen = now
                 if size is None:
@@ -216,12 +224,12 @@ def main() -> None:
     parser.add_argument("--viz-host", default="127.0.0.1",
                         help="bind address for --viz-port; loopback by default")
     parser.add_argument("--checkpoint", type=Path, default=None,
-                        help="trained `human`-tier policy to drive live play "
-                             "(overrides `checkpoint:` in the config). Without "
-                             "one the runner uses the configured heuristic.")
+                        help="play with this trained `human`-tier policy "
+                             "(like decision_mode: policy with this checkpoint "
+                             "in the config)")
     args = parser.parse_args()
     setting_up = args.diagnose or args.calibrate or args.enroll_hand
-    config = load_live_config(args.config, setting_up)
+    config = load_live_config(args.config, setting_up, args.checkpoint)
     device: LiveDevice
     if config.transport == "desktop":
         device = WindowsDesktopDevice(config.desktop_capture, config.window_title)
@@ -244,7 +252,7 @@ def main() -> None:
                          activity="live")
         log = telemetry.TeeLogger()
 
-    driver, arena_reader, hand_reader = _build_driver(config, args.checkpoint, log), None, None
+    driver, arena_reader, hand_reader = _build_driver(config, log), None, None
     if driver is not None:
         # No-op unless --viz-port opened a viewer. With one, the 3D graph
         # animates from the same forward passes that choose the real taps.
@@ -289,10 +297,9 @@ def _arena_reader(config, log, cards=None):
                             config.eight_cards())
 
 
-def _build_driver(config, checkpoint_override, log):
-    """Load the policy that will drive live play, or None for the heuristic."""
-    checkpoint = checkpoint_override or config.checkpoint
-    if not checkpoint:
+def _build_driver(config, log):
+    """Load the policy that will drive live play, or None for the heuristics."""
+    if config.decision_mode != "policy":
         return None
 
     from src.agent.selfplay import checkpoint_card_levels, load_checkpoint
@@ -300,11 +307,14 @@ def _build_driver(config, checkpoint_override, log):
     from src.simulator.cards import load_arena, load_cards
     from src.simulator.levels import describe, scale_arena, scale_cards
 
-    net, card_names = load_checkpoint(Path(checkpoint))
+    checkpoint = Path(config.checkpoint)
+    if not checkpoint.exists():
+        raise SystemExit(f"There is no trained policy at {checkpoint}.")
+    net, card_names = load_checkpoint(checkpoint)
     # Card levels come from the checkpoint, not the live config: the policy
     # learned breakpoints at the levels it trained on, and running it against
     # a differently-levelled collection would silently be a different game.
-    levels = checkpoint_card_levels(Path(checkpoint))
+    levels = checkpoint_card_levels(checkpoint)
     log(f"Loaded {checkpoint} ({net.config.tier} tier); {describe(levels)}")
     cards = scale_cards(load_cards(), levels)
     arena = scale_arena(load_arena(), levels)

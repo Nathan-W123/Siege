@@ -91,6 +91,12 @@ def test_shipped_configs_are_valid():
         assert cfg.reference_size[0] > 0
 
 
+def test_lists_left_empty_count_as_not_given(tmp_path):
+    """`deck:` with nothing after it is read as None."""
+    config = load_live_config(_write(tmp_path, BASE + "  deck:\n  placements:\n  priority:\n"))
+    assert config.deck == () and config.placements == {} and config.priority == ()
+
+
 def test_known_deck_mode_still_validates_placements_against_frame(tmp_path):
     """In-frame placements are accepted under known_deck (the positive case,
     so the guard above isn't just rejecting everything)."""

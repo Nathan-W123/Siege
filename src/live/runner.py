@@ -32,6 +32,11 @@ def own_elixir(config: LiveConfig, image) -> float | None:
     return read_elixir(image, scaled_rect(config, config.elixir_bar, image.size))
 
 
+def indicator_lit(config: LiveConfig, image) -> bool:
+    rect = scaled_rect(config, config.match_indicator, image.size)
+    return mean_saturation(image, rect) >= config.match_min_saturation
+
+
 def match_on_screen(config: LiveConfig, image, already: bool) -> bool:
     """Whether the capture shows a running match.
 
@@ -39,10 +44,14 @@ def match_on_screen(config: LiveConfig, image, already: bool) -> bool:
     full bar is so pale that it can miss the colour threshold, and taking that
     for the end of the match would mean waiting at full elixir forever. It is
     not enough to start a match: taps on another screen could press anything.
+
+    A policy has to know the elixir, so with one the bar must be readable too.
+    A dialog or the result can be just as colourful where the bar was.
     """
-    indicator = scaled_rect(config, config.match_indicator, image.size)
-    return (mean_saturation(image, indicator) >= config.match_min_saturation
-            or already and own_elixir(config, image) is not None)
+    lit, readable = indicator_lit(config, image), own_elixir(config, image) is not None
+    if config.decision_mode == "policy" and config.elixir_bar is not None:
+        return readable and (lit or already)
+    return lit or already and readable
 
 
 @dataclass
@@ -85,35 +94,77 @@ class SeenHand:
     deck: list[str]
     slots: list[str | None] = field(default_factory=lambda: [None] * 4)
     next_card: str | None = None
+    # What was next when a slot's card went: that is what arrives there.
+    coming: list[str | None] = field(default_factory=lambda: [None] * 4)
+    # The cards that went out of the hand, the one gone longest first.
+    gone: list[str] = field(default_factory=list)
+    # For how many captures in a row each slot has shown something unreadable.
+    unread: list[int] = field(default_factory=lambda: [0] * 4)
+    # Not one slot could be read: something lies over the hand.
+    covered: bool = False
 
     def update(self, reading: HandReading) -> None:
+        self.covered = all(card is None for card in reading.cards)
+        if self.covered:
+            return
         for slot, card in enumerate(reading.cards):
-            if card is None:
+            self.unread[slot] = self.unread[slot] + 1 if card is None else 0
+            if card is None or card == self.slots[slot]:
                 continue
-            # A card is in one place only, so an older sighting is out of date.
-            self.slots = [None if c == card else c for c in self.slots]
-            self.slots[slot] = card or None       # "" is a slot seen empty
+            self.forget(slot)
+            if card:                              # "" is a slot seen empty
+                # A card is in one place only; an older sighting is out of date.
+                self.slots = [None if c == card else c for c in self.slots]
+                self.slots[slot], self.coming[slot] = card, None
+        self.gone = [c for c in self.gone if c not in self.slots]
         if reading.next_card:
             self.next_card = reading.next_card
         if self.next_card in self.slots:
             self.next_card = None
+        self._name_the_unreadable()
 
     def forget(self, slot: int) -> None:
         """The card in this slot was just tapped; look again before using it."""
-        self.slots[slot] = None
+        card = self.slots[slot]
+        if card:
+            self.gone = [c for c in self.gone if c != card] + [card]
+            self.coming[slot], self.next_card = self.next_card, None
+            self.slots[slot], self.unread[slot] = None, 0
+
+    def _name_the_unreadable(self) -> None:
+        """Name cards that are plainly there but match no picture, like one that
+        came back in its evolved look when only the normal one was enrolled.
+
+        It is the card that was next when the slot fell empty. If that was not
+        read either, the order tells: the eight cards go round, so of those not
+        in sight it is the one that has been out of the hand the longest.
+        """
+        unknown = [slot for slot, card in enumerate(self.slots) if card is None]
+        for slot in unknown:
+            if self.unread[slot] < 4:
+                continue
+            out = [c for c in self.deck if c not in self.slots and c != self.next_card]
+            # Those that were never in the hand come before all others, but in
+            # an order nobody has seen.
+            never = [c for c in out if c not in self.gone]
+            if self.coming[slot] in out:
+                self.slots[slot] = self.coming[slot]
+            elif len(unknown) == 1 and len(never) < 2:
+                self.slots[slot] = (never or [c for c in self.gone if c in out])[0]
 
     def for_policy(self) -> tuple[list[str], str, tuple[bool, ...]]:
-        """(four hand cards, next card, which slots are really known).
+        """(four hand cards, next card, which slots can be played).
 
-        The policy needs a name everywhere. Unknown slots get cards that are
-        not visible elsewhere, the next card first, since that is what arrives.
+        The policy needs a name everywhere. Unknown slots get the card that is
+        coming, or one that is not visible elsewhere, the next card first.
         """
-        spare = [c for c in self.deck if c not in self.slots and c != self.next_card]
-        if self.next_card:
-            spare.insert(0, self.next_card)
-        hand = [c if c else spare.pop(0) for c in self.slots]
+        coming = [None if known or c in self.slots else c
+                  for known, c in zip(self.slots, self.coming)]
+        spare = [c for c in self.deck if c not in self.slots and c not in coming]
+        spare.sort(key=lambda c: c != self.next_card)
+        hand = [c or expected or spare.pop(0) for c, expected in zip(self.slots, coming)]
         upcoming = self.next_card if self.next_card and self.next_card not in hand else spare[0]
-        return hand, upcoming, tuple(c is not None for c in self.slots)
+        return hand, upcoming, tuple(c is not None and not self.covered for c in self.slots)
 
 
 class LiveMatchRunner:
@@ -147,8 +198,13 @@ class LiveMatchRunner:
         # A `PolicyDriver` (src/live/bridge.py) when running a checkpoint.
         self.driver = driver
         self._match_started_at = 0.0
-        self._degraded = False
-        self._readable_at = 0.0
+        # The last card sent: (slot, card, tile, when), until it is seen to have
+        # gone. And the ones the game did not take: (card, tile, when).
+        self._sent: tuple[int, str, tuple[float, float], float] | None = None
+        self._refused: list[tuple[str, tuple[float, float], float]] = []
+        self._told_unread = False
+        # For how many captures the indicator has been lit without a match.
+        self._lit_in_vain = 0
 
     # --------------------------------------------------------- perception
 
@@ -166,11 +222,10 @@ class LiveMatchRunner:
         config = self.config
         if config.elixir_bar is None or self.homography is None:
             return None
-        # First, so that the fallback knows the hand when the rest is unreadable.
-        hand, next_card, playable = self._read_hand(image)
         elixir = own_elixir(config, image)
         if elixir is None:
             return None
+        hand, next_card, playable = self._read_hand(image)
 
         now = time.monotonic()
         homography = self.homography.scaled_to(config.reference_size, image.size)
@@ -209,6 +264,14 @@ class LiveMatchRunner:
                     (True,) * len(cycle.hand))
         slots = [scaled_point(self.config, p, image.size) for p in self.config.card_slots]
         self.seen_hand.update(self.hand_reader.read(image, slots))
+        for slot, captures in enumerate(self.seen_hand.unread):
+            if captures == 10 and not self._told_unread:
+                self._told_unread = True
+                card = self.seen_hand.slots[slot]
+                self.log(f"The card in slot {slot + 1} matches none of your pictures. "
+                         + (f"Going by the order of the deck it is {card}. " if card else
+                            "It is not played. ")
+                         + "--enroll-hand takes more pictures, also of evolved cards.")
         return self.seen_hand.for_policy()
 
     def tile_to_pixel(self, tile: tuple[float, float],
@@ -275,6 +338,7 @@ class LiveMatchRunner:
         if not match_on_screen(self.config, image, already=not ended):
             if self._dark_since is None:
                 self._dark_since = now
+            self._explain_waiting(image)
             return False
         if ended:
             self.hand = HandCycle.from_config(self.config)
@@ -283,11 +347,17 @@ class LiveMatchRunner:
                 self.arena_reader.reset()
             self._last_logged_choice = None
             self._match_started_at = now
-            self._degraded = False
-            self._readable_at = now
+            self._sent, self._refused = None, []
             self.log("Match detected; starting fresh.")
-        self._dark_since = None
+        self._dark_since, self._lit_in_vain = None, 0
         return True
+
+    def _explain_waiting(self, image) -> None:
+        """After a while, say why nothing is played although a match may be on."""
+        self._lit_in_vain = self._lit_in_vain + 1 if indicator_lit(self.config, image) else 0
+        if self._lit_in_vain == 20:
+            self.log("match_indicator is lit, but no elixir can be read, so nothing is "
+                     "played. If a match is running, check elixir_bar with --diagnose.")
 
     def step(self) -> None:
         image = self.device.screenshot()
@@ -295,9 +365,10 @@ class LiveMatchRunner:
         if not self._in_match(image, now):
             return
         acting = now - self._last_action_at >= self.config.action_cooldown_seconds
-        # The policy path looks at every frame, also between two actions: units
-        # and towers are followed from frame to frame.
-        if self.driver is not None and self._step_policy(image, acting):
+        if self.driver is not None:
+            # Looks at every frame, also between two actions: units and towers
+            # are followed from frame to frame.
+            self._step_policy(image, acting, now)
             return
         if not acting:
             return
@@ -312,7 +383,7 @@ class LiveMatchRunner:
         slot, card = choice
         if not self.armed and choice == self._last_logged_choice:
             return
-        if self.config.decision_mode in ("dynamic_slots", "policy"):
+        if self.config.decision_mode == "dynamic_slots":
             target = self.config.dynamic_target
         else:
             target = self.config.placements.get(card)
@@ -326,44 +397,30 @@ class LiveMatchRunner:
             time.sleep(self.config.tap_delay_seconds)
             self.device.tap(*target)
             if self.config.decision_mode != "dynamic_slots":
-                self._played(slot)
+                self.hand.play(slot)
         else:
             self._last_logged_choice = choice
         self._last_action_at = time.monotonic()
 
-    def _step_policy(self, image, acting: bool = True) -> bool:
-        """One policy-driven decision. Returns False to fall through to the
-        heuristic.
+    def _step_policy(self, image, acting: bool, now: float) -> None:
+        """One policy-driven decision.
 
-        Degrading rather than failing is the whole reason the heuristic is
-        kept: if vision drops out mid-match — window occluded, an arena skin
-        the reader does not handle — tapping a safe card at a safe spot is
-        a far better failure mode than feeding the policy a fabricated board
-        and letting it act on it. A short drop-out is only waited out.
+        When the frame cannot be read, nothing is played: a tap on an unknown
+        screen could press anything, and feeding the policy a made-up board
+        would be no better.
         """
         observation = self.perceive(image)
-        now = time.monotonic()
         if observation is None:
-            if now - self._readable_at < self.config.blind_patience_seconds:
-                return True
-            if not self._degraded:
-                self._degraded = True
-                self.log("Perception unavailable; falling back to the heuristic.")
-            return False
-        self._readable_at = now
-        if self._degraded:
-            self._degraded = False
-            self.log("Perception recovered; policy driving again.")
+            return
+        self._check_last_play(now)
         if not acting:
-            return True
-
+            return
+        observation.refused = [(card, tile) for card, tile, _ in self._refused]
         action = self.driver.decide(observation)
         if action is None:
-            return True   # the policy chose to hold; that is a real decision
+            return        # the policy chose to hold; that is a real decision
 
         target = self.tile_to_pixel(action.tile, image.size)
-        if target is None:
-            return False
         card_slot = scaled_point(self.config, self.config.card_slots[action.slot], image.size)
         self.log(f"{'Playing' if self.armed else 'Would play'} {action.card} "
                  f"from slot {action.slot + 1} at tile "
@@ -374,32 +431,28 @@ class LiveMatchRunner:
             self.device.tap(*target)
             # Only when the tap actually went out: on a dry run the card stays
             # where it is.
-            self._played(action.slot)
+            self.hand.play(action.slot)
+            self.seen_hand.forget(action.slot)
+            self._sent = (action.slot, observation.hand[action.slot], action.tile,
+                          time.monotonic())
         self._last_action_at = time.monotonic()
-        return True
 
-    def _played(self, slot: int) -> None:
-        self.hand.play(slot)
-        self.seen_hand.forget(slot)
-
-    def _may_be_spell(self, slot: int) -> bool:
-        """Whether this slot could hold a spell. A blind fallback must not
-        throw one at an empty patch of our own half."""
-        if self.driver is None:
-            return False
-        from src.simulator.constants import CardType
-
-        cards = self.driver.shadow.cards
-        if self.hand_reader is None:
-            name = self.hand.hand[slot]
-        else:
-            name = self.seen_hand.slots[slot]
-        return name not in cards or cards[name].type == CardType.SPELL
+    def _check_last_play(self, now: float) -> None:
+        """Did the game take the last card? If it still lies in its slot, that
+        tile was not allowed, for whatever reason: do not try it again and again."""
+        self._refused = [r for r in self._refused if now - r[2] < 10.0]
+        if self._sent is None or now - self._sent[3] < 1.0:
+            return
+        slot, card, tile, _ = self._sent
+        self._sent = None
+        if self.hand_reader is not None and self.seen_hand.slots[slot] == card:
+            self._refused.append((card, tile, now))
+            self.log(f"The game did not take {card} at tile ({tile[0]:.1f}, {tile[1]:.1f}).")
 
     def _choose_action(self, ready_slots: list[int]) -> tuple[int, str] | None:
-        if self.config.decision_mode in ("dynamic_slots", "policy"):
+        if self.config.decision_mode == "dynamic_slots":
             for slot in self.config.slot_priority:
-                if slot in ready_slots and not self._may_be_spell(slot):
+                if slot in ready_slots:
                     return slot, f"visible slot {slot + 1}"
             return None
         for card in self.config.priority:

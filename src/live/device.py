@@ -6,6 +6,7 @@ import subprocess
 import time
 from ctypes import wintypes
 from io import BytesIO
+from statistics import median_low
 from typing import Protocol
 
 import numpy as np
@@ -121,7 +122,7 @@ class WindowsDesktopDevice:
         self.window_title = window_title.lower() if window_title else None
         self._capture_origin = (self._origin_x, self._origin_y)
         self._cached_bounds: tuple[int, int, int, int] | None = None
-        self._cached_viewport: tuple[int, int, int, int] | None = None
+        self._viewports: list[tuple[int, int, int, int]] = []
         self._touch_injection_ready = False
 
     def screenshot(self) -> Image.Image:
@@ -132,14 +133,14 @@ class WindowsDesktopDevice:
             bounds = self._client_bounds(self._game_window())
             left, top, right, bottom = bounds
             image = ImageGrab.grab(bbox=(left, top, right, bottom), all_screens=True).convert("RGB")
-            # Re-detecting black side bars every frame lets per-frame noise
-            # (HUD animation near the top edge) jitter the crop width, which
-            # then jitters every scaled tap coordinate. Only redo it when the
-            # window has actually moved or resized.
+            # One capture can be wrong about the black side bars: animations near
+            # the top edge make the crop jitter, and with it every tap, and when
+            # this starts, a dark terminal may lie over the game's edge. So what
+            # most of the last captures say counts.
             if bounds != self._cached_bounds:
-                self._cached_viewport = self._content_viewport(image)
-                self._cached_bounds = bounds
-            viewport = self._cached_viewport
+                self._cached_bounds, self._viewports = bounds, []
+            self._viewports = [*self._viewports[-8:], self._content_viewport(image)]
+            viewport = tuple(median_low(edge) for edge in zip(*self._viewports))
             self._capture_origin = (left + viewport[0], top + viewport[1])
             return image.crop(viewport)
         except OSError as error:

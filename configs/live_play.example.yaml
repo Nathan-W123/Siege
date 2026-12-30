@@ -87,9 +87,8 @@ live:
   #   deck                below — the hand reader looks for exactly these cards
   #   checkpoint          below, or --checkpoint
   #
-  # If the screen cannot be read for longer than `blind_patience_seconds`, the
-  # runner logs it and plays a ready card (never a spell) at `dynamic_target`
-  # until it can read again, so keep dynamic_target calibrated in policy mode.
+  # While the elixir cannot be read, nothing is played: it may be another screen,
+  # where a tap could press anything.
 
   # The elixir bar: the magenta gauge below the cards, from where 0 elixir would
   # end to where 10 does, and a few rows from its middle. The runner reads how
@@ -116,10 +115,9 @@ live:
   unit_weights: checkpoints/vision/unitnet.pt
   card_weights: checkpoints/vision/cardnet.pt
 
-  # How long match_indicator must stay dark before the next sighting counts as
-  # a new match, and how long to wait out an unreadable screen.
+  # How long the match must be out of sight before the next sighting counts as
+  # a new one.
   match_end_seconds: 5.0
-  blind_patience_seconds: 3.0
 
   # ---- known_deck mode only; ignored in the other modes ----
   # This mode does not read the hand. It assumes the cards come in exactly the

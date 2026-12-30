@@ -44,7 +44,7 @@ import numpy as np
 from src.agent import masking, obs_layout
 from src.agent.network import PolicyNetwork, masks_to_tensors, obs_to_tensors
 from src.simulator.cards import ArenaConfig, CardStats
-from src.simulator.constants import HAND_SIZE, PLACE_COLS, Side
+from src.simulator.constants import HAND_SIZE, PLACE_COLS, PLACE_ROWS, CardType, Side
 from src.simulator.engine import BattleEngine
 from src.simulator.entities import Unit
 
@@ -82,6 +82,8 @@ class LiveObservation:
     # played, or that could not be read, still needs *a* name above, but the
     # policy must not pick it.
     playable: tuple[bool, ...] = (True,) * HAND_SIZE
+    # (card, tile) the game would not take a moment ago.
+    refused: list[tuple[str, tuple[float, float]]] = field(default_factory=list)
     # Only read by a `full`-tier policy, which is rejected for live play.
     opponent_elixir: float = 0.0
 
@@ -181,7 +183,8 @@ class LiveAction:
 
 
 def check_tier(net: PolicyNetwork) -> None:
-    """Refuse to run a policy that reads what a player cannot see."""
+    """Refuse a policy that reads what a player cannot see, or one that needs
+    what the bridge does not give it."""
     tier = obs_layout.resolve_tier(net.config.tier)
     if tier == obs_layout.TIER_FULL:
         raise ValueError(
@@ -189,6 +192,56 @@ def check_tier(net: PolicyNetwork) -> None:
             "elixir, which no player can see, so it is simulator-only. Train "
             "or distil a `human`-tier policy for live play "
             "(configs/training_human.yaml).")
+    if getattr(net.config, "use_recurrence", False):
+        raise ValueError(
+            "this checkpoint was trained with a memory (`use_recurrence`), and "
+            "live play does not carry one from decision to decision. Train "
+            "without it (configs/training_human.yaml).")
+
+
+# The middle of every placement cell in our own frame, in the order of the mask.
+_CELL_X, _CELL_Y = (np.array(v) for v in zip(*(
+    masking.cell_to_xy(Side.BOTTOM, col, row, 0.0)
+    for row in range(PLACE_ROWS) for col in range(PLACE_COLS))))
+
+
+def _near(x: float, y: float, reach: float) -> np.ndarray:
+    """The cells whose middle is less than `reach` from (x, y) either way."""
+    return (np.abs(_CELL_X - x) < reach) & (np.abs(_CELL_Y - y) < reach)
+
+
+_BUILDING = 1.5     # half the width of the square a building stands on
+
+
+def _standing(engine: BattleEngine) -> list[tuple[float, float, float]]:
+    """(x, y, half its width) of every tower and building."""
+    return ([(t.x, t.y, 2.0 if t.is_king else _BUILDING) for t in engine.towers if t.hp > 0]
+            + [(u.x, u.y, _BUILDING) for u in engine.units if u.is_building])
+
+
+def restrict_to_the_game(place: np.ndarray, engine: BattleEngine,
+                         observation: LiveObservation) -> None:
+    """Take out what the simulator allows and the game does not: a troop or a
+    building on top of something that stands there, and tiles it just refused."""
+    for slot, card in enumerate(engine.players[Side.BOTTOM].hand):
+        if card.type != CardType.SPELL:
+            own = _BUILDING if card.type == CardType.BUILDING else 0.0
+            for x, y, half in _standing(engine):
+                place[slot] &= ~_near(x, y, half + own)
+        for name, (x, y) in observation.refused:
+            if name == observation.hand[slot]:
+                place[slot] &= ~_near(x, y, 3.0)
+
+
+def _free_tile(engine: BattleEngine, x: float, y: float) -> tuple[float, float]:
+    """Where to put a troop in the cell around (x, y). The cell's middle is the
+    corner of four tiles, and next to a building some of those are taken."""
+    standing = _standing(engine)
+    if any(abs(x - bx) <= half and abs(y - by) <= half for bx, by, half in standing):
+        for tx, ty in ((x + dx, y + dy) for dy in (-0.5, 0.5) for dx in (-0.5, 0.5)):
+            if all(abs(tx - bx) > half or abs(ty - by) > half for bx, by, half in standing):
+                return tx, ty
+    return x, y
 
 
 class PolicyDriver:
@@ -222,6 +275,7 @@ class PolicyDriver:
             engine, Side.BOTTOM, self.card_to_id, self.net.config.tier,
             with_units=getattr(self.net.config, "use_set_encoder", False))
         m = masking.build_action_masks(engine, Side.BOTTOM)
+        restrict_to_the_game(m["place"], engine, observation)
         usable = m["card"] & np.asarray(observation.playable, dtype=bool)
         masks = {"card": _with_noop(usable, m["place"]), "place": m["place"]}
 
@@ -235,8 +289,10 @@ class PolicyDriver:
         slot = choice - 1
         row, col = divmod(cell, PLACE_COLS)
         tile = masking.cell_to_xy(Side.BOTTOM, col, row, engine.arena.height)
-        return LiveAction(slot=slot, card=engine.players[Side.BOTTOM].hand[slot].name,
-                          tile=tile)
+        card = engine.players[Side.BOTTOM].hand[slot]
+        if card.type == CardType.TROOP:
+            tile = _free_tile(engine, *tile)
+        return LiveAction(slot=slot, card=card.name, tile=tile)
 
 
 def _with_noop(card_mask, place_mask):

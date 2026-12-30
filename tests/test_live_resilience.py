@@ -153,3 +153,27 @@ def test_content_viewport_ignores_an_all_dark_frame():
 def test_content_viewport_rejects_an_implausibly_narrow_result():
     image = _letterboxed(200, 400, bar=95)  # only ~10px of content
     assert WindowsDesktopDevice._content_viewport(image) == (0, 0, 200, 400)
+
+
+def test_the_crop_recovers_from_a_dark_window_over_the_games_edge(monkeypatch):
+    """The runner is started from a terminal that covers part of the game. It passes
+    for a black side bar, but only until it is gone."""
+    class _Desktop(WindowsDesktopDevice):
+        def __init__(self):
+            self.capture_mode, self._cached_bounds, self._viewports = "window", None, []
+
+        def _game_window(self):
+            return 1
+
+        def _client_bounds(self, hwnd):
+            return 100, 50, 300, 450
+
+    game = Image.new("RGB", (200, 400), (120, 160, 120))
+    covered = game.copy()
+    covered.paste((12, 12, 12), (150, 50, 200, 360))
+    screens = [covered] + [game] * 8 + [covered] + [game] * 2
+    monkeypatch.setattr("src.live.device.ImageGrab.grab", lambda **kwargs: screens.pop(0))
+    device = _Desktop()
+    widths = [device.screenshot().width for _ in range(12)]
+    assert widths[0] < 160 and set(widths[2:]) == {200}
+    assert device._capture_origin == (100, 50)

@@ -132,6 +132,69 @@ def test_nothing_read_yet_means_nothing_to_play():
     assert len(set(cards) | {upcoming}) == 5 and playable == (False,) * 4
 
 
+def _played(hand, slot, arrives, upcoming=None, captures=1):
+    """The card in `slot` goes out and another one (None: unreadable) takes its place."""
+    cards = list(hand.slots)
+    hand.forget(slot)
+    cards[slot] = arrives
+    for _ in range(captures):
+        hand.update(_reading(*cards, upcoming=upcoming))
+
+
+def test_a_card_with_an_unknown_look_is_named_by_what_was_next():
+    """An evolved card matches no picture when only its normal look was enrolled."""
+    hand = SeenHand(DECK)
+    hand.update(_reading("giant", "cannon", "knight", "fireball", upcoming="minions"))
+    _played(hand, 1, None, captures=3)
+    assert hand.for_policy()[2] == (True, False, True, True), "it may still be sliding in"
+    _played(hand, 1, None, captures=4)
+    cards, _, playable = hand.for_policy()
+    assert cards[1] == "minions" and playable == (True,) * 4
+
+
+def test_a_card_with_an_unknown_look_is_named_by_the_order_of_the_deck():
+    """What was next could not be read either. The eight cards go round, so it is
+    the one that has been out of the hand the longest."""
+    hand = SeenHand(DECK)
+    hand.update(_reading("knight", "archers", "goblins", "giant"))
+    for arrives in ("musketeer", "minions", "fireball", "cannon"):
+        _played(hand, hand.slots.index(DECK[DECK.index(arrives) - 4]), arrives)
+    assert hand.gone == ["knight", "archers", "goblins", "giant"]
+    _played(hand, 2, None, captures=4)
+    cards, _, playable = hand.for_policy()
+    assert cards == ["musketeer", "minions", "knight", "cannon"] and playable == (True,) * 4
+
+
+def test_an_unknown_card_stays_unknown_while_two_others_were_never_seen():
+    hand = SeenHand(DECK)
+    hand.update(_reading("giant", "cannon", "knight", "fireball"))
+    _played(hand, 1, None, captures=10)
+    assert hand.for_policy()[2] == (True, False, True, True)
+
+
+def test_nothing_is_played_while_something_covers_the_whole_hand():
+    hand = SeenHand(DECK)
+    hand.update(_reading("giant", "cannon", "knight", "fireball", upcoming="minions"))
+    for _ in range(12):
+        hand.update(_reading(None, None, None, None))
+    assert hand.for_policy()[2] == (False,) * 4
+    hand.update(_reading("giant", "cannon", None, "fireball", upcoming="minions"))
+    cards, _, playable = hand.for_policy()
+    assert cards == ["giant", "cannon", "knight", "fireball"] and playable == (True,) * 4
+
+
+def test_a_picture_that_is_missing_is_asked_for_once(play, clock):
+    readings = iter([_reading("giant", "cannon", "knight", "fireball", upcoming="minions")]
+                    + [_reading("giant", "cannon", None, "fireball")] * 30)
+    reader = SimpleNamespace(read=lambda image, slots: next(readings))
+    _, _, log, runner = play(act=False, hand_reader=reader)
+    for _ in range(31):
+        runner.step()
+        clock.now += 0.5
+    told = [line for line in log if "--enroll-hand" in line]
+    assert len(told) == 1 and "slot 3" in told[0] and "knight" in told[0]
+
+
 def test_the_policy_sees_the_hand_that_was_read(play, clock):
     reader = SimpleNamespace(read=lambda image, slots: _reading(
         "giant", "cannon", None, "fireball", upcoming="minions"))
@@ -241,53 +304,54 @@ def test_the_arena_is_followed_between_two_actions(play, clock):
     assert len(reads) == 3 and len(driver.seen) == 1 and len(game.taps) == 2
 
 
-# ------------------------------------------------------- an unreadable screen
+# ------------------------------------------------------- what stops the taps
 
 
-def test_a_moment_of_blindness_is_waited_out(play, clock):
-    game, _, log, runner = play(act=False)
+def test_nothing_is_tapped_while_the_elixir_cannot_be_read(play, clock):
+    """It may be a dialog or the result of the match: a tap could press anything."""
+    game, driver, log, runner = play()
     runner.step()
+    taps = list(game.taps)
     game.image = _screen(readable=False, ready=(0, 1, 2, 3))
-    clock.now += 1.5
-    runner.step()
-    assert game.taps == [] and not any("falling back" in m for m in log)
-
-
-def test_a_blind_policy_falls_back_to_a_safe_card_at_the_safe_spot(play, clock):
-    game, _, log, runner = play(act=False)
-    runner.step()
-    game.image = _screen(readable=False, ready=(2, 3))
-    clock.now += 10.0
-    runner.step()
-    assert any("falling back" in m for m in log)
-    assert game.taps == [(386, 917), (278, 550)]
-    game.image = _screen()
-    clock.now += 2.0
-    runner.step()
-    assert any("recovered" in m for m in log)
-
-
-def test_the_fallback_does_not_play_a_slot_it_just_used(play, clock):
-    """Its card is gone; what came in its place has to be read first."""
-    seen = [_reading("giant", "cannon", "knight", "fireball", upcoming="minions")]
-    reader = SimpleNamespace(read=lambda image, slots: seen[-1])
-    game, _, _, runner = play(act=False, hand_reader=reader)
-    runner.step()
-    game.image = _screen(readable=False, ready=(0, 1, 2, 3))
-    seen.append(_reading(None, None, None, None))
-    for _ in range(4):
-        clock.now += 10.0
+    for _ in range(40):
+        clock.now += 1.0
         runner.step()
-    picks = [t for t in game.taps if t[1] == 917]
-    assert picks == [(167, 917), (278, 917), (386, 917)]
+    assert game.taps == taps and len(driver.seen) == 1
+    assert sum("elixir_bar" in line for line in log) == 1
+    game.image = _screen()
+    clock.now += 1.0
+    runner.step()
+    assert log.count("Match detected; starting fresh.") == 2, "after that long it is a new one"
+    assert driver.seen[1].match_time == 0.0 and len(game.taps) == 4
 
 
-def test_the_fallback_never_throws_a_spell(play, clock):
-    reader = SimpleNamespace(read=lambda image, slots: _reading(
-        "fireball", "cannon", "knight", "giant", upcoming="minions"))
-    game, _, _, runner = play(act=False, hand_reader=reader)
+def _always(*cards, upcoming=None):
+    return SimpleNamespace(read=lambda image, slots: _reading(*cards, upcoming=upcoming))
+
+
+def test_a_tile_the_game_refused_is_passed_on_for_a_while(play, clock):
+    """The card still lies in its slot after the tap, so the game did not take it."""
+    _, driver, log, runner = play(hand_reader=_always("giant", "cannon", "knight", "fireball"))
+    for _ in range(4):
+        runner.step()
+        clock.now += 1.5
+    assert driver.seen[0].refused == []
+    assert driver.seen[1].refused == [("cannon", (9.0, 9.0))]
+    assert "The game did not take cannon at tile (9.0, 9.0)." in log
+    driver.act = False
+    for _ in range(8):
+        runner.step()
+        clock.now += 1.5
+    assert driver.seen[-1].refused == []
+
+
+def test_a_card_that_left_its_slot_was_taken(play, clock):
+    readings = [_reading("giant", "cannon", "knight", "fireball", upcoming="minions"),
+                _reading("giant", "minions", "knight", "fireball", upcoming="archers")]
+    reader = SimpleNamespace(read=lambda image, slots: readings[min(len(driver.seen), 1)])
+    _, driver, log, runner = play(hand_reader=reader)
     runner.step()
-    game.image = _screen(readable=False, ready=(0, 3))
-    clock.now += 10.0
+    clock.now += 1.5
+    driver.act = False
     runner.step()
-    assert game.taps[0] == (492, 917), "slot 1 is lit too, but holds the fireball"
+    assert driver.seen[1].refused == [] and not any("did not take" in line for line in log)
