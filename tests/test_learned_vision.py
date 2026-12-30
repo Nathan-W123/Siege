@@ -214,6 +214,21 @@ def test_our_own_deck_settles_which_card_a_unit_of_ours_is(cards, side, deck, ca
     assert (unit.card, unit.hostile) == (card, side > 0)
 
 
+@pytest.mark.parametrize("looks, bar, hostile", [
+    (0.6, None, True),      # no bar to be seen: what it looks like
+    (0.6, -1.0, False),     # it looks like theirs, but its bar is ours
+    (-0.6, 1.0, True),
+    (4.0, -0.2, True),      # a bar that is hard to make out settles nothing
+])
+def test_the_colour_of_its_bar_tells_whose_a_unit_is(cards, looks, bar, hostile):
+    things = [(KIND_UNIT, 30, 40, 0.9, [10, 12, 14, 16], looks)]
+    if bar is not None:         # a bar as units carry it, right above this one
+        things.append((KIND_BAR, 30, 36, 0.9, [12, 3, 12, 3], bar))
+    reader = ArenaReader(_Sees(things), CardNamer(_Fixed({"giant": 1.0}, side=looks), cards), cards)
+    unit, = reader.read_frame(Image.new("RGB", (FRAME_W, FRAME_H)), 0.0).units
+    assert unit.hostile == hostile
+
+
 def test_cardnet_weights_survive_a_round_trip(tmp_path):
     torch.manual_seed(0)
     net = CardNet(["knight", "fireball"]).eval()

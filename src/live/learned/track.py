@@ -28,7 +28,7 @@ class Sighting:
 
     box: tuple[float, float, float, float]
     score: float            # how sure that a unit is there at all
-    hostile: float          # probability that it is the opponent's
+    side: float             # evidence that it is the opponent's, in logits
     cards: np.ndarray       # probability of each card
     health: float | None    # None when no health bar was read
 
@@ -43,8 +43,8 @@ class Track:
 
     last: Sighting
     seen_at: float
-    side: float                       # summed evidence for "opponent", in logits
-    cards: np.ndarray                 # summed probabilities
+    side: float                       # summed evidence, like the cards
+    cards: np.ndarray
     health: float = 1.0
     health_read: bool = False
     velocity: tuple[float, float] = (0.0, 0.0)
@@ -53,20 +53,6 @@ class Track:
     @property
     def hostile(self) -> bool:
         return self.side > 0.0
-
-    @property
-    def card(self) -> int:
-        return int(self.cards.argmax())
-
-    @property
-    def confidence(self) -> float:
-        """Share of all the evidence that speaks for the best card."""
-        return float(self.cards.max() / max(self.cards.sum(), 1e-6))
-
-
-def _logit(p: float) -> float:
-    p = min(max(p, 0.02), 0.98)
-    return math.log(p / (1.0 - p))
 
 
 class UnitTracker:
@@ -92,7 +78,7 @@ class UnitTracker:
             s = sightings[i]
             if s.score >= self.sure:
                 self.tracks.append(Track(
-                    last=s, seen_at=now, side=_logit(s.hostile), cards=s.cards * s.score,
+                    last=s, seen_at=now, side=s.side, cards=s.cards * s.score,
                     health=1.0 if s.health is None else s.health,
                     health_read=s.health is not None))
         return [t for t in self.tracks if t.seen_at == now]
@@ -110,7 +96,7 @@ class UnitTracker:
                 far = math.hypot(sx - x, sy - y) / (JITTER_PX + SPEED_PX * dt)
                 if far > 1.0:
                     continue
-                other_side = (s.hostile > 0.5) != track.hostile
+                other_side = (s.side > 0.0) != track.hostile
                 resized = abs(math.log(max(s.box[2] - s.box[0], 1.0) / size))
                 alike = float(s.cards @ track.cards) / max(
                     float(np.linalg.norm(s.cards) * np.linalg.norm(track.cards)), 1e-6)
@@ -130,7 +116,7 @@ class UnitTracker:
         (x0, y0), (x1, y1) = track.last.center, s.center
         vx, vy = track.velocity
         track.velocity = (0.5 * vx + 0.5 * (x1 - x0) / dt, 0.5 * vy + 0.5 * (y1 - y0) / dt)
-        track.side += _logit(s.hostile)
+        track.side += s.side
         track.cards = track.cards + s.cards * s.score
         if s.health is not None:
             track.health, track.health_read = s.health, True

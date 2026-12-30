@@ -6,6 +6,7 @@ and whose) -> health bars -> the tile it stands on, joined over time by
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -32,6 +33,9 @@ MIN_CONFIDENCE = 0.4
 # How much less a card counts for one of our own units when it is not in our
 # deck. Not nothing, because cards also bring units that are no card themselves.
 NOT_IN_DECK = 0.1
+# How much more the colour of its health bar says about a unit's side than its
+# looks do.
+BAR_COUNTS = 3.0
 
 
 @dataclass
@@ -91,13 +95,13 @@ class ArenaReader:
         bars = [f for f in found if f.kind == KIND_BAR]
         out = []
         for f, n, bar in zip(units, names, assign_bars(units, bars)):
-            hostile = (f.hostile + n.hostile) / 2.0
-            health = None
+            side, health = _logit(f.hostile) + _logit(n.hostile), None
             if bar is not None:
                 b = bars[bar]
-                health = bar_fill(picture, (b.x0, b.y0, b.x1, b.y1), hostile > 0.5)
+                side += BAR_COUNTS * _logit(b.hostile)
+                health = bar_fill(picture, (b.x0, b.y0, b.x1, b.y1), b.hostile > 0.5)
             out.append(Sighting(box=(f.x0, f.y0, f.x1, f.y1), score=f.score * n.unit,
-                                hostile=hostile, cards=n.by_card, health=health))
+                                side=side, cards=n.by_card, health=health))
         return out
 
     def _perceived(self, track) -> PerceivedUnit:
@@ -109,6 +113,11 @@ class ArenaReader:
         x, y = tile_of(track.last.box, likeliest, self.cards)
         return PerceivedUnit(card=card, tile_x=x, tile_y=y, hostile=track.hostile,
                              hp_fraction=track.health, hp_confident=track.health_read)
+
+
+def _logit(p: float) -> float:
+    p = min(max(p, 0.02), 0.98)
+    return math.log(p / (1.0 - p))
 
 
 def _plain(card: str) -> str:
