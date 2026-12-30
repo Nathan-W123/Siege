@@ -8,10 +8,12 @@ from src.live.learned.reader import ArenaReading
 from src.live.learned.unitnet import KIND_UNIT
 
 OURS, THEIRS, GRID = (70, 150, 255), (255, 80, 70), (255, 255, 255)
+BANKS, BANK = (15, 17), (255, 230, 0)       # the river lies between these rows
 
 
 def annotate(reading: ArenaReading) -> Image.Image:
-    """The standard view with the tile grid, every box, and every unit's tile."""
+    """The standard view with the tile grid, every box, and every unit's tile. The
+    river's banks stand out: a grid that is a whole row off fits the floor as well."""
     picture = reading.frame.convert("RGB")
     lines = Image.new("RGB", picture.size, (0, 0, 0))
     draw = ImageDraw.Draw(lines)
@@ -23,6 +25,8 @@ def annotate(reading: ArenaReading) -> Image.Image:
     picture.paste(lines, (0, 0), mask)
 
     draw = ImageDraw.Draw(picture)
+    for y in BANKS:
+        draw.line([tile_to_frame(0, y), tile_to_frame(18, y)], fill=BANK, width=2)
     for f in reading.found:
         color = THEIRS if f.hostile > 0.5 else OURS
         draw.rectangle((f.x0, f.y0, f.x1, f.y1), outline=color,

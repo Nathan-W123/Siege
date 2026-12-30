@@ -69,7 +69,7 @@ def _diagnose_arena(reader, image, homography, out_path: Path) -> None:
     annotate(seen).save(out_path)
     print(f"What was found in the arena -> {out_path}\n"
           "Its thin lines must lie on the seams between the floor tiles, the river "
-          "must fill the two rows in the middle, and every princess tower that still "
+          "must lie between the two bright lines, and every princess tower that still "
           "stands must be listed above with its health. (A king shows no bar until "
           "he is hit or wakes up.) If not, run --calibrate.")
 
@@ -235,6 +235,9 @@ def main() -> None:
                              "(like decision_mode: policy with this checkpoint "
                              "in the config)")
     args = parser.parse_args()
+    if not args.config.exists():
+        raise SystemExit(f"There is no {args.config}. Copy configs/live_play.example.yaml "
+                         "to that name and set it up as docs/LIVE_WORKFLOW.md says.")
     setting_up = args.diagnose or args.calibrate or args.enroll_hand
     config = load_live_config(args.config, setting_up, args.checkpoint)
     device: LiveDevice

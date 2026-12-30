@@ -17,5 +17,8 @@ data/
 # display they were measured on.
 configs/live_play.yaml
 
+# What --diagnose saves: pictures of your own screen.
+/live_diagnostic*.png
+
 # Training stdout captured by nohup; the real metrics live in runs/<name>/.
 runs_*.log

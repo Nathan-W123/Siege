@@ -155,6 +155,38 @@ def test_content_viewport_rejects_an_implausibly_narrow_result():
     assert WindowsDesktopDevice._content_viewport(image) == (0, 0, 200, 400)
 
 
+def test_content_viewport_trims_side_bars_on_a_full_screen():
+    """The game is a third as wide as a 16:9 screen."""
+    image = Image.new("RGB", (640, 360), (0, 0, 0))
+    image.paste((200, 200, 200), (219, 0, 421, 360))
+    left, top, right, bottom = WindowsDesktopDevice._content_viewport(image)
+    assert (top, bottom) == (0, 360)
+    assert left == pytest.approx(219, abs=2) and right == pytest.approx(421, abs=2)
+
+
+def test_the_games_own_window_is_taken_before_a_browser_tab_about_it(monkeypatch):
+    titles = {1: "Clash Royale deck guide - Browser", 2: "Clash Royale", 3: "Notes"}
+
+    class _User32:
+        IsWindowVisible = staticmethod(lambda hwnd: True)
+        GetWindowTextLengthW = staticmethod(lambda hwnd: len(titles[hwnd]))
+
+        @staticmethod
+        def GetWindowTextW(hwnd, title, size):
+            title.value = titles[hwnd]
+
+        @staticmethod
+        def EnumWindows(callback, _):
+            all(callback(hwnd, 0) for hwnd in titles)
+
+    monkeypatch.setattr("ctypes.WINFUNCTYPE", lambda *types: lambda f: f, raising=False)
+    device = WindowsDesktopDevice.__new__(WindowsDesktopDevice)
+    device._user32, device.window_title = _User32, "clash royale"
+    assert device._game_window() == 2
+    del titles[2]
+    assert device._game_window() == 1
+
+
 def test_the_crop_recovers_from_a_dark_window_over_the_games_edge(monkeypatch):
     """The runner is started from a terminal that covers part of the game. It passes
     for a black side bar, but only until it is gone."""

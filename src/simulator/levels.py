@@ -135,6 +135,10 @@ def scale_cards(
     reference: dict | None = None,
 ) -> dict[str, CardStats]:
     """Return `cards` with hp/damage/spell_damage scaled to `levels`."""
+    unknown = sorted(set(levels.overrides) - set(cards))
+    if unknown:
+        raise ValueError(f"card levels are given for {', '.join(unknown)}, but there is no "
+                         "such card in configs/cards.yaml")
     if levels.is_uniform_level_one:
         return dict(cards)
     table = (reference or load_reference()).get("cards", {})

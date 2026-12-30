@@ -33,7 +33,8 @@ from src.agent.exploiter import (
     retire_into_pool,
 )
 from src.agent.rewards import RewardShaper
-from src.agent.selfplay import BotOpponent, PolicyBot, load_checkpoint, save_checkpoint
+from src.agent.selfplay import (BotOpponent, PolicyBot, checkpoint_card_levels,
+                                load_checkpoint, save_checkpoint)
 from src.bots.registry import get_bot
 from src.decks.builder import AdaptiveDeckBuilder, AdaptiveDeckBuilderConfig
 from src.decks.catalog import DeckCatalog
@@ -640,7 +641,8 @@ def main() -> None:
     parser.add_argument("--card-levels", default=None,
                         help="card-levels yaml (overrides the training config's "
                              "`card_levels:` block). Levels are baked into the "
-                             "checkpoint so live play can reproduce them.")
+                             "checkpoint, so live play can reproduce them and "
+                             "--resume goes on at them.")
     parser.add_argument("--global-step-start", type=int, default=0,
                         help="True cumulative step count so far, for a --resume that "
                              "continues an existing run under a new --run name. Without "
@@ -673,8 +675,13 @@ def main() -> None:
     # Card levels are chosen *before* anything loads a stat, because every
     # deck, bot and env downstream reads these objects. Scaling later would
     # leave some component playing a different game.
-    card_levels = (load_card_levels(path=args.card_levels) if args.card_levels
-                   else load_card_levels(training_cfg.raw.get("card_levels")))
+    start = args.resume or args.bc_init
+    if args.card_levels:
+        card_levels = load_card_levels(path=args.card_levels)
+    elif start and "card_levels" not in training_cfg.raw:
+        card_levels = checkpoint_card_levels(Path(start))   # go on at the levels it knows
+    else:
+        card_levels = load_card_levels(training_cfg.raw.get("card_levels"))
     print(f"[train] {describe(card_levels)}")
     cards = scale_cards(load_cards(), card_levels)
     arena = scale_arena(load_arena(), card_levels)

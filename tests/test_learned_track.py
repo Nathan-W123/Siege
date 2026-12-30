@@ -64,6 +64,18 @@ def test_what_walks_out_of_a_broken_building_gets_its_own_name():
     assert track.cards.argmax() == 0 and not track.hostile
 
 
+def test_what_walks_out_of_a_broken_building_does_not_take_over_its_health():
+    tracker = UnitTracker()
+    cage, = tracker.update([_seen(100, 200, cards=GIANT, health=0.1)], 0.0)
+    assert cage.health == 0.1
+    out, = tracker.update([_seen(100, 200)], 0.5)
+    assert out.health == 1.0 and not out.health_read
+    hurt, = tracker.update([_seen(100, 200, health=0.6)], 1.0)
+    unsure = np.array([0.5, 0.5])
+    same, = tracker.update([_seen(100, 200, cards=unsure)], 1.5)
+    assert same.health == 0.6, "a doubtful look at its name does not heal it"
+
+
 def test_one_clear_look_outweighs_several_doubtful_ones():
     tracker = UnitTracker()
     for i in range(3):

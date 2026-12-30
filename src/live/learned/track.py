@@ -121,9 +121,20 @@ class UnitTracker:
         (x0, y0), (x1, y1) = track.last.center, s.center
         vx, vy = track.velocity
         track.velocity = (0.5 * vx + 0.5 * (x1 - x0) / dt, 0.5 * vy + 0.5 * (y1 - y0) / dt)
+        # Where one unit fell and another came out, the health is a new one's.
+        other_card = _sure_card(s.cards) is not None and (
+            _sure_card(track.cards) not in (None, _sure_card(s.cards)))
         track.side = FADE * track.side + s.side
         track.cards = FADE * track.cards + s.cards * s.score
         if s.health is not None:
             track.health, track.health_read = s.health, True
+        elif other_card:
+            track.health, track.health_read = 1.0, False
         track.last, track.seen_at = s, now
         track.sightings += 1
+
+
+def _sure_card(cards: np.ndarray) -> int | None:
+    """The card that has nearly all the evidence, if one has."""
+    best = int(cards.argmax())
+    return best if cards[best] > 0.8 * cards.sum() else None

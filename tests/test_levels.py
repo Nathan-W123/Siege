@@ -64,6 +64,12 @@ def test_non_integer_levels_are_rejected():
         CardLevels(default=11.5)
 
 
+def test_a_level_for_a_name_that_is_no_card_is_refused(cards):
+    """`hogrider` would otherwise be played at the default level without a word."""
+    with pytest.raises(ValueError, match="hogrider"):
+        scale_cards(cards, CardLevels(default=11, overrides={"hogrider": 13, "knight": 12}))
+
+
 def test_round_trips_through_a_dict():
     levels = CardLevels(default=11, tower=12, overrides={"hog_rider": 13})
     assert CardLevels.from_dict(levels.to_dict()) == levels

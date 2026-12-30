@@ -217,6 +217,19 @@ def test_what_is_still_missing_may_be_missing_while_setting_up(tmp_path, arena):
     assert load_live_config(path, setting_up=True).homography() is None
 
 
+def test_what_calibrating_replaces_may_belong_to_another_window(tmp_path, arena):
+    import yaml
+
+    _policy_config(tmp_path, arena)
+    path = tmp_path / "live.yaml"
+    body = yaml.safe_load(path.read_text())
+    body["live"]["elixir_bar"] = [2000, 10, 300, 20]
+    path.write_text(yaml.safe_dump(body))
+    with pytest.raises(ValueError, match="elixir_bar"):
+        load_live_config(path)
+    load_live_config(path, setting_up=True)
+
+
 # ----------------------------------------------------------------- diagnosing
 
 
@@ -284,6 +297,11 @@ def _start(monkeypatch, *flags):
     monkeypatch.setattr("sys.argv", ["live", *flags])
     cli.main()
     return started[0]
+
+
+def test_a_missing_config_says_what_to_copy(monkeypatch, tmp_path):
+    with pytest.raises(SystemExit, match="live_play.example.yaml"):
+        _start(monkeypatch, "--config", str(tmp_path / "live.yaml"))
 
 
 def test_the_example_config_starts_as_it_comes(monkeypatch):

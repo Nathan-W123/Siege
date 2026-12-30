@@ -84,8 +84,8 @@ class LiveConfig:
         return Homography.from_anchors(load_arena(), dict(self.homography_anchors))
 
     def validate(self, setting_up: bool = False) -> None:
-        """`setting_up`: what policy mode needs may still be missing, because
-        the command being run is there to find it."""
+        """`setting_up`: what policy mode needs may still be missing or be left
+        from another window, because the command being run is there to find it."""
         if self.transport not in {"desktop", "adb"}:
             raise ValueError("transport must be either 'desktop' or 'adb'")
         if self.transport == "adb" and not self.adb_path:
@@ -101,7 +101,7 @@ class LiveConfig:
             raise ValueError("slot_priority must contain card-slot indexes from 0 through 3")
         if len(self.card_slots) != 4 or len(self.card_ready_regions) != 4:
             raise ValueError("live play requires exactly four card slots and ready regions")
-        self._validate_geometry()
+        self._validate_geometry(setting_up)
         if self.decision_mode == "policy":
             if not setting_up:
                 self._validate_policy_mode()
@@ -170,7 +170,7 @@ class LiveConfig:
                 "decision_mode 'policy' needs `checkpoint` (or --checkpoint) "
                 "pointing at a trained `human`-tier policy.")
 
-    def _validate_geometry(self) -> None:
+    def _validate_geometry(self, setting_up: bool = False) -> None:
         """Every calibrated coordinate must fall inside `reference_size`.
 
         Coordinates are recorded against one capture geometry and rescaled to
@@ -208,18 +208,20 @@ class LiveConfig:
                     f"card_ready_regions[{slot}] {rect} extends past reference_size "
                     f"{tuple(self.reference_size)}"
                 )
-        if self.elixir_bar is not None:
-            e = self.elixir_bar
-            if e.x + e.width > width or e.y + e.height > height:
-                raise ValueError(
-                    f"elixir_bar {e} extends past reference_size "
-                    f"{tuple(self.reference_size)}")
         r = self.match_indicator
         if r.x + r.width > width or r.y + r.height > height:
             raise ValueError(
                 f"match_indicator {r} extends past reference_size "
                 f"{tuple(self.reference_size)}"
             )
+        if setting_up:
+            return
+        if self.elixir_bar is not None:
+            e = self.elixir_bar
+            if e.x + e.width > width or e.y + e.height > height:
+                raise ValueError(
+                    f"elixir_bar {e} extends past reference_size "
+                    f"{tuple(self.reference_size)}")
         self._validate_homography(check_point)
 
     def _validate_homography(self, check_point) -> None:

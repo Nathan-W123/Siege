@@ -223,7 +223,7 @@ class WindowsDesktopDevice:
                 raise RuntimeError("No foreground window is available for desktop_capture: window.")
             return hwnd
 
-        matches: list[int] = []
+        matches: list[tuple[bool, int]] = []
         enum_proc_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
 
         def find_match(hwnd, _lparam):
@@ -234,14 +234,14 @@ class WindowsDesktopDevice:
                 title = ctypes.create_unicode_buffer(length + 1)
                 self._user32.GetWindowTextW(hwnd, title, len(title))
                 if self.window_title in title.value.lower():
-                    matches.append(hwnd)
-                    return False
+                    matches.append((title.value.strip().lower() == self.window_title, hwnd))
             return True
 
         self._user32.EnumWindows(enum_proc_type(find_match), 0)
         if not matches:
             raise RuntimeError(f"No visible window title contains {self.window_title!r}.")
-        return matches[0]
+        # The title of a browser tab about the game contains its name as well.
+        return next((hwnd for exact, hwnd in matches if exact), matches[0][1])
 
     def _client_bounds(self, hwnd: int) -> tuple[int, int, int, int]:
         rect = wintypes.RECT()
@@ -279,7 +279,8 @@ class WindowsDesktopDevice:
         starts, ends = edges[0::2], edges[1::2]
         widest = int(np.argmax(ends - starts))
         left, right = int(starts[widest]), int(ends[widest])
-        # Do not turn a transient dark screen into an invalid tiny image.
-        if right - left < width * 0.45:
+        # Do not turn a transient dark screen into an invalid tiny image. In a wide
+        # window, or on a full screen, the game fills a third of the width or less.
+        if right - left < min(width * 0.45, height * 0.3):
             return (0, 0, width, height)
         return (left, 0, right, height)

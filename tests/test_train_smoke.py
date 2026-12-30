@@ -91,3 +91,10 @@ def test_every_checkpoint_of_a_run_says_its_card_levels(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     train.main()
     assert seen["card_levels"] == CardLevels(default=11, tower=9)
+
+    # Training on from it stays at its levels, or live play would be told level 1.
+    monkeypatch.setattr("sys.argv", ["train", "--run", "u", "--stage", "one_lane",
+                                     "--resume", str(tmp_path / "runs" / "t" / "final.pt")])
+    train.main()
+    assert seen["card_levels"] == CardLevels(default=11, tower=9)
+    assert seen["cards"]["knight"].hp > load_cards()["knight"].hp

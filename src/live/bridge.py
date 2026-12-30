@@ -30,10 +30,9 @@ about what it cannot:
   ramp state. The policy never observes these — they are not in any
   observation tier — so leaving them at defaults costs nothing.
 
-The one thing that would be dishonest is inventing opponent elixir. It comes
-from `OpponentTracker`, which derives it from observed play, and it is only
-consumed when running a `full`-tier policy (which should not be used live at
-all; `check_tier` rejects it).
+The one thing that would be dishonest is inventing opponent elixir. The shadow
+engine holds a number for it like any engine, but no `human`-tier policy is
+given it, and `check_tier` rejects a `full`-tier one, which would read it.
 """
 from __future__ import annotations
 
