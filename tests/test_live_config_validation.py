@@ -7,6 +7,7 @@ sitting dormant because the active decision_mode ignored them.
 from __future__ import annotations
 
 import textwrap
+from pathlib import Path
 
 import pytest
 
@@ -82,8 +83,10 @@ def test_rect_rejects_negative_origin():
 
 
 def test_shipped_configs_are_valid():
-    """Both tracked configs must satisfy the contract they document."""
-    for path in ("configs/live_play.yaml", "configs/live_play.example.yaml"):
+    """The example must satisfy the contract it documents. So must a personal
+    calibration, on a machine that has one (it is not tracked)."""
+    personal = Path("configs/live_play.yaml")
+    for path in [Path("configs/live_play.example.yaml"), *([personal] if personal.exists() else [])]:
         cfg = load_live_config(path)
         assert cfg.reference_size[0] > 0
 

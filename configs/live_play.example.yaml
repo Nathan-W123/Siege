@@ -57,68 +57,73 @@ live:
   slot_priority: [0, 1, 2, 3]
 
   # ---- arena perception / precise placement (optional) ----
-  # Pixel positions of known arena landmarks, in the same reference frame as
-  # everything above. These calibrate a full perspective homography (see
-  # src/live/homography.py), which is what maps screen pixels to arena tiles
-  # for perception and arena tiles back to pixels so a trained policy can
-  # deploy anywhere rather than at one fixed configured point.
+  # Where known landmarks of the arena are on the capture, in the same
+  # reference frame as everything above. This is what maps screen pixels to
+  # arena tiles, for reading the arena, and tiles back to pixels, so a trained
+  # policy can deploy anywhere rather than at one fixed point.
   #
-  # An affine scale is NOT sufficient here: the arena is drawn in
-  # perspective, so the far half is narrower than the near half.
+  # Do not measure these by hand. Open a match and run
+  #   python -m src.live --calibrate
+  # which prints this block for your screen. Then check it with --diagnose: it
+  # saves a picture with the tile grid drawn over the floor.
   #
-  # Measure the CENTRE of each landmark. At least four are required; using
-  # all eight (both halves plus both bridges) is what pins down the
-  # perspective term — anchors clustered in one half fit that half and drift
-  # badly in the other. Leave the whole block out to keep the legacy
-  # fixed-target behavior.
-  #
-  # "own" is the bottom seat (yours). Left/right are as seen on screen.
+  # If you do measure them: a tower's anchor is the middle of the square it
+  # stands on, almost a tile below the middle of its picture. At least four are
+  # needed, from both halves. "own" is the bottom seat (yours); left and right
+  # are as seen on screen. Leave the block empty to keep fixed targets.
   homography_anchors: {}
-  #   own_king:             [278, 830]
-  #   own_princess_left:    [120, 720]
-  #   own_princess_right:   [436, 720]
-  #   enemy_king:           [278, 190]
-  #   enemy_princess_left:  [150, 275]
-  #   enemy_princess_right: [406, 275]
-  #   bridge_left:          [140, 505]
-  #   bridge_right:         [416, 505]
 
   # ---- policy mode: a trained checkpoint drives play ----
   # This is the endgame the project is for. Set decision_mode: policy and the
-  # runner builds an observation from perception, runs the policy, and taps
-  # the tile it chose. It needs strictly more calibration than the
-  # heuristics, and every missing piece fails loudly at load time because
+  # runner reads the arena, the hand and the elixir off the screen, runs the
+  # policy, and taps the tile it chose. It needs strictly more calibration than
+  # the heuristics, and every missing piece fails loudly at load time because
   # each one fails *silently* at runtime:
   #
   #   homography_anchors  above — without it every placement lands at the
-  #                       same wrong pixel
+  #                       same wrong pixel, and the arena cannot be read
   #   elixir_bar          below — without it the affordability mask is
   #                       fabricated and the policy picks cards it cannot pay for
-  #   deck                below — the hand cycle is simulated from it, so a
-  #                       mismatch with your in-game loadout drifts one card at a time
+  #   deck                below — the hand reader looks for exactly these cards
   #   checkpoint          below, or --checkpoint
   #
-  # The checkpoint must be `human` tier. A `full`-tier one is refused: it
-  # reads the opponent's exact elixir, which no player can see.
-  #
-  # If perception drops out mid-match the runner logs it and degrades to the
-  # dynamic_slots heuristic rather than acting on a fabricated board, so keep
-  # dynamic_target calibrated even in policy mode.
+  # If the screen cannot be read for longer than `blind_patience_seconds`, the
+  # runner logs it and plays a ready card (never a spell) at `dynamic_target`
+  # until it can read again, so keep dynamic_target calibrated in policy mode.
 
-  # The elixir bar: the magenta gauge along the bottom of the HUD. Measure
-  # the filled region at full elixir — the runner reads what fraction of its
-  # columns are magenta.
-  elixir_bar: [100, 960, 350, 20]
+  # The elixir bar: the magenta gauge below the cards, from where 0 elixir would
+  # end to where 10 does, and a few rows from its middle. The runner reads how
+  # much of it is filled. `--calibrate` prints this too, worked out from
+  # `card_slots`.
+  elixir_bar: [142, 997, 405, 16]
 
-  # The eight cards you have equipped, in cycle order: first four start in
-  # hand, the rest queue behind them. Must match your in-game deck exactly.
+  # The eight cards you have equipped, in any order.
   deck: [knight, archers, goblins, giant, musketeer, minions, fireball, cannon]
 
-  # Trained policy. Card levels are read from the checkpoint, not from here,
-  # so the bridge plays the same game the policy trained on.
-  checkpoint: runs/my_deck/final.pt
+  # Pictures of those eight cards, cut from your own screen. Take them once
+  # with `python -m src.live --enroll-hand` while a match is running, and again
+  # whenever you change the deck.
+  hand_pictures: data/hand
 
-  # ---- known_deck mode only; ignored under dynamic_slots ----
+  # The trained policy. It must be `human` tier: a `full`-tier one is refused,
+  # because it reads the opponent's exact elixir, which no player can see. Card
+  # levels are read from the checkpoint, not from here, so the bridge plays the
+  # same game the policy trained on.
+  checkpoint: checkpoints/human_live.pt
+
+  # The two models that read the arena. Without them the runner looks for units
+  # by the colour of their health bars, which misses most of them.
+  unit_weights: checkpoints/vision/unitnet.pt
+  card_weights: checkpoints/vision/cardnet.pt
+
+  # How long match_indicator must stay dark before the next sighting counts as
+  # a new match, and how long to wait out an unreadable screen.
+  match_end_seconds: 5.0
+  blind_patience_seconds: 3.0
+
+  # ---- known_deck mode only; ignored in the other modes ----
+  # This mode does not read the hand. It assumes the cards come in exactly the
+  # order below, so it is only right when the match deals them that way.
   # Must exactly match the deck selected in-game (order here is arbitrary).
   preset_deck: [giant, musketeer, mini_pekka, minions, knight, goblins, fireball, cannon]
   # The four cards visible immediately after the battle begins.

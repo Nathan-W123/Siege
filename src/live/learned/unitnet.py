@@ -128,8 +128,8 @@ def suppress(found: list[Found], max_iou: float = 0.6) -> list[Found]:
 
 def decode(out: dict[str, torch.Tensor], index: int = 0,
            threshold: float | tuple[float, ...] = 0.3, top: int = 80,
-           max_iou: float = 0.6) -> list[Found]:
-    """Network maps -> boxes in standard-frame pixels."""
+           max_iou: float = 0.6, size: tuple[int, int] = (FRAME_W, FRAME_H)) -> list[Found]:
+    """Network maps -> boxes in standard-frame pixels, cut off at `size`."""
     thresholds = (threshold,) * len(KINDS) if isinstance(threshold, (int, float)) else threshold
     heat = torch.sigmoid(out["heat"][index])
     peak = F.max_pool2d(heat[None], 3, 1, 1)[0]
@@ -148,8 +148,8 @@ def decode(out: dict[str, torch.Tensor], index: int = 0,
         rows = torch.stack([score[:n], cx - boxes[0], cy - boxes[1],
                             cx + boxes[2], cy + boxes[3], side]).T.tolist()
         for s, x0, y0, x1, y1, p in rows:
-            x0, x1 = (min(max(2.0 * v, 0.0), FRAME_W) for v in (x0, x1))
-            y0, y1 = (min(max(2.0 * v, 0.0), FRAME_H) for v in (y0, y1))
+            x0, x1 = (min(max(2.0 * v, 0.0), size[0]) for v in (x0, x1))
+            y0, y1 = (min(max(2.0 * v, 0.0), size[1]) for v in (y0, y1))
             if x1 - x0 >= 2 and y1 - y0 >= 2:
                 found.append(Found(kind, s, x0, y0, x1, y1, p))
     return suppress(found, max_iou)

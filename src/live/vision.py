@@ -62,60 +62,71 @@ def mean_luma(image: Image.Image, rect: Rect) -> float:
     return float(np.mean(0.2126 * pixels[:, :, 0] + 0.7152 * pixels[:, :, 1] + 0.0722 * pixels[:, :, 2]))
 
 
-# The elixir bar's filled portion is a solid magenta; the empty remainder is
-# a dark trough. Same segmentation idea as health bars, one dimension.
-ELIXIR_HUE_CENTER = 310.0
-ELIXIR_HUE_TOLERANCE = 35.0
-ELIXIR_MIN_SATURATION = 0.35
+# The elixir bar, left to right: magenta up to the whole number, which is written
+# over its left end; then blue where the next elixir is filling up, or a paler blue
+# where one was just gained and the magenta is still catching up; then the empty
+# rest, dark blue. Red tells these blues apart: hardly any in the empty rest (up to
+# 0.05 on real bars), some where an elixir is filling up (0.13 to 0.24), more where
+# one was just gained (from 0.34). It is counted from the darkest to the brightest
+# red in the bar, because recordings differ in how dark their black is.
 ELIXIR_MAX = 10.0
+ELIXIR_EMPTY_BELOW = 0.09
+ELIXIR_GAINED_ABOVE = 0.29
+ELIXIR_MIN_SATURATION = 0.25    # of the magenta; it has 0.5 to 0.8, pink floors 0.1 to 0.3
 
 
 def read_elixir(
     image: Image.Image | np.ndarray,
     rect: Rect,
     max_elixir: float = ELIXIR_MAX,
-    hue_center: float = ELIXIR_HUE_CENTER,
-    hue_tolerance: float = ELIXIR_HUE_TOLERANCE,
-    min_saturation: float = ELIXIR_MIN_SATURATION,
 ) -> float | None:
-    """Own elixir, read off the bar. None when the bar can't be found.
+    """Own elixir, read off the bar. None when `rect` does not show the bar.
 
-    Returns a *continuous* value rather than snapping to whole pips: elixir
-    regenerates continuously and the affordability mask only cares whether
-    the count has crossed a card's cost, so rounding to pips would make a
-    card look unaffordable for up to a second after it actually became
-    playable.
+    Returns a *continuous* value: the whole number that the game shows, plus
+    how far the next elixir has filled up. The magenta always ends on a whole
+    number, so a `rect` that is a few pixels off does not change which cards
+    count as affordable.
 
     None is a meaningful answer, not an error — it means the HUD is not
     visible (between matches, or the window is occluded), and the caller
     should hold rather than act on a fabricated zero.
     """
     array = np.asarray(image)
-    if array.ndim == 3 and array.shape[2] >= 3:
-        crop = array[rect.y:rect.y + rect.height, rect.x:rect.x + rect.width]
-    else:
+    if array.ndim != 3 or array.shape[2] < 3:
         return None
+    crop = array[rect.y:rect.y + rect.height, rect.x:rect.x + rect.width, :3]
     if crop.size == 0:
         return None
 
-    hue, sat, val = rgb_to_hsv(crop)
-    delta = np.abs(((hue - hue_center) + 180.0) % 360.0 - 180.0)
-    filled = (delta <= hue_tolerance) & (sat >= min_saturation)
-    # The unfilled remainder is the bar's dark trough. A region that is
-    # neither magenta nor trough is not an elixir bar at all — the HUD is
-    # occluded, or the window is showing something else — and that has to be
-    # distinguishable from a genuinely empty bar, which *is* mostly trough.
-    trough = (sat < min_saturation) & (val < 0.55)
-    if (filled | trough).mean() < 0.3:
-        return None
-    if not filled.any():
-        return 0.0
+    # One colour per column. The median leaves out the white frame that marks
+    # the cost of the selected card, and most of the writing.
+    red, green, blue = np.median(crop.astype(np.float32), axis=0).T
+    dark, bright = np.percentile(crop[:, :, 0], (2, 98))
+    redness = (red - dark) / max(bright - dark, 50.0)
+    magenta = np.minimum(red, blue) - green > ELIXIR_MIN_SATURATION * np.maximum(red, blue)
+    empty = ~magenta & (redness < ELIXIR_EMPTY_BELOW) & (blue >= red)
+    growing = ~magenta & ~empty & (np.maximum(red, green) < 0.8 * blue)
+    gained = growing & (redness > ELIXIR_GAINED_ABOVE)
 
-    # Fraction of *columns* that are filled, not of pixels: the bar is one
-    # horizontal gauge, and a column-wise read is unaffected by the pip
-    # dividers and rounded end-caps that break up a pixel count.
-    column_filled = filled.mean(axis=0) > 0.5
-    return float(column_filled.sum()) / column_filled.size * max_elixir
+    # Even an empty bar has its number at the left end, so a place that is dark
+    # all over is not the bar. Neither is one with a lot of blue that is not dark.
+    one = len(red) / max_elixir
+    end = _elixir_end(magenta | growing, empty)
+    fitting = (magenta | growing)[:end].sum() + empty[end:].sum()
+    if end == 0 or fitting < 0.75 * len(red) or growing.sum() > 1.5 * one:
+        return None
+
+    elixir = end / one
+    shown = _elixir_end(magenta | gained, empty | growing & ~gained) / one
+    number = round(shown)
+    if abs(shown - number) < 0.3:       # else less than one: only the writing is magenta
+        elixir = min(max(elixir, number), number + 0.99)
+    return float(min(elixir, max_elixir))
+
+
+def _elixir_end(full: np.ndarray, empty: np.ndarray) -> int:
+    """After how many columns the full part ends, whatever a few odd columns look like."""
+    return int(np.concatenate([[0], np.cumsum(full.astype(int) - empty)]).argmax())
 
 
 # ------------------------------------------------------------------- colour

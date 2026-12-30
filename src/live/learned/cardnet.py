@@ -8,7 +8,7 @@ are classes too: that is how a false alarm gets thrown out.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -67,6 +67,8 @@ class Named:
     confidence: float    # of the card
     unit: float          # probability that the box holds a unit at all
     hostile: float       # probability that it is the opponent's
+    # Probability of each of `CardNamer.cards`; they add up to at most `unit`.
+    by_card: np.ndarray = field(repr=False, compare=False)
 
 
 def save_cardnet(net: CardNet, path: Path | str, **about) -> None:
@@ -117,5 +119,6 @@ class CardNamer:
             # How sure of the card, given that something is there.
             sure = float(score[i] / unit[i].clamp(min=1e-6))
             out.append(Named(card=self.cards[int(best[i])] if sure >= self.min_confidence else "",
-                             confidence=sure, unit=float(unit[i]), hostile=float(hostile[i])))
+                             confidence=sure, unit=float(unit[i]), hostile=float(hostile[i]),
+                             by_card=by_card[i].numpy()))
         return out

@@ -1,24 +1,22 @@
 """Screen-pixel <-> arena-tile mapping via a planar homography (#33).
 
-Clash Royale renders the arena in perspective: the far half of the board is
-visibly narrower than the near half. An affine scale (what `scaled_point` in
-`runner.py` does for UI widgets) is right for the HUD, which is drawn flat,
-but wrong for the playfield — it puts a tile-accurate placement several tiles
-off at the far end. A full 3x3 homography is the correct model for a plane
-viewed by a pinhole camera, and it is only four correspondences of work.
+The playfield has a scale and position of its own on every screen, unrelated
+to those of the HUD, so `scaled_point` in `runner.py` cannot place anything on
+it. The game draws the arena without perspective (its floor tiles have the same
+size everywhere), so scale and shift are all there is to find. The solver below
+fits a full 3x3 homography, which covers that and any skewed capture.
 
 Both directions matter:
-  * **pixel -> tile** for perception (#34): blob centroids become arena
-    coordinates the observation encoder can bin.
-  * **tile -> pixel** for control: `runner.py` currently taps one fixed
-    configured point per card, which is what caps live play at a
-    hand-written heuristic. Tile->pixel is what lets a trained policy pick
-    an arbitrary placement cell and have it land where it meant.
+  * **pixel -> tile** for perception (#34): what is seen on the capture becomes
+    arena coordinates the observation encoder can bin.
+  * **tile -> pixel** for control: it lets a trained policy pick an arbitrary
+    placement cell and have the tap land where it meant.
 
-Calibration anchors: the six tower centres plus the two bridge ends. They
-are visually distinctive, spread across the board (the far towers are what
-pin down the perspective term), and their tile coordinates are already known
-from `configs/arena.yaml`, so the user only has to click eight pixels.
+Calibration anchors: the six towers plus the two bridges. Their tile
+coordinates are known from `configs/arena.yaml`; where they are on the capture
+is found by `python -m src.live --calibrate` (src/live/learned/calibrate.py).
+Measuring them by hand is error-prone: an anchor is the middle of the square a
+tower stands on, and the tower's picture reaches almost a tile above that.
 """
 from __future__ import annotations
 

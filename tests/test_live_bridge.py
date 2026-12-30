@@ -92,7 +92,7 @@ def test_unidentified_detections_still_appear(shadow):
 
 
 def test_fallen_towers_are_reflected_and_activate_the_king(shadow):
-    engine = shadow.build(_obs(enemy_left_alive=False))
+    engine = shadow.build(_obs(towers={(True, "princess_left"): (False, 0.0)}))
     dead = [t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left"]
     assert dead[0].hp == 0.0
     assert engine._king_of(Side.TOP).activated
@@ -104,8 +104,19 @@ def test_a_fallen_tower_opens_the_placement_mask(shadow, cards):
     use the pocket it just earned."""
     closed = masking.build_action_masks(shadow.build(_obs()), Side.BOTTOM)
     opened = masking.build_action_masks(
-        shadow.build(_obs(enemy_left_alive=False)), Side.BOTTOM)
+        shadow.build(_obs(towers={(True, "princess_left"): (False, 0.0)})), Side.BOTTOM)
     assert opened["place"].sum() > closed["place"].sum()
+
+
+def test_tower_health_is_carried_over(shadow):
+    engine = shadow.build(_obs(towers={(True, "princess_right"): (True, 0.25),
+                                       (False, "king"): (True, 0.9)}))
+    by_place = {(t.side == Side.TOP, t.kind): t for t in engine.towers}
+    hurt = by_place[True, "princess_right"]
+    assert hurt.hp == pytest.approx(0.25 * hurt.stats.hp)
+    assert by_place[True, "princess_left"].hp == by_place[True, "princess_left"].stats.hp
+    assert by_place[False, "king"].activated, "a king that was hit is awake"
+    assert not by_place[True, "king"].activated
 
 
 def test_rejects_a_deck_with_unknown_cards(cards, arena):
@@ -194,6 +205,15 @@ def test_driver_cannot_play_what_it_cannot_afford(cards, arena):
     driver = PolicyDriver(net, list(cards), cards, arena, DECK)
     for _ in range(15):
         assert driver.decide(_obs(own_elixir=0.0)) is None
+
+
+def test_driver_never_picks_a_slot_that_cannot_be_tapped(cards, arena):
+    torch.manual_seed(2)
+    net = make_network(len(cards), SMALL)
+    driver = PolicyDriver(net, list(cards), cards, arena, DECK, deterministic=False)
+    picked = {a.slot for a in (driver.decide(_obs(playable=(False, True, False, True)))
+                               for _ in range(25)) if a is not None}
+    assert picked == {1, 3}
 
 
 def test_driver_respects_the_hand_it_was_given(cards, arena):
@@ -292,7 +312,6 @@ def test_runner_falls_back_when_perception_fails(tmp_path, arena, cards):
     messages = []
     runner = LiveMatchRunner(config, _FakeDevice(blank), armed=False,
                              log=messages.append, driver=driver)
-    runner._was_in_match = True
     assert runner._step_policy(blank) is False
     assert any("falling back" in m for m in messages)
 
@@ -316,7 +335,6 @@ def test_runner_taps_slot_then_tile_when_armed(tmp_path, arena, cards):
     device = _FakeDevice(image)
     runner = LiveMatchRunner(config, device, armed=True, log=lambda _: None,
                              driver=driver)
-    runner._was_in_match = True
     handled = runner._step_policy(image)
     assert handled is True
     if device.taps:
@@ -342,7 +360,6 @@ def test_dry_run_does_not_advance_the_hand_cycle(tmp_path, arena, cards):
 
     runner = LiveMatchRunner(config, _FakeDevice(image), armed=False,
                              log=lambda _: None, driver=driver)
-    runner._was_in_match = True
     before = list(runner.hand.hand)
     runner._step_policy(image)
     assert runner.hand.hand == before

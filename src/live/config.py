@@ -62,6 +62,20 @@ class LiveConfig:
     elixir_bar: Rect | None = None
     checkpoint: str | None = None
     deck: tuple[str, ...] = ()
+    # The models that read the arena, and the pictures of your eight cards that
+    # `--enroll-hand` takes. Paths relative to where the runner is started.
+    unit_weights: str = "checkpoints/vision/unitnet.pt"
+    card_weights: str = "checkpoints/vision/cardnet.pt"
+    hand_pictures: str = "data/hand"
+    # The indicator has to stay dark this long before the next sighting counts
+    # as a new match.
+    match_end_seconds: float = 5.0
+    # How long to wait out an unreadable screen before the heuristic plays.
+    blind_patience_seconds: float = 3.0
+
+    def eight_cards(self) -> list[str]:
+        """The equipped deck, under whichever of its two names it was given."""
+        return list(self.deck or self.preset_deck)
 
     def homography(self):
         """Solve the calibrated pixel<->tile mapping, or None if uncalibrated."""
@@ -71,7 +85,9 @@ class LiveConfig:
         from src.simulator.cards import load_arena
         return Homography.from_anchors(load_arena(), dict(self.homography_anchors))
 
-    def validate(self) -> None:
+    def validate(self, setting_up: bool = False) -> None:
+        """`setting_up`: what policy mode needs may still be missing, because
+        the command being run is there to find it."""
         if self.transport not in {"desktop", "adb"}:
             raise ValueError("transport must be either 'desktop' or 'adb'")
         if self.transport == "adb" and not self.adb_path:
@@ -89,7 +105,8 @@ class LiveConfig:
             raise ValueError("live play requires exactly four card slots and ready regions")
         self._validate_geometry()
         if self.decision_mode == "policy":
-            self._validate_policy_mode()
+            if not setting_up:
+                self._validate_policy_mode()
             return
         if self.decision_mode == "dynamic_slots":
             return
@@ -130,14 +147,14 @@ class LiveConfig:
         the failure modes are all silent: no homography means every placement
         lands at the same wrong pixel, no elixir bar means the affordability
         mask is fabricated, and a deck that does not match the one equipped
-        in-game means the hand cycle drifts a card at a time.
+        in-game means cards in the hand that are never recognised.
         """
         if not self.homography_anchors:
             raise ValueError(
                 "decision_mode 'policy' needs `homography_anchors`: the policy "
                 "chooses an arena tile, and without a calibrated homography "
-                "there is no way to turn that into a tap. See "
-                "configs/live_play.example.yaml.")
+                "there is no way to turn that into a tap. Run "
+                "`python -m src.live --calibrate` during a match to get them.")
         if self.elixir_bar is None:
             raise ValueError(
                 "decision_mode 'policy' needs `elixir_bar`: without reading own "
@@ -146,8 +163,8 @@ class LiveConfig:
         if len(self.deck) != 8:
             raise ValueError(
                 f"decision_mode 'policy' needs `deck` to list exactly the eight "
-                f"cards equipped in-game, got {len(self.deck)}. The hand cycle is "
-                f"simulated from it, so a mismatch drifts one card at a time.")
+                f"cards equipped in-game, got {len(self.deck)}. Only those are "
+                f"looked for in the hand.")
         if len(set(self.deck)) != len(self.deck):
             raise ValueError("`deck` may not contain duplicate cards")
         if not self.checkpoint:
@@ -259,7 +276,12 @@ _StrictLoader.add_constructor(
     yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_duplicate_keys)
 
 
-def load_live_config(path: Path | str) -> LiveConfig:
+# Settings whose default lives in `LiveConfig`.
+_OPTIONAL = {"unit_weights": str, "card_weights": str, "hand_pictures": str,
+             "match_end_seconds": float, "blind_patience_seconds": float}
+
+
+def load_live_config(path: Path | str, setting_up: bool = False) -> LiveConfig:
     raw = yaml.load(Path(path).read_text(), Loader=_StrictLoader) or {}
     config = raw.get("live", raw)
     ready_regions = tuple(
@@ -293,9 +315,11 @@ def load_live_config(path: Path | str) -> LiveConfig:
                     if config.get("elixir_bar") else None),
         checkpoint=str(config["checkpoint"]) if config.get("checkpoint") else None,
         deck=tuple(config.get("deck", ())),
+        **{key: kind(config[key]) for key, kind in _OPTIONAL.items()
+           if config.get(key) is not None},
         homography_anchors=tuple(
             (str(name), (int(point[0]), int(point[1])))
             for name, point in (config.get("homography_anchors") or {}).items()),
     )
-    live.validate()
+    live.validate(setting_up)
     return live

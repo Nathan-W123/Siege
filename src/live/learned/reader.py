@@ -1,0 +1,100 @@
+"""Reads the whole arena from one screen capture.
+
+capture -> standard view -> UnitNet (where something is) -> CardNet (what it is
+and whose) -> health bars -> the tile it stands on, joined over time by
+`UnitTracker`, plus the state of the six towers.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+
+from src.live.bridge import PerceivedUnit
+from src.live.homography import Homography
+from src.live.learned.bars import assign_bars, bar_fill
+from src.live.learned.cardnet import CardNamer, Named, load_cardnet
+from src.live.learned.frame import rectify
+from src.live.learned.ground import tile_of
+from src.live.learned.towers import TowerTracker, read_towers
+from src.live.learned.track import Sighting, UnitTracker
+from src.live.learned.unitnet import (KIND_BAR, KIND_UNIT, Found, UnitNet, decode,
+                                      load_unitnet, to_input)
+
+# Scores from which on a unit, a health bar and a tower bar are looked at.
+THRESHOLDS = (0.15, 0.3, 0.3)
+# A card has to hold at least this share of the evidence to be named.
+MIN_CONFIDENCE = 0.4
+
+
+@dataclass
+class ArenaReading:
+    """What one capture showed."""
+
+    units: list[PerceivedUnit]
+    # (hostile, kind) -> (standing, health fraction)
+    towers: dict[tuple[bool, str], tuple[bool, float]]
+    # For `--diagnose`: the picture the networks saw, and what they said.
+    frame: Image.Image | None = None
+    found: list[Found] = field(default_factory=list)
+    names: list[Named] = field(default_factory=list)
+
+
+class ArenaReader:
+    def __init__(self, units: UnitNet, namer: CardNamer, cards):
+        self.net = units.eval()
+        self.namer = namer
+        self.cards = cards
+        self.tracker = UnitTracker()
+        self.towers = TowerTracker()
+
+    @classmethod
+    def load(cls, unit_weights: Path | str, card_weights: Path | str, cards) -> "ArenaReader":
+        return cls(load_unitnet(unit_weights), CardNamer(load_cardnet(card_weights), cards), cards)
+
+    def reset(self) -> None:
+        """Forget everything; a new match has begun."""
+        self.tracker.reset()
+        self.towers.reset()
+
+    def read(self, image: Image.Image, homography: Homography, now: float) -> ArenaReading:
+        """`homography` must already be scaled to this capture."""
+        return self.read_frame(rectify(image, homography), now)
+
+    def read_frame(self, frame: Image.Image, now: float) -> ArenaReading:
+        """The same for a picture that already is the standard view."""
+        picture = np.asarray(frame)
+        device = next(self.net.parameters()).device
+        with torch.no_grad():
+            found = decode(self.net(to_input(frame).to(device)), threshold=THRESHOLDS)
+        units = [f for f in found if f.kind == KIND_UNIT]
+        names = self.namer(frame, [(f.x0, f.y0, f.x1, f.y1) for f in units])
+        tracks = self.tracker.update(self._sightings(picture, found, units, names), now)
+        towers = self.towers.update(read_towers(picture, found), now)
+        return ArenaReading(units=[self._perceived(t) for t in tracks], towers=towers,
+                            frame=frame, found=found, names=names)
+
+    def _sightings(self, picture, found, units, names) -> list[Sighting]:
+        bars = [f for f in found if f.kind == KIND_BAR]
+        out = []
+        for f, n, bar in zip(units, names, assign_bars(units, bars)):
+            hostile = (f.hostile + n.hostile) / 2.0
+            health = None
+            if bar is not None:
+                b = bars[bar]
+                health = bar_fill(picture, (b.x0, b.y0, b.x1, b.y1), hostile > 0.5)
+            out.append(Sighting(box=(f.x0, f.y0, f.x1, f.y1), score=f.score * n.unit,
+                                hostile=hostile, cards=n.by_card, health=health))
+        return out
+
+    def _perceived(self, track) -> PerceivedUnit:
+        likeliest = self.namer.cards[track.card]
+        card = likeliest if track.confidence >= MIN_CONFIDENCE else ""
+        # Even an unsure name is right about flying or not most of the time,
+        # and that alone moves a unit by up to three tiles.
+        x, y = tile_of(track.last.box, likeliest, self.cards)
+        return PerceivedUnit(card=card, tile_x=x, tile_y=y, hostile=track.hostile,
+                             hp_fraction=track.health, hp_confident=track.health_read)

@@ -21,8 +21,9 @@ What is real and what is not
 The shadow engine is faithful about what perception can see and *silent*
 about what it cannot:
 
-- **Real:** own hand and elixir, tower alive/dead, enemy and friendly unit
-  positions, unit identity where the classifier is confident.
+- **Real:** own hand and elixir, tower health and whether each still stands,
+  enemy and friendly unit positions, unit identity where the classifier is
+  confident.
 - **Approximated:** unit HP (from health-bar fill; full bars are
   indistinguishable from occluded ones), and unit identity where the
   classifier abstains.
@@ -38,6 +39,8 @@ all; `check_tier` rejects it).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+
+import numpy as np
 
 from src.agent import masking, obs_layout
 from src.agent.network import PolicyNetwork, masks_to_tensors, obs_to_tensors
@@ -73,11 +76,13 @@ class LiveObservation:
     own_elixir: float
     match_time: float = 0.0
     units: list[PerceivedUnit] = field(default_factory=list)
-    # Tower state, keyed as the engine names them.
-    own_left_alive: bool = True
-    own_right_alive: bool = True
-    enemy_left_alive: bool = True
-    enemy_right_alive: bool = True
+    # (hostile, "king" | "princess_left" | "princess_right") -> (standing,
+    # health fraction). A tower that is not listed stands at full health.
+    towers: dict[tuple[bool, str], tuple[bool, float]] = field(default_factory=dict)
+    # Which slots hold a card that can be tapped. A slot whose card was just
+    # played, or that could not be read, still needs *a* name above, but the
+    # policy must not pick it.
+    playable: tuple[bool, ...] = (True,) * HAND_SIZE
     # Only read by a `full`-tier policy, which is rejected for live play.
     opponent_elixir: float = 0.0
 
@@ -121,12 +126,7 @@ class ShadowEngine:
     # ---------------------------------------------------------------- parts
 
     def _apply_hand(self, engine: BattleEngine, observation: LiveObservation) -> None:
-        """Pin the hand to the deterministic cycle and the elixir to the bar.
-
-        The hand is *known*, not guessed: `HandCycle` simulates the 8-card
-        cycle from the configured deck, which is why live play never needed
-        to recognize its own cards.
-        """
+        """Pin the hand and the elixir to what was read off the screen."""
         me = engine.players[Side.BOTTOM]
         hand = [c for c in observation.hand if c in self.cards][:HAND_SIZE]
         while len(hand) < HAND_SIZE:
@@ -142,19 +142,19 @@ class ShadowEngine:
             0.0, min(float(observation.opponent_elixir), engine.arena.elixir_max))
 
     def _apply_towers(self, engine: BattleEngine, observation: LiveObservation) -> None:
-        alive = {
-            (Side.BOTTOM, "princess_left"): observation.own_left_alive,
-            (Side.BOTTOM, "princess_right"): observation.own_right_alive,
-            (Side.TOP, "princess_left"): observation.enemy_left_alive,
-            (Side.TOP, "princess_right"): observation.enemy_right_alive,
-        }
         for tower in engine.towers:
-            if alive.get((tower.side, tower.kind), True):
-                continue
-            tower.hp = 0.0
-            # A fallen princess activates that side's king, and it opens the
-            # pocket the placement mask depends on.
-            engine._king_of(tower.side).activated = True
+            standing, health = observation.towers.get(
+                (tower.side == Side.TOP, tower.kind), (True, 1.0))
+            king = engine._king_of(tower.side)
+            if standing:
+                tower.hp = tower.stats.hp * min(max(health, 0.01), 1.0)
+                if tower is king and health < 1.0:
+                    king.activated = True
+            else:
+                tower.hp = 0.0
+                # A fallen princess activates that side's king, and it opens
+                # the pocket the placement mask depends on.
+                king.activated = True
 
     def _spawn(self, engine: BattleEngine, perceived: PerceivedUnit) -> None:
         stats = self.cards.get(perceived.card) or self.cards[self.fallback_card]
@@ -223,7 +223,8 @@ class PolicyDriver:
             engine, Side.BOTTOM, self.card_to_id, self.net.config.tier,
             with_units=getattr(self.net.config, "use_set_encoder", False))
         m = masking.build_action_masks(engine, Side.BOTTOM)
-        masks = {"card": _with_noop(m["card"], m["place"]), "place": m["place"]}
+        usable = m["card"] & np.asarray(observation.playable, dtype=bool)
+        masks = {"card": _with_noop(usable, m["place"]), "place": m["place"]}
 
         with torch.no_grad():
             actions, _, _ = self.net.act(obs_to_tensors(obs, device),
@@ -241,6 +242,4 @@ class PolicyDriver:
 
 def _with_noop(card_mask, place_mask):
     """Prepend the no-op choice, matching what the env feeds the policy."""
-    import numpy as np
-
     return np.concatenate(([True], card_mask & place_mask.any(axis=1)))

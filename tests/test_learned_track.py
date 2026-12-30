@@ -1,0 +1,88 @@
+"""Following units from frame to frame."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from src.live.learned.track import Sighting, UnitTracker
+
+KNIGHT, GIANT = np.array([1.0, 0.0]), np.array([0.0, 1.0])
+
+
+def _seen(x, y, score=0.9, hostile=0.9, cards=KNIGHT, health=None):
+    return Sighting((x - 20, y - 25, x + 20, y + 25), score, hostile, cards, health)
+
+
+def _centers(tracks):
+    return sorted(t.last.center for t in tracks)
+
+
+def test_a_clear_sighting_is_reported_at_once():
+    assert _centers(UnitTracker().update([_seen(100, 200)], 0.0)) == [(100, 200)]
+
+
+def test_a_faint_sighting_counts_only_where_a_unit_is_known():
+    tracker = UnitTracker(sure=0.35)
+    assert tracker.update([_seen(100, 200, score=0.2)], 0.0) == []
+    tracker.update([_seen(100, 200)], 0.5)
+    tracks = tracker.update([_seen(104, 215, score=0.2), _seen(400, 600, score=0.2)], 1.0)
+    assert _centers(tracks) == [(104, 215)]
+
+
+def test_a_unit_out_of_sight_is_not_reported_but_known_when_it_is_back():
+    tracker = UnitTracker(memory_seconds=1.0)
+    tracker.update([_seen(100, 200, cards=GIANT)], 0.0)
+    tracker.update([_seen(100, 210, cards=GIANT)], 0.5)
+    assert tracker.update([], 1.0) == []
+    back, = tracker.update([_seen(100, 230)], 1.5)
+    assert back.card == 1 and back.sightings == 3
+
+
+def test_a_unit_gone_for_too_long_is_a_new_one():
+    tracker = UnitTracker(memory_seconds=0.8)
+    tracker.update([_seen(100, 200, cards=GIANT)], 0.0)
+    again, = tracker.update([_seen(100, 200)], 1.0)
+    assert again.card == 0 and again.sightings == 1
+
+
+def test_card_and_side_are_what_the_sightings_agree_on():
+    tracker = UnitTracker()
+    tracker.update([_seen(100, 200, hostile=0.4, cards=GIANT)], 0.0)
+    for i in range(1, 4):
+        tracks = tracker.update([_seen(100, 200 + 10 * i, hostile=0.9)], 0.5 * i)
+    track, = tracks
+    assert track.hostile and track.card == 0
+    assert track.confidence == pytest.approx(0.75)
+
+
+def test_two_units_passing_each_other_keep_their_identity():
+    """They swap places over two seconds; each must keep its own card."""
+    tracker = UnitTracker()
+    for i in range(6):
+        tracks = tracker.update([_seen(100, 200 + 25 * i, hostile=0.95, cards=KNIGHT),
+                                 _seen(112, 325 - 25 * i, hostile=0.05, cards=GIANT)], 0.5 * i)
+    down, up = sorted(tracks, key=lambda t: t.hostile, reverse=True)
+    assert down.card == 0 and down.last.center == (100, 325) and down.sightings == 6
+    assert up.card == 1 and up.last.center == (112, 200) and up.sightings == 6
+
+
+def test_health_stays_as_last_read():
+    tracker = UnitTracker()
+    assert tracker.update([_seen(100, 200)], 0.0)[0].health == 1.0
+    assert tracker.update([_seen(100, 205, health=0.4)], 0.5)[0].health == 0.4
+    track = tracker.update([_seen(100, 210)], 1.0)[0]
+    assert track.health == 0.4 and track.health_read
+
+
+def test_far_apart_sightings_are_different_units():
+    tracker = UnitTracker()
+    tracker.update([_seen(100, 200)], 0.0)
+    track, = tracker.update([_seen(300, 200)], 0.5)
+    assert track.sightings == 1
+
+
+def test_reset_forgets_everything():
+    tracker = UnitTracker()
+    tracker.update([_seen(100, 200)], 0.0)
+    tracker.reset()
+    assert tracker.update([], 0.1) == [] and tracker.tracks == []
