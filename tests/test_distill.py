@@ -12,6 +12,7 @@ from src.agent.distill import (
     _factored_kl,
     check_compatible,
     distill_update,
+    student_from_teacher,
     teacher_view,
 )
 from src.agent.network import make_network, masks_to_tensors, obs_to_tensors
@@ -120,6 +121,35 @@ def test_teacher_obs_buffer_shares_or_stores_spatial():
     flat = shared.flat(6, student_flat)
     assert flat["vector"].shape == (6, obs_layout.SCALAR_DIM)
     assert flat["spatial"] is student_flat["spatial"]
+
+
+# ------------------------------------------------------- student from teacher
+
+
+def test_student_cut_from_a_teacher_plays_like_it(cards, arena):
+    """At the opponent elixir the cut assumes, both are the same function."""
+    engine = make_engine(cards, arena)
+    engine.players[Side.BOTTOM].elixir = 7.5
+    ids = {n: i for i, n in enumerate(cards)}
+    teacher = make_network(len(cards), dict(_SMALL, tier="full")).eval()
+    student = student_from_teacher(teacher, typical_opponent_elixir=5.0).eval()
+    assert student.config.tier == obs_layout.TIER_HUMAN
+
+    def outputs(net, opponent_elixir):
+        engine.players[Side.TOP].elixir = opponent_elixir
+        obs = obs_layout.encode_obs(engine, Side.BOTTOM, ids, net.config.tier)
+        with torch.no_grad():
+            feat = net.trunk(obs_to_tensors({k: v[None] for k, v in obs.items()}, DEVICE))
+            return torch.cat([net.card_head(feat), net.value_head(feat)], dim=1)
+
+    assert torch.allclose(outputs(teacher, 5.0), outputs(student, 5.0), atol=1e-5)
+    assert torch.equal(outputs(student, 1.0), outputs(student, 9.0)), "it cannot see it"
+    assert not torch.allclose(outputs(teacher, 1.0), outputs(teacher, 9.0), atol=1e-5)
+
+
+def test_only_a_plain_full_teacher_can_be_cut():
+    with pytest.raises(ValueError, match="full"):
+        student_from_teacher(make_network(N_CARDS, dict(_SMALL, tier="human")))
 
 
 # ------------------------------------------------------------------ anneal
@@ -254,3 +284,45 @@ def test_zero_lambda_is_plain_ppo():
                            DistillConfig(), 0.0, 0.0, DEVICE,
                            np.random.default_rng(6))
     assert stats["distill_kl"] == 0.0
+
+
+# ------------------------------------------------------------- the whole loop
+
+
+def test_with_noise_on_the_teacher_is_asked_about_the_real_arena(
+        cards, arena, monkeypatch, tmp_path):
+    """The student trains on what a camera would report. A teacher asked about
+    that same picture would teach it to believe the errors."""
+    from src.agent import distill
+    from src.decks.catalog import DeckCatalog
+    from src.simulator.constants import CardType
+    from src.training.config import load_training_config
+    from src.training.curriculum import load_curriculum
+
+    config = load_training_config()
+    config.raw["obs_noise"] = {"p_miss": 1.0, "own_units": True}
+    stage = next(s for s in load_curriculum() if s.name == "my_deck")
+    catalog = DeckCatalog()
+    teacher = make_network(len(cards), dict(_SMALL, tier="full"))
+    student = student_from_teacher(teacher)
+    seen = {}
+
+    def capture(student, teacher, optimizer, buffer, teacher_obs, *args):
+        seen["student"] = buffer.obs["spatial"].copy()
+        seen["teacher"] = teacher_obs.spatial.copy()
+        return {"distill_kl": 0.0, "kl_masked_frac": 0.0, "entropy": 0.0}
+
+    monkeypatch.setattr(distill, "distill_update", capture)
+    monkeypatch.chdir(tmp_path)          # it writes its opponent pool to the cwd
+    end = distill.distill_stage(
+        student, teacher, None, stage, card_names=list(cards), catalog=catalog,
+        arena=arena, cards=cards, training_cfg=config,
+        ppo_cfg=PPOConfig(n_steps=60), distill_cfg=DistillConfig(),
+        run_dir=tmp_path / "runs" / "t", global_step=1000, step_budget=60,
+        n_envs=1, seed=0)
+
+    assert end == 1060
+    troops = slice(0, 4)
+    assert not seen["student"][:, :, troops].any(), "every unit is missed"
+    assert seen["teacher"][:, :, troops].any(), "and the teacher still sees them"
+    assert (tmp_path / "checkpoints" / "t" / "pool").exists()

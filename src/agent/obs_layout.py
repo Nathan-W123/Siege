@@ -63,6 +63,7 @@ from src.simulator.player import PlayerState
 from src.agent.masking import frame_y
 
 SPATIAL_CHANNELS = 10
+SPELL_CHANNELS = (6, 7)  # pending spells, friendly and enemy
 CARD_FEATURE_DIM = HAND_SIZE + 2  # 4 hand slots + next card + elixir scalar
 
 # --------------------------------------------------------------------- tiers

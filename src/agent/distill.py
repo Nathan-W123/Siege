@@ -120,6 +120,44 @@ def teacher_view(env, side: Side = Side.BOTTOM) -> tuple[np.ndarray, np.ndarray]
     return obs["vector"], obs["spatial"]
 
 
+@dataclass
+class TeacherOpinion:
+    """What the teacher would do in each stored state, and what it is worth."""
+
+    card: torch.Tensor      # log-probabilities over the card choice
+    place: torch.Tensor     # ... over placement, given the card actually taken
+    value: torch.Tensor
+
+    def rows(self, idx: torch.Tensor) -> "TeacherOpinion":
+        return TeacherOpinion(self.card[idx], self.place[idx], self.value[idx])
+
+
+@torch.no_grad()
+def teacher_opinion(teacher: PolicyNetwork, obs, masks, actions) -> TeacherOpinion:
+    feat = teacher.trunk(obs)
+    return TeacherOpinion(
+        card=F.log_softmax(teacher.card_logits(feat, masks["card"]), dim=-1),
+        place=F.log_softmax(teacher.place_logits(feat, obs["cards"], actions[:, 0],
+                                                 masks["place"]), dim=-1),
+        value=teacher.value_head(feat).squeeze(-1))
+
+
+def _kl_from(opinion: TeacherOpinion, card_logits: torch.Tensor,
+             place_logits: torch.Tensor, actions: torch.Tensor) -> torch.Tensor:
+    """Per-state KL(teacher || student).
+
+    The policy is factored — card choice, then placement conditioned on that
+    card — so the KL is the card-distribution KL plus the placement KL under
+    the card actually taken, gated off for no-op rows exactly as the log-prob
+    is elsewhere.
+    """
+    kl = F.kl_div(F.log_softmax(card_logits, dim=-1), opinion.card,
+                  log_target=True, reduction="none").sum(-1)
+    played = (actions[:, 0] > 0).float()
+    return kl + played * F.kl_div(F.log_softmax(place_logits, dim=-1), opinion.place,
+                                  log_target=True, reduction="none").sum(-1)
+
+
 def _factored_kl(
     teacher: PolicyNetwork,
     student: PolicyNetwork,
@@ -128,33 +166,13 @@ def _factored_kl(
     masks: dict[str, torch.Tensor],
     actions: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """(per-state KL(teacher || student), teacher values).
-
-    The policy is factored — card choice, then placement conditioned on that
-    card — so the KL is the card-distribution KL plus the placement KL under
-    the card actually taken, gated off for no-op rows exactly as the log-prob
-    is elsewhere.
-    """
-    with torch.no_grad():
-        t_feat = teacher.trunk(teacher_obs)
-        t_card = teacher.card_logits(t_feat, masks["card"])
-        t_place = teacher.place_logits(t_feat, teacher_obs["cards"],
-                                       actions[:, 0], masks["place"])
-        t_value = teacher.value_head(t_feat).squeeze(-1)
-
-    s_feat = student.trunk(student_obs)
-    s_card = student.card_logits(s_feat, masks["card"])
-    s_place = student.place_logits(s_feat, student_obs["cards"],
-                                   actions[:, 0], masks["place"])
-
-    kl = F.kl_div(F.log_softmax(s_card, dim=-1),
-                  F.log_softmax(t_card, dim=-1),
-                  log_target=True, reduction="none").sum(-1)
-    played = (actions[:, 0] > 0).float()
-    kl = kl + played * F.kl_div(F.log_softmax(s_place, dim=-1),
-                                F.log_softmax(t_place, dim=-1),
-                                log_target=True, reduction="none").sum(-1)
-    return kl, t_value
+    """(per-state KL(teacher || student), teacher values)."""
+    opinion = teacher_opinion(teacher, teacher_obs, masks, actions)
+    feat = student.trunk(student_obs)
+    kl = _kl_from(opinion, student.card_logits(feat, masks["card"]),
+                  student.place_logits(feat, student_obs["cards"], actions[:, 0],
+                                       masks["place"]), actions)
+    return kl, opinion.value
 
 
 def distill_update(
@@ -182,6 +200,24 @@ def distill_update(
     advantages = torch.as_tensor(advantages, device=device)
     returns = torch.as_tensor(buffer.returns.reshape(n), device=device)
 
+    def tensors(source, idx):
+        return (obs_to_tensors({k: v[idx] for k, v in source.items()}, device),
+                masks_to_tensors({"card": flat_masks["card"][idx],
+                                  "place": flat_masks["place"][idx]}, device))
+
+    # The teacher does not change, so it is asked once about the rollout and
+    # not again in every epoch.
+    opinion = None
+    if kl_weight > 0.0:
+        parts = []
+        for start in range(0, n, ppo_cfg.batch_size):
+            idx = np.arange(start, min(n, start + ppo_cfg.batch_size))
+            t_obs, t_masks = tensors(flat_teacher, idx)
+            parts.append(teacher_opinion(teacher, t_obs, t_masks,
+                                         actions[torch.as_tensor(idx, device=device)]))
+        opinion = TeacherOpinion(*(torch.cat([getattr(p, f) for p in parts])
+                                   for f in ("card", "place", "value")))
+
     stats = {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0,
              "distill_kl": 0.0, "kl_masked_frac": 0.0}
     batches = 0
@@ -189,14 +225,20 @@ def distill_update(
         order = rng.permutation(n)
         for start in range(0, n, ppo_cfg.batch_size):
             idx = order[start:start + ppo_cfg.batch_size]
-            obs = obs_to_tensors({k: v[idx] for k, v in flat_obs.items()}, device)
-            t_obs = obs_to_tensors({k: v[idx] for k, v in flat_teacher.items()}, device)
-            masks = masks_to_tensors(
-                {"card": flat_masks["card"][idx], "place": flat_masks["place"][idx]},
-                device)
+            obs, masks = tensors(flat_obs, idx)
             idx_t = torch.as_tensor(idx, device=device)
-            log_probs, entropy, values = student.evaluate_actions(
-                obs, masks, actions[idx_t])
+            taken = actions[idx_t]
+            feat = student.trunk(obs)
+            card_logits = student.card_logits(feat, masks["card"])
+            place_logits = student.place_logits(feat, obs["cards"], taken[:, 0],
+                                                masks["place"])
+            card_dist = torch.distributions.Categorical(logits=card_logits)
+            place_dist = torch.distributions.Categorical(logits=place_logits)
+            played = (taken[:, 0] > 0).float()
+            log_probs = (card_dist.log_prob(taken[:, 0])
+                         + played * place_dist.log_prob(taken[:, 1]))
+            entropy = card_dist.entropy() + played * place_dist.entropy()
+            values = student.value_of(obs, feat)
 
             ratio = torch.exp(log_probs - old_log_probs[idx_t])
             adv = advantages[idx_t]
@@ -210,10 +252,10 @@ def distill_update(
 
             kl_mean = torch.zeros((), device=device)
             masked_frac = 0.0
-            if kl_weight > 0.0:
-                kl, t_value = _factored_kl(teacher, student, t_obs, obs, masks,
-                                           actions[idx_t])
-                keep = ((t_value - values.detach()).abs()
+            if opinion is not None:
+                told = opinion.rows(idx_t)
+                kl = _kl_from(told, card_logits, place_logits, taken)
+                keep = ((told.value - values.detach()).abs()
                         <= distill_cfg.value_gap_mask).float()
                 masked_frac = float(1.0 - keep.mean())
                 denom = keep.sum().clamp(min=1.0)
@@ -249,6 +291,39 @@ def check_compatible(teacher: PolicyNetwork, student: PolicyNetwork) -> None:
         raise ValueError("teacher and student were built for different card rosters")
 
 
+def student_from_teacher(teacher: PolicyNetwork,
+                         typical_opponent_elixir: float = 5.0) -> PolicyNetwork:
+    """A `human`-tier student that starts out playing like its teacher.
+
+    The two tiers feed the network the same grid and the same card ids; only
+    the scalar columns of the first hand layer differ. So every weight carries
+    over as it is, those columns are moved to where `human` keeps them, and the
+    one input the student may not have (the opponent's exact elixir) is
+    replaced by a constant, folded into the bias. The four tower flags `human`
+    adds start at zero weight. A fresh student needs tens of millions of steps
+    to get back to where this one begins.
+    """
+    from dataclasses import replace
+
+    old = teacher.config
+    if old.tier != obs_layout.TIER_FULL or old.asymmetric:
+        raise ValueError("student_from_teacher needs a plain `full`-tier teacher")
+    student = PolicyNetwork(replace(old, tier=obs_layout.TIER_HUMAN,
+                                    scalar_dim=obs_layout.HUMAN_SCALAR_DIM))
+    state = {k: v.clone() for k, v in teacher.state_dict().items()}
+    weight = state["hand_mlp.0.weight"]
+    cards = weight.shape[1] - obs_layout.SCALAR_DIM     # card-embedding columns
+    scalars = weight[:, cards:]
+    moved = weight.new_zeros(weight.shape[0], obs_layout.HUMAN_SCALAR_DIM)
+    moved[:, 0] = scalars[:, 0]                         # own elixir
+    moved[:, 1:16] = scalars[:, 2:17]                   # costs ... princess counts
+    state["hand_mlp.0.weight"] = torch.cat([weight[:, :cards], moved], dim=1)
+    state["hand_mlp.0.bias"] = (state["hand_mlp.0.bias"]
+                                + scalars[:, 1] * (typical_opponent_elixir / 10.0))
+    student.load_state_dict(state)
+    return student
+
+
 def distill_stage(
     student,
     teacher,
@@ -267,8 +342,15 @@ def distill_stage(
     step_budget: int,
     n_envs: int,
     seed: int,
+    minutes: float | None = None,
+    snapshot_every: int = 250_000,
 ) -> int:
-    """One curriculum stage of student-collected, teacher-supervised PPO."""
+    """One curriculum stage of student-collected, teacher-supervised PPO.
+
+    `global_step` only moves the reward and entropy schedules: a student cut
+    from a trained teacher should not go back to shaped rewards. Lambda is
+    annealed over the steps of this stage.
+    """
     from src.agent.obs_noise import ObservationNoise, ObsNoiseConfig
     from src.agent.rewards import RewardShaper
     from src.agent.selfplay import PolicyBot
@@ -306,10 +388,23 @@ def distill_stage(
     rng = np.random.default_rng(seed)
     obs_shapes = {k: v.shape[1:] for k, v in obs.items()}
     mask_shapes = {k: v.shape[1:] for k, v in masks.items()}
-    share_spatial = tier == obs_layout.TIER_HUMAN
+    # With detection noise on, the student's grid is not what really happened,
+    # and the teacher has to be asked about what really happened.
+    share_spatial = tier == obs_layout.TIER_HUMAN and not noise_cfg.enabled
     stage_start = global_step
+    began = time.monotonic()
+    updates = 0
+    # The teacher itself is the first opponent in the pool, and the only one
+    # that already plays well.
+    if not pool.members():
+        pool.snapshot(teacher, card_names, 0)
+    next_snapshot = global_step + snapshot_every
 
-    while global_step - stage_start < step_budget:
+    reward_fn.weight = shaper.anneal_factor(global_step)
+    results: list[float] = []
+
+    while (global_step - stage_start < step_budget
+           and (minutes is None or time.monotonic() - began < 60 * minutes)):
         buffer = RolloutBuffer(ppo_cfg.n_steps, n_envs, obs_shapes, mask_shapes)
         t_obs = TeacherObs(ppo_cfg.n_steps, n_envs,
                            obs_layout.SCALAR_DIM, share_spatial,
@@ -322,17 +417,24 @@ def distill_stage(
             actions, log_probs, values = student.act(
                 obs_to_tensors(obs, DEVICE), masks_to_tensors(masks, DEVICE))
             actions_np = actions.cpu().numpy()
-            next_obs, rewards, dones, next_masks, _ = envs.step(actions_np)
+            next_obs, rewards, dones, next_masks, infos = envs.step(actions_np)
             buffer.add(obs, masks, actions_np, log_probs.cpu().numpy(),
                        values.cpu().numpy(), rewards, dones)
             obs, masks = next_obs, next_masks
+            for info in infos:
+                m = info.get("episode_metrics")
+                if m:
+                    results.append(0.5 if m["draw"] else m["win"])
+                    if m["opponent"].startswith(("step_", "anchor_")):
+                        pool.record_result(f"{m['opponent']}.pt",
+                                           None if m["draw"] else bool(m["win"]))
 
         with torch.no_grad():
             _, _, last_values = student.act(obs_to_tensors(obs, DEVICE),
                                             masks_to_tensors(masks, DEVICE))
         buffer.compute_returns(last_values.cpu().numpy(), ppo_cfg.gamma,
                                ppo_cfg.gae_lambda)
-        kl_weight = distill_cfg.weight(global_step)
+        kl_weight = distill_cfg.weight(global_step - stage_start)
         stats = distill_update(student, teacher, optimizer, buffer, t_obs,
                                ppo_cfg, distill_cfg, ppo_cfg.ent_coef(global_step),
                                kl_weight, DEVICE, rng)
@@ -342,7 +444,14 @@ def distill_stage(
         print(f"[distill/{stage.name}] step {global_step:>8}  "
               f"lambda {kl_weight:.3f}  KL {stats['distill_kl']:.4f}  "
               f"masked {stats['kl_masked_frac']:.2f}  ent {stats['entropy']:.2f}  "
-              f"{sps:.0f} sps")
+              f"win {np.mean(results[-200:]) if results else 0.0:.2f}  {sps:.0f} sps",
+              flush=True)
+        updates += 1
+        if updates % 10 == 0:
+            save_checkpoint(student, card_names, run_dir / "latest.pt")
+        if global_step >= next_snapshot:
+            pool.snapshot(student, card_names, global_step - stage_start)
+            next_snapshot += snapshot_every
 
     save_checkpoint(student, card_names, run_dir / f"{stage.name}_final.pt")
     return global_step
@@ -360,12 +469,24 @@ def main() -> None:  # pragma: no cover - CLI
     parser.add_argument("--stage", default=None)
     parser.add_argument("--student", default=None,
                         help="resume from a student checkpoint instead of a fresh net")
+    parser.add_argument("--from-teacher", action="store_true",
+                        help="start the student as a copy of the teacher with the "
+                             "opponent's elixir cut out, instead of from scratch")
     parser.add_argument("--steps", type=int, default=None)
+    parser.add_argument("--minutes", type=float, default=None,
+                        help="stop each stage after this long, whatever --steps says")
+    parser.add_argument("--global-step-start", type=int, default=0,
+                        help="how many steps the starting network already has behind "
+                             "it; keeps the reward and entropy schedules from "
+                             "starting over")
+    parser.add_argument("--lr", type=float, default=None)
     parser.add_argument("--n-envs", type=int, default=None)
+    parser.add_argument("--torch-threads", type=int, default=1)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--config", default="configs/training_human.yaml")
     args = parser.parse_args()
 
+    torch.set_num_threads(max(1, args.torch_threads))
     torch.manual_seed(args.seed)
     cards = load_cards()
     arena = load_arena()
@@ -376,7 +497,7 @@ def main() -> None:  # pragma: no cover - CLI
         n_steps=int(raw_ppo.get("n_steps", 512)),
         batch_size=int(raw_ppo.get("batch_size", 1024)),
         n_epochs=int(raw_ppo.get("n_epochs", 4)),
-        lr=float(raw_ppo.get("lr", 3e-4)),
+        lr=args.lr or float(raw_ppo.get("lr", 3e-4)),
         gamma=float(raw_ppo.get("gamma", 0.997)),
         gae_lambda=float(raw_ppo.get("gae_lambda", 0.95)),
         clip_range=float(raw_ppo.get("clip_range", 0.2)),
@@ -391,6 +512,8 @@ def main() -> None:  # pragma: no cover - CLI
     teacher, card_names = load_checkpoint(Path(args.teacher))
     if args.student:
         student, card_names = load_checkpoint(Path(args.student))
+    elif args.from_teacher:
+        student = student_from_teacher(teacher)
     else:
         student = make_network(len(card_names), training_cfg.raw.get("network"))
     student.train()
@@ -406,7 +529,7 @@ def main() -> None:  # pragma: no cover - CLI
     if not selected:
         raise SystemExit(f"unknown stage {name}")
 
-    global_step = 0
+    global_step = args.global_step_start
     for stage in selected:
         global_step = distill_stage(
             student, teacher, optimizer, stage,
@@ -414,7 +537,8 @@ def main() -> None:  # pragma: no cover - CLI
             training_cfg=training_cfg, ppo_cfg=ppo_cfg, distill_cfg=distill_cfg,
             run_dir=run_dir, global_step=global_step,
             step_budget=args.steps or ppo_cfg.total_steps,
-            n_envs=args.n_envs or int(raw_ppo.get("n_envs", 8)), seed=args.seed)
+            n_envs=args.n_envs or int(raw_ppo.get("n_envs", 8)), seed=args.seed,
+            minutes=args.minutes)
     save_checkpoint(student, card_names, run_dir / "final.pt")
     print(f"[distill] done at step {global_step}; saved {run_dir / 'final.pt'}")
 

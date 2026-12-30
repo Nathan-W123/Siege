@@ -1,4 +1,4 @@
-"""Domain randomization (#32): degrade enemy detections, never own state."""
+"""Domain randomization (#32): degrade detections, never towers, hand or elixir."""
 from __future__ import annotations
 
 import numpy as np
@@ -49,6 +49,68 @@ def test_own_units_and_all_towers_are_never_perturbed(cards, arena, kwargs):
         out = noise.perturb(unit_views(engine, Side.BOTTOM), engine, Side.BOTTOM)
         after = [v for v in out if v.friendly or v.is_tower]
         assert after == before
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"jitter_tiles": 1.0},
+    {"p_miss": 0.9},
+    {"p_identity_confusion": 1.0},
+    {"hp_error_frac": 0.5},
+    {"p_side_flip": 1.0},
+])
+def test_own_units_can_be_made_as_noisy_as_enemies(cards, arena, kwargs):
+    """Live play finds both sides' units with one detector, so a policy meant
+    for it has to train with errors on both. Towers stay exact."""
+    engine = _engine_with_units(cards, arena)
+    views = unit_views(engine, Side.BOTTOM)
+    out = _noise(own_units=True, **kwargs).perturb(views, engine, Side.BOTTOM)
+    assert [v for v in out if v.is_tower] == [v for v in views if v.is_tower]
+    own = [v for v in views if v.friendly and not v.is_tower]
+    assert [v for v in out if v.friendly and not v.is_tower] != own
+
+
+def test_side_flip_hands_enemies_to_us(cards, arena):
+    engine = _engine_with_units(cards, arena)
+    out = _noise(p_side_flip=1.0).perturb(
+        unit_views(engine, Side.BOTTOM), engine, Side.BOTTOM)
+    units = [v for v in out if not v.is_tower]
+    assert len(units) == 12 and all(v.friendly for v in units)
+
+
+def test_a_wrong_name_brings_that_cards_health(cards, arena):
+    """Live play reads a share of the bar and takes the full amount from the
+    card it believes it sees, so the share survives and the amount does not."""
+    engine = make_engine(cards, arena)
+    for i in range(6):
+        spawn_unit(engine, cards["knight"], Side.TOP, 3.0 + i * 2.0, 22.0)
+        engine.units[-1].hp *= 0.5
+    out = _noise(p_identity_confusion=1.0).perturb(
+        unit_views(engine, Side.BOTTOM), engine, Side.BOTTOM)
+    wrong = [v for v in out if not v.is_tower and v.card != "knight"]
+    assert wrong
+    for v in wrong:
+        assert v.max_hp == pytest.approx(cards[v.card].hp)
+        assert v.hp / v.max_hp == pytest.approx(0.5)
+
+
+def test_hidden_spells_vanish_from_what_the_policy_sees(cards, arena, decks):
+    from src.agent.obs_layout import SPELL_CHANNELS
+    from src.simulator.env import CRBattleEnv
+
+    deck = [cards[n] for n in decks["training_mirror"]]
+    env = CRBattleEnv(cards, arena, deck, list(deck), tier=TIER_HUMAN, seed=1,
+                      critic_tier=TIER_HUMAN)
+    env.reset(seed=1)
+    me = env.engine.players[Side.BOTTOM]
+    me.elixir = 10.0
+    me.hand[0] = cards["fireball"]
+    env.engine.play_card(Side.BOTTOM, 0, 9.0, 24.0)
+    channels = list(SPELL_CHANNELS)
+    assert env.build_obs(Side.BOTTOM)["spatial"][channels].any()
+    env.obs_noise = _noise(hide_spells=True)
+    obs = env.build_obs(Side.BOTTOM)
+    assert not obs["spatial"][channels].any()
+    assert obs["critic_spatial"][channels].any(), "the critic still sees what happened"
 
 
 def test_missed_detections_drop_enemies(cards, arena):

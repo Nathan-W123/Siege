@@ -149,6 +149,8 @@ class CRBattleEnv(gym.Env):
                 obs_layout.unit_views(self.engine, side), self.engine, side)
         obs = obs_layout.encode_obs(self.engine, side, self.card_index, self.tier,
                                     views=views, with_units=self.with_units)
+        if views is not None and self.obs_noise.config.hide_spells:
+            obs["spatial"][list(obs_layout.SPELL_CHANNELS)] = 0.0
         if self.critic_tier is not None:
             # Privileged critic observation (#26), carried alongside the
             # actor's under a `critic_` prefix. Deliberately built from clean

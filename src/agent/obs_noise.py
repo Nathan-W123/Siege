@@ -9,12 +9,13 @@ encoder's entity list).
 
 Two design rules that are easy to get wrong:
 
-**Randomize enemy entities only.** Own units, own elixir, and own hand come
-from the player's own UI and the deterministic hand-cycle tracker, which are
-near-perfectly observable. Own *towers* and enemy *towers* are static, huge,
-and always on screen, so they are not perturbed either. Injecting noise into
-things that are actually reliable teaches the policy to distrust them and
-makes it needlessly timid.
+**Randomize only what is really read with errors.** Own elixir and own hand
+come from the player's own UI, and *towers* are static, huge, and always on
+screen, so none of them are perturbed: noise on things that are actually
+reliable teaches the policy to distrust them and makes it needlessly timid.
+Units are another matter. Live play finds *both* sides' units with the same
+detector, so `own_units: true` puts the same errors on our own. It is off by
+default, which leaves enemy units as the only noisy thing.
 
 **Perturb in tile space, before binning.** Jitter is applied to the
 `UnitView` coordinates that `obs_layout.encode_spatial` then bins, so a
@@ -82,6 +83,9 @@ class ObsNoiseConfig:
     occlusion_radius: float = 3.0      # tiles
     p_stale: float = 0.0               # reuse previous frame's enemy detections
     hp_error_frac: float = 0.0         # relative error reading the health bar
+    own_units: bool = False            # our own units are read with the same errors
+    p_side_flip: float = 0.0           # unit reported for the wrong side
+    hide_spells: bool = False          # the detector does not report spells
 
     @classmethod
     def from_dict(cls, raw: dict | None) -> "ObsNoiseConfig":
@@ -133,7 +137,7 @@ class ObservationNoise:
         return str(self.rng.choice(pool)) if pool else view.card
 
     def _phantom(self, engine, side: Side, seen: list[UnitView]) -> UnitView:
-        """A hallucinated enemy at a plausible spot.
+        """A hallucinated unit at a plausible spot.
 
         Anchored to a real detection when one exists — false positives in
         practice are duplicated/split blobs off an actual unit far more often
@@ -141,10 +145,11 @@ class ObservationNoise:
         """
         a = engine.arena
         anchor = seen[self.rng.integers(len(seen))] if seen else None
+        friendly = False
         if anchor is not None:
             x = anchor.x + float(self.rng.normal(0.0, 1.5))
             y = anchor.y + float(self.rng.normal(0.0, 1.5))
-            card, max_hp = anchor.card, anchor.max_hp
+            card, max_hp, friendly = anchor.card, anchor.max_hp, anchor.friendly
         else:
             x = float(self.rng.uniform(0.0, a.width))
             # Enemy half in the acting player's frame.
@@ -159,57 +164,72 @@ class ObservationNoise:
             y=min(max(y, 0.0), a.height - 0.01),
             hp=max_hp * float(self.rng.uniform(0.4, 1.0)),
             max_hp=max_hp,
-            friendly=False,
+            friendly=friendly,
         )
 
     # ---------------------------------------------------------------- main
 
     def perturb(self, views: list[UnitView], engine, side: Side) -> list[UnitView]:
-        """Return a degraded copy of `views`. Friendly entities and all
-        towers pass through untouched."""
+        """Return a degraded copy of `views`. All towers pass through
+        untouched, and so do friendly units unless `own_units` is set."""
         cfg = self.config
         if not cfg.enabled:
             return views
 
-        keep = [v for v in views if v.friendly or v.is_tower]
-        enemies = [v for v in views if not v.friendly and not v.is_tower]
+        def steady(v: UnitView) -> bool:
+            return v.is_tower or (v.friendly and not cfg.own_units)
+
+        keep = [v for v in views if steady(v)]
+        noisy = [v for v in views if not steady(v)]
 
         if cfg.p_stale > 0 and side in self._last and self.rng.random() < cfg.p_stale:
-            # Capture/inference lag: the enemy half of the frame is one
-            # decision old while own state is current.
+            # Capture/inference lag: what the detector reports is one decision
+            # old while own state is current.
             return keep + list(self._last[side])
 
-        if cfg.p_occlusion > 0 and enemies and self.rng.random() < cfg.p_occlusion:
-            centre = enemies[self.rng.integers(len(enemies))]
+        if cfg.p_occlusion > 0 and noisy and self.rng.random() < cfg.p_occlusion:
+            centre = noisy[self.rng.integers(len(noisy))]
             r = cfg.occlusion_radius
-            enemies = [v for v in enemies
-                       if np.hypot(v.x - centre.x, v.y - centre.y) > r]
+            noisy = [v for v in noisy
+                     if np.hypot(v.x - centre.x, v.y - centre.y) > r]
 
         a = engine.arena
         out: list[UnitView] = []
-        for v in enemies:
+        for v in noisy:
             if cfg.p_miss > 0 and self.rng.random() < cfg.p_miss:
                 continue
             x, y = v.x, v.y
             if cfg.jitter_tiles > 0:
                 x += float(self.rng.normal(0.0, cfg.jitter_tiles))
                 y += float(self.rng.normal(0.0, cfg.jitter_tiles))
-            hp = v.hp
+            hp, max_hp = v.hp, v.max_hp
             if cfg.hp_error_frac > 0:
                 hp *= 1.0 + float(self.rng.normal(0.0, cfg.hp_error_frac))
-            card = v.card
+            card, is_building, flying = v.card, v.is_building, v.flying
             if cfg.p_identity_confusion > 0 and self.rng.random() < cfg.p_identity_confusion:
                 card = self._similar_card(v, engine)
+                stats = engine.cards.get(card)
+                if card != v.card and stats is not None and stats.hp:
+                    # Live play reads a *fraction* off the health bar and takes
+                    # the full amount from the card it believes it sees, so a
+                    # wrong name brings that card's health with it.
+                    hp *= stats.hp / max_hp
+                    max_hp = float(stats.hp)
+                    is_building = stats.type == CardType.BUILDING
+                    flying = stats.flying
+            friendly = v.friendly
+            if cfg.p_side_flip > 0 and self.rng.random() < cfg.p_side_flip:
+                friendly = not friendly
             out.append(UnitView(
                 card=card,
                 x=min(max(x, 0.0), a.width - 0.01),
                 y=min(max(y, 0.0), a.height - 0.01),
-                hp=min(max(hp, 1.0), v.max_hp),
-                max_hp=v.max_hp,
-                friendly=False,
-                is_building=v.is_building,
+                hp=min(max(hp, 1.0), max_hp),
+                max_hp=max_hp,
+                friendly=friendly,
+                is_building=is_building,
                 is_tower=False,
-                flying=v.flying,
+                flying=flying,
                 deploying=v.deploying,
                 frozen=v.frozen,
                 shielded=v.shielded,
