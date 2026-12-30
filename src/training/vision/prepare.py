@@ -39,7 +39,7 @@ from src.training.vision.classes import (KATACR_HELD_OUT, TOWER_BARS,
                                          video_is_held_out)
 
 KIND_IGNORE = 3
-KIND_BACKGROUND = 4           # a person looked at this very box: no unit
+KIND_BACKGROUND = 4           # judged to be no unit, by a person or the set's programs
 SIDE_OURS, SIDE_THEIRS, SIDE_UNKNOWN = 0, 1, -1
 
 # A tracked box nobody named is trusted as a unit only above this confidence of
@@ -48,6 +48,7 @@ MIN_GUESS_CONFIDENCE = 0.35
 MIN_WALK_PX = 45.0            # vertical travel that settles a unit's side
 OUTLINE_PX = 5                # half-size width of the drawn yellow outline
 SAME_UNIT = 0.5               # boxes that overlap this much (IoU) are one unit
+SAME_SPOT = 0.9               # and with this much, nothing has moved
 
 
 def _jpeg(image: Image.Image) -> bytes:
@@ -209,13 +210,14 @@ def bundle_items(root: Path):
         split = "val" if video_is_held_out(folder.name) else "train"
         by_frame, previews = defaultdict(list), defaultdict(list)
         for t, name, kind, side in bundle_tracks(folder):
-            for i, b in enumerate(t["boxes"]):
-                # A person saw one picture of a track, its best. Before and after
-                # that the machine may have followed something else.
-                unsure = kind == KIND_BACKGROUND and i != t["best"]
-                by_frame[b["path"]].append((KIND_IGNORE if unsure else kind, side,
-                                            *b["xyxy"], name))
             best = t["boxes"][t["best"]]
+            for b in t["boxes"]:
+                # Only the best picture of a track was judged. Once the box has
+                # moved from there, the machine may have followed something else.
+                if (kind == KIND_BACKGROUND
+                        and _overlap(b["xyxy"], best["xyxy"]) < SAME_SPOT):
+                    continue
+                by_frame[b["path"]].append((kind, side, *b["xyxy"], name))
             preview = folder / "ctx" / f"{t['id']}.jpg"
             if preview.exists():
                 previews[best["path"]].append((preview, tuple(best["xyxy"])))

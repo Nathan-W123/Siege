@@ -15,7 +15,7 @@ import torch.distributed as dist
 
 from src.live.learned.unitnet import (KIND_BAR, KIND_TOWER_BAR, KIND_UNIT, decode,
                                       to_input)
-from src.training.vision.prepare import KIND_BACKGROUND, KIND_IGNORE
+from src.training.vision.prepare import KIND_IGNORE
 
 THRESHOLDS = (0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6)
 
@@ -55,8 +55,8 @@ def score_sets(net, sets, n_frames: int, rank: int = 0, world: int = 1) -> dict:
     result = {}
     device = next(net.parameters()).device
     for name, data in sets.items():
-        # per threshold: predicted, right place, right place and side, side known, known background hit
-        tally = np.zeros((len(THRESHOLDS), 5))
+        # per threshold: predicted, right place, right place and side, side known
+        tally = np.zeros((len(THRESHOLDS), 4))
         truth = np.zeros(1)
         bars = np.zeros((2, 3))
         for i in _pick(data, n_frames)[rank::world]:
@@ -66,7 +66,6 @@ def score_sets(net, sets, n_frames: int, rank: int = 0, world: int = 1) -> dict:
             boxes, kinds, sides, _ = data.labels(i)
             unit = np.flatnonzero(kinds == KIND_UNIT)
             hide = boxes[kinds == KIND_IGNORE]
-            junk = boxes[kinds == KIND_BACKGROUND]
             truth += len(unit)
             for t, threshold in enumerate(THRESHOLDS):
                 f = [x for x in found if x.kind == KIND_UNIT and x.score >= threshold]
@@ -76,9 +75,7 @@ def score_sets(net, sets, n_frames: int, rank: int = 0, world: int = 1) -> dict:
                           and any(inside(f[a].center, b) for b in hide)}
                 known = [(a, b) for a, b in pairs if sides[unit[b]] >= 0]
                 right = sum((f[a].hostile > 0.5) == (sides[unit[b]] == 1) for a, b in known)
-                bad = sum(any(inside(f[a].center, b) for b in junk)
-                          for a in range(len(f)) if a not in hit and a not in f_free)
-                tally[t] += (len(f) - len(f_free), len(pairs), right, len(known), bad)
+                tally[t] += (len(f) - len(f_free), len(pairs), right, len(known))
             if data.complete:
                 for b, kind in enumerate((KIND_BAR, KIND_TOWER_BAR)):
                     f = [x for x in found if x.kind == kind]
@@ -93,11 +90,10 @@ def score_sets(net, sets, n_frames: int, rank: int = 0, world: int = 1) -> dict:
         bars = flat[tally.size + 1:].reshape(2, 3)
         rows = {}
         for t, threshold in enumerate(THRESHOLDS):
-            n, hit, right, known, bad = tally[t]
+            n, hit, right, known = tally[t]
             p, r = hit / max(n, 1), hit / max(truth, 1)
             rows[str(threshold)] = row = dict(
-                recall=round(r, 3), side=round(right / max(known, 1), 3), junk=int(bad),
-                found=int(n))
+                recall=round(r, 3), side=round(right / max(known, 1), 3), found=int(n))
             if data.complete:
                 row.update(precision=round(p, 3), f1=round(2 * p * r / max(p + r, 1e-9), 3))
         result[name] = dict(units=int(truth), at=rows)
@@ -117,4 +113,4 @@ def print_scores(scores: dict) -> None:
         for threshold, r in s["at"].items():
             print(f"   at {threshold:>4}: R {r['recall']:.3f} "
                   + (f"P {r['precision']:.3f} F1 {r['f1']:.3f} " if "f1" in r else "")
-                  + f"side {r['side']:.3f} junk {r['junk']}", flush=True)
+                  + f"side {r['side']:.3f}", flush=True)

@@ -111,17 +111,20 @@ def _track(number, *boxes, frames=("m/1.jpg",), best=0, guess="knight"):
                 boxes=[dict(path=p, xyxy=list(b)) for p, b in zip(frames, boxes)])
 
 
-def test_a_verdict_no_unit_counts_only_for_the_picture_it_was_given_on(bundle):
-    """Beside it, the machine may have gone on from an elixir drop to a real unit."""
+def test_a_verdict_no_unit_counts_while_the_box_stays_where_it_was(bundle):
+    """Once it moves, the machine may have gone on from an elixir drop to a real unit."""
     outlined, here, there = (10, 10, 50, 50), (100, 100, 140, 140), (200, 200, 240, 240)
+    still, judged = (301, 200, 341, 240), (300, 200, 340, 240)
+    other = ("m/1.jpg", "m/0.jpg")                          # only the first one is kept
     rows = bundle([_track(1, outlined),
                    _track(2, here),
-                   _track(3, there, here, frames=("m/1.jpg", "m/0.jpg"), best=1),
-                   _track(4, (300, 300, 500, 500))],
-                  {"2": "drop", "3": "drop", "4": "poison"})
+                   _track(3, there, here, frames=other, best=1),
+                   _track(4, still, judged, frames=other, best=1),
+                   _track(5, (300, 300, 500, 500))],
+                  {"2": "drop", "3": "drop", "4": "drop", "5": "poison"})
     kinds = {tuple(r[2:6]): r[0] for r in rows}
-    assert kinds[here] == KIND_BACKGROUND
-    assert kinds[there] == KIND_IGNORE
+    assert kinds[here] == kinds[still] == KIND_BACKGROUND
+    assert there not in kinds
     assert kinds[300, 300, 500, 500] == KIND_IGNORE          # units can stand in a spell
 
 
