@@ -349,10 +349,9 @@ class BattleEngine:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
             away = u.way_left = targeting.dist(u.x, u.y, tgt.x, tgt.y) - reach
+            stands = u.stats.dash_to and mechanics.aim_dash(u, tgt, self)
             if ((away > 0 or movement.goes_ashore(u, tgt.y, self.arena))
-                    and u.rooted_until <= self.time + TIME_EPS):
-                if u.stats.dash_to:
-                    mechanics.aim_dash(u, tgt)
+                    and u.rooted_until <= self.time + TIME_EPS and not stands):
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
                 nx, ny = movement.next_position(
                     u, wx, wy, dt, extra_speed=(self.arena.walking_speed

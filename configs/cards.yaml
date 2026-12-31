@@ -664,6 +664,7 @@ bandit:
   load_time: 0.6
   dash_from: 3.5
   dash_to: 6
+  dash_wait: 0.8
   dash_speed: 8.33   # 500 tiles per minute
   dash_damage: 320
   radius: 0.6

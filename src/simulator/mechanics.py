@@ -122,15 +122,28 @@ def break_charge(unit: "Unit") -> None:
     unit.dash_target_id = None
 
 
-def aim_dash(unit: "Unit", target: Unit | Tower) -> None:
-    """A Bandit dashes to a target that is neither too near nor too far. A dash
-    ends with its target: she does not run on unhurt."""
+def aim_dash(unit: "Unit", target: Unit | Tower, engine: "BattleEngine") -> bool:
+    """A Bandit dashes to a target that is neither too near nor too far. Before that she
+    stands and charges for a moment: True while she does. She begins again for another
+    target and after a stun, but not because it comes nearer. A dash ends with its target:
+    she does not run on unhurt."""
+    stats = unit.stats
     if unit.dash_target_id == target.id:
-        return
+        return False
     unit.dash_target_id = None
-    if unit.stats.dash_from <= edge_dist(unit, target) <= unit.stats.dash_to:
-        unit.dash_target_id = target.id
-        unit.cooldown = 0.0
+    gap = edge_dist(unit, target)
+    if unit.dash_aim_id != target.id or gap <= stats.range:
+        unit.dash_aim_id = None
+        if (not stats.dash_from <= gap <= stats.dash_to
+                or movement.in_the_river(unit.x, unit.y, engine.arena)):
+            return False
+        unit.dash_aim_id, unit.dash_wait = target.id, stats.dash_wait
+    if unit.dash_wait > TIME_EPS:
+        unit.dash_wait -= engine.arena.dt * hit_pace(unit, engine.time)
+        return True
+    unit.dash_aim_id, unit.dash_target_id = None, target.id
+    unit.cooldown = 0.0
+    return False
 
 
 def charge_speed(unit: "Unit") -> float:
@@ -349,7 +362,7 @@ def on_stun(body: Unit | Tower) -> None:
     if isinstance(body, Unit):
         break_charge(body)
         break_ramp(body)
-        body.hook = None
+        body.dash_aim_id = body.hook = None
         body.rider_cooldown = body.stats.rider_hit_speed
     # More than that is left while an Executioner's axe is still out.
     body.cooldown = max(body.cooldown, body.stats.hit_speed, body.stats.strike)

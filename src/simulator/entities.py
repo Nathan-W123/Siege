@@ -50,6 +50,8 @@ class Unit:
     charge_progress: float = 0.0  # tiles moved unimpeded toward a target
     charged: bool = False         # charge complete; next hit is the charged one
     dash_target_id: int | None = None  # whom it dashes to
+    dash_aim_id: int | None = None     # whom it will dash to ...
+    dash_wait: float = 0.0             # ... after so many seconds
     ramp_time: float = 0.0        # seconds locked onto `ramp_target_id`
     ramp_target_id: int | None = None
     rooted_until: float = 0.0     # sim time until which its own attack keeps it in place

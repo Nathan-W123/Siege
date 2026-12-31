@@ -132,7 +132,8 @@ class CardStats:
     #                 hits it, and needs `up_time` seconds before its strike begins.
     #   dash_*        Bandit: a target `dash_from` to `dash_to` tiles away is
     #                 reached at `dash_speed`, unhurt and over the river, and
-    #                 takes `dash_damage`.
+    #                 takes `dash_damage`. Before that she stands for `dash_wait`
+    #                 seconds, and is hurt like anybody.
     #   ramp_stages   Inferno Tower/Dragon, Mighty Miner: (seconds on one target,
     #                 times the first damage) for every later stage of the beam.
     #                 It starts again on retarget or stun.
@@ -163,6 +164,7 @@ class CardStats:
     up_time: float = 0.0
     dash_from: float = 0.0
     dash_to: float = 0.0
+    dash_wait: float = 0.0
     dash_speed: float = 0.0
     dash_damage: float = 0.0
     ramp_stages: tuple[tuple[float, float], ...] = ()

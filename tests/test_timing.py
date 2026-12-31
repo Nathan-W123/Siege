@@ -134,22 +134,60 @@ def test_who_jumps_the_river_needs_no_bridge(cards, arena, name, jumps):
 # -------------------------------------------------------------------- dash
 
 
-@pytest.mark.parametrize("gap,dashes", [(3.0, False), (3.6, True), (5.9, True)])
-def test_a_bandit_dashes_to_what_is_3_5_to_6_tiles_away(cards, arena, gap, dashes):
-    """For more damage, and nobody can hurt her on the way."""
+def bandit_and_victim(cards, arena, gap, side=Side.BOTTOM):
+    """`gap` is what lies between their bodies."""
     eng = kings_only(make_engine(cards, arena))
-    bandit = spawn_unit(eng, cards["bandit"], Side.BOTTOM, 9.0, 5.0)
-    victim = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0,
-                        5.0 + bandit.radius + gap + dummy_stats().radius)
+    away = cards["bandit"].radius + gap + dummy_stats().radius
+    mine, theirs = (5.0, 5.0 + away) if side == Side.BOTTOM else (27.0, 27.0 - away)
+    return (eng, spawn_unit(eng, cards["bandit"], side, 9.0, mine),
+            spawn_unit(eng, dummy_stats(), side.other, 9.0, theirs))
+
+
+@pytest.mark.parametrize("side", list(Side))
+@pytest.mark.parametrize("gap,seconds", [(3.6, 1.1), (4.5, 1.2), (5.9, 1.4)])
+def test_a_bandit_charges_for_0_8_s_and_dashes(cards, arena, gap, seconds, side):
+    """For more damage. Nobody can hurt her on the way, but while she charges they can."""
+    eng, bandit, victim = bandit_and_victim(cards, arena, gap, side)
+    began = bandit.y
+    for _ in range(8):
+        eng.tick()
+        damage_unit(bandit, 10.0, [])
+    assert (bandit.y, bandit.hp) == (began, pytest.approx(bandit.stats.hp - 80.0))
     eng.tick()
     damage_unit(bandit, 10.0, [])
-    assert (bandit.hp == bandit.stats.hp) == dashes
-    assert (seconds_to_a_hit(eng, victim) < 1.0) == dashes
-    assert victim.stats.hp - victim.hp == (
-        bandit.stats.dash_damage if dashes else bandit.stats.damage)
-    bandit.hp = bandit.stats.hp
+    assert bandit.y != began and bandit.hp == pytest.approx(bandit.stats.hp - 80.0)
+    seconds_to_a_hit(eng, victim)
+    assert eng.time == pytest.approx(seconds)
+    assert victim.stats.hp - victim.hp == bandit.stats.dash_damage
     damage_unit(bandit, 10.0, [])
-    assert bandit.hp == bandit.stats.hp - 10.0, "only during the dash"
+    assert bandit.hp == pytest.approx(bandit.stats.hp - 90.0), "only during the dash"
+
+
+def test_a_bandit_walks_up_to_what_is_nearer(cards, arena):
+    eng, bandit, victim = bandit_and_victim(cards, arena, 3.0)
+    assert seconds_to_a_hit(eng, victim) > 1.5
+    assert victim.stats.hp - victim.hp == bandit.stats.damage
+
+
+@pytest.mark.parametrize("what,seconds", [
+    ("nothing", 0.3), ("it comes nearer", 0.3), ("another target", 0.8), ("a stun", 0.5 + 0.8)])
+def test_what_makes_a_bandit_charge_again(cards, arena, what, seconds):
+    eng, bandit, victim = bandit_and_victim(cards, arena, 5.0)
+    for _ in range(5):
+        eng.tick()
+    if what == "it comes nearer":
+        victim.y -= 2.5
+    elif what == "another target":
+        victim.hp = 0.0
+        spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, victim.y)
+    elif what == "a stun":
+        mechanics.stun(bandit, eng.time + 0.5)
+    began = eng.time
+    while not bandit.dashing:
+        assert eng.time < 5.0
+        charged = eng.time
+        eng.tick()
+    assert charged - began == pytest.approx(seconds)
 
 
 @pytest.mark.parametrize("side", list(Side))
@@ -158,7 +196,7 @@ def test_a_bandit_dashes_over_the_river(cards, arena, side):
     mine, theirs = (14.0, 19.0) if side == Side.BOTTOM else (18.0, 13.0)
     bandit = spawn_unit(eng, cards["bandit"], side, 9.0, mine)
     victim = spawn_unit(eng, dummy_stats(), side.other, 9.0, theirs)
-    assert seconds_to_a_hit(eng, victim) < 1.0
+    assert seconds_to_a_hit(eng, victim) == pytest.approx(1.2)
     assert bandit.x == 9.0
 
 
@@ -166,7 +204,8 @@ def test_a_dash_ends_with_its_target(cards, arena):
     eng = kings_only(make_engine(cards, arena))
     bandit = spawn_unit(eng, cards["bandit"], Side.BOTTOM, 9.0, 5.0)
     victim = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 11.0)
-    eng.tick()
+    for _ in range(9):
+        eng.tick()
     assert bandit.dashing
     victim.hp = 0.0
     for _ in range(3):
