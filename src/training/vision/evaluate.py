@@ -159,7 +159,8 @@ def main() -> None:
         print(json.dumps({"recording": video, **t.report()}))
     everything = total(tallies.values())
     print(json.dumps({"recording": "ALL", **everything.report()}))
-    print(json.dumps({"obs_noise": as_noise(everything)}))
+    if everything.hit:          # without a unit that was found there is no rate to give
+        print(json.dumps({"obs_noise": as_noise(everything)}))
 
 
 if __name__ == "__main__":

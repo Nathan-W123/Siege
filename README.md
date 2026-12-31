@@ -37,6 +37,16 @@ A reinforcement learning agent that learns to play Clash Royale entirely inside 
 - Python 3.11+
 - [uv](https://github.com/astral-sh/uv) or pip
 
+### Install
+
+In the Command Prompt (`cmd`), in the folder of the repository:
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e . pytest
+```
+
 ### Live Windows desktop bridge
 
 `src.live` watches a Clash Royale match that is already running on this Windows
@@ -73,15 +83,6 @@ python -m src.live --armed
 To use the prior Android bridge instead, set `transport: adb` and supply an
 `adb_path` (and optionally `device_serial`) in the same configuration.
 
-### Install
-
-```bash
-cd "CR Bot"
-python -m venv .venv
-.venv\Scripts\activate        # Windows
-pip install -e ".[dev]"
-```
-
 ### Run tests
 
 ```bash
@@ -115,9 +116,7 @@ Card usage entropy: 2.01 nats
 Export JSON or log to TensorBoard:
 
 ```bash
-python -m src.eval --agent-bot rusher --agent-deck rusher --matches 50 \
-  --json runs/report.json \
-  --tensorboard runs/tb --step 100000
+python -m src.eval --agent-bot rusher --agent-deck rusher --matches 50 --json runs/report.json --tensorboard runs/tb --step 100000
 tensorboard --logdir runs/tb
 ```
 
@@ -194,7 +193,8 @@ gets the same help: its move is tried out against others before one is played
 | `--workers` | all cores but one | processes that play the matches; no GPU needed |
 
 Once a minute it saves the policy and prints how often it would have played the teacher's card in
-matches that it does not learn from. Then see how it plays: `python -m src.eval`.
+matches that it does not learn from. Then see how it plays against the scripted bots:
+`python -m src.eval --checkpoint checkpoints/mine.pt`.
 
 ---
 
@@ -244,8 +244,7 @@ student on states the **student** visits, with the KL weight annealing to
 zero:
 
 ```bash
-python -m src.agent.distill --teacher checkpoints/full_final.pt \
-  --run human_distill --stage full_pool --config configs/training_human.yaml
+python -m src.agent.distill --teacher checkpoints/full_pool_60m.pt --run human_distill --stage full_pool --config configs/training_human.yaml
 ```
 
 `--from-teacher` starts the student as a copy of the teacher without the inputs
@@ -415,14 +414,14 @@ The simulator supports CR-style **heroes** and **evolutions** via config:
 
 | Feature | Config | Rules |
 |---------|--------|-------|
-| **Heroes** | `configs/heroes.yaml` | Max 1 per deck; ability charges on arena and fires by itself at full charge, once per hero (Boss Bandit: twice) |
-| **Evolutions** | `configs/evolutions.yaml` | Max 1 per deck; loaded as `{base}_evo` cards with stat overrides |
+| **Heroes** | `configs/heroes.yaml` | Heroes and champions; ability charges on arena and fires by itself at full charge, once per hero (Boss Bandit: twice) |
+| **Evolutions** | `configs/evolutions.yaml` | Loaded as `{base}_evo` cards with stat overrides |
 
 **Hero abilities** (simplified): `dash` (leap + burst damage), `spawn` (summon troops), `damage_buff` (temporary attack boost).
 
 **Evolution examples:** `knight_evo`, `musketeer_evo`, `skeletons_evo`, `zap_evo`, etc.
 
-Deck validation enforces: no duplicate base+evo pair, one hero, one evolution. Archetype decks (`rusher`, `control`, etc.) already include a hero and evolution each.
+Deck validation enforces the game's slots: one evolution, one hero or champion, and one more of either, and never a card together with its evolution. Archetype decks (`rusher`, `control`, etc.) already include a hero and evolution each.
 
 ---
 
@@ -539,9 +538,11 @@ or `critic_tier` change. A terminal pane underneath carries the same output
 the process prints.
 
 ```bash
-python -m src.viz                                    # fresh net, watch it learn
-python -m src.viz --checkpoint checkpoints/full_pool_60m.pt --mode live
+python -m src.viz --mode training
+python -m src.viz --checkpoint checkpoints/full_pool_60m.pt
 ```
+
+The first shows a new network while it learns, the second a trained one while it plays.
 
 Then open <http://localhost:8770>. Drag to orbit, right-drag or shift-drag to
 pan, wheel to zoom, `WASD`/`QE` to fly, `R` to reframe, `F` to toggle labels.
@@ -598,11 +599,11 @@ common level: level 1, unless the command names other levels (see "Card levels")
 
 Keep it honest with:
 
-```bash
-python -m scripts.sync_card_stats            # per-card diff vs the real table
-python -m scripts.sync_card_stats --apply    # rewrite the syncable fields
-python -m scripts.sync_card_stats --refresh  # re-download the reference
-```
+| Command | |
+|---|---|
+| `python -m scripts.sync_card_stats` | shows card by card what differs from the real table |
+| `python -m scripts.sync_card_stats --apply` | rewrites the fields that can be compared |
+| `python -m scripts.sync_card_stats --refresh` | downloads the table again |
 
 The reference (`configs/reference_card_stats.json`) is a vendored
 distillation of [RoyaleAPI's `cr-api-data`](https://github.com/RoyaleAPI/cr-api-data)

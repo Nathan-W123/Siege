@@ -27,7 +27,7 @@
 #       fireball: 4
 #
 # The levels hold for both players. They are stored in the checkpoint, where live
-# play finds them. Training does not: give the option again when you train on.
+# play and `--resume` find them.
 #
 # Scaling uses the game's own ladder, which all cards share (`GROWTH` in
 # src/simulator/cards.py). Only health and damage scale; hit speed, range,
@@ -43,8 +43,8 @@ card_levels:
   tower: 11
 
   # The cards at another level than `default`, named as in configs/cards.yaml.
-  # Evolutions inherit their base card's level automatically (hog_rider covers
-  # hog_rider_evo), which is how upgrading works in the real game.
+  # Evolutions inherit their base card's level automatically (musketeer covers
+  # musketeer_evo), which is how upgrading works in the real game.
   overrides: {}
   #   hog_rider: 1
   #   fireball: 4

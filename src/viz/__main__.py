@@ -1,6 +1,6 @@
 """Launch the 3D network viewer.
 
-    python -m src.viz                                   # untrained net, watch it learn
+    python -m src.viz --mode training                    # untrained net, watch it learn
     python -m src.viz --checkpoint checkpoints/full_pool_60m.pt --mode live
     python -m src.viz --mode training --tier restricted
 
