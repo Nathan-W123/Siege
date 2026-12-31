@@ -95,6 +95,26 @@ def test_two_units_passing_each_other_keep_their_identity():
     assert up.cards.argmax() == 1 and up.last.center == (112, 200) and up.sightings == 6
 
 
+def _box(x0, y0, x1, y1, score=0.9, side=2.0):
+    return Sighting((x0, y0, x1, y1), score, side, KNIGHT, None)
+
+
+def test_a_second_box_on_one_unit_is_not_a_second_unit():
+    """A box on its sword only, and one that begins at its belt."""
+    whole, sword, legs = _box(100, 200, 160, 280), _box(135, 230, 165, 250, 0.6), _box(98, 245, 158, 290, 0.5)
+    for seen in ([whole, sword, legs], [legs, sword, whole]):
+        track, = UnitTracker().update(seen, 0.0)
+        assert track.last is whole
+
+
+def test_units_in_a_fight_or_in_a_row_are_all_kept():
+    """Those of two sides may stand in each other; those of one side overlap less."""
+    ours, theirs = _box(100, 200, 160, 280, side=-2.0), _box(105, 205, 150, 270, 0.6)
+    behind = _box(108, 230, 153, 295, 0.6, side=-2.0)
+    assert len(UnitTracker().update([ours, theirs], 0.0)) == 2
+    assert len(UnitTracker().update([behind, _box(100, 180, 160, 256, side=-2.0)], 0.0)) == 2
+
+
 def test_health_stays_as_last_read():
     tracker = UnitTracker()
     assert tracker.update([_seen(100, 200)], 0.0)[0].health == 1.0

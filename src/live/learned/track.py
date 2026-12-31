@@ -26,6 +26,11 @@ SPEED_PX = 75.0
 # into golemites. They must not go by the old name for long.
 FADE = 0.7
 
+# From this share of the smaller box on, two boxes of one side that lie in each
+# other are the same unit seen twice: its weapon, its shadow, or what an effect
+# leaves of it. Units that stand side by side hardly ever overlap so far.
+SAME_UNIT = 0.6
+
 
 @dataclass
 class Sighting:
@@ -63,7 +68,7 @@ class Track:
 class UnitTracker:
     """Takes the sightings of one frame at a time and gives the units in it."""
 
-    def __init__(self, sure: float = 0.35, memory_seconds: float = 0.8):
+    def __init__(self, sure: float = 0.3, memory_seconds: float = 0.8):
         # From this score on a new sighting is believed at once.
         self.sure = sure
         # A unit that turns up again within this time is still the same one.
@@ -74,6 +79,7 @@ class UnitTracker:
         self.tracks = []
 
     def update(self, sightings: list[Sighting], now: float) -> list[Track]:
+        sightings = _without_doubles(sightings)
         self.tracks = [t for t in self.tracks if now - t.seen_at <= self.memory_seconds + 1e-6]
         left = set(range(len(sightings)))
         for track, i in self._pairs(sightings, now):
@@ -132,6 +138,24 @@ class UnitTracker:
             track.health, track.health_read = 1.0, False
         track.last, track.seen_at = s, now
         track.sightings += 1
+
+
+def _without_doubles(sightings: list[Sighting]) -> list[Sighting]:
+    """Leaves out what mostly lies in a surer sighting of the same side."""
+    keep: list[Sighting] = []
+    for s in sorted(sightings, key=lambda s: -s.score):
+        if all((s.side > 0.0) != (k.side > 0.0) or _overlap(s.box, k.box) < SAME_UNIT
+               for k in keep):
+            keep.append(s)
+    return keep
+
+
+def _overlap(a, b) -> float:
+    """What two boxes share, as a part of the smaller one."""
+    wide = min(a[2], b[2]) - max(a[0], b[0])
+    high = min(a[3], b[3]) - max(a[1], b[1])
+    smaller = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return max(wide, 0.0) * max(high, 0.0) / max(smaller, 1e-6)
 
 
 def _sure_card(cards: np.ndarray) -> int | None:
