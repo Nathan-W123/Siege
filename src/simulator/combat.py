@@ -96,16 +96,20 @@ def _fan(stats: CardStats, way: tuple[float, float], side: Side) -> list[tuple[f
 
 def _met(stats: CardStats, body: Unit | Tower, start: tuple[float, float],
          end: tuple[float, float]) -> float | None:
-    """How far on its way from `start` to `end` a shot meets `body`; None if it passes it by."""
+    """How far a shot from `start` to `end` has flown when it touches `body`: 0 or less if
+    it does so at once, and None if it passes it by."""
+    dx, dy = body.x - start[0], body.y - start[1]
+    reach = stats.splash_radius + body.radius
+    gap = math.hypot(dx, dy) - reach - stats.lane_start_extra
+    if gap <= 0:
+        return gap
     length = math.dist(start, end)
     way = (end[0] - start[0]) / length, (end[1] - start[1]) / length
-    dx, dy = body.x - start[0], body.y - start[1]
-    along = dx * way[0] + dy * way[1]
-    nearest = min(max(along, 0.0), length)
-    beside = math.hypot(dx - nearest * way[0], dy - nearest * way[1])
-    reach = stats.splash_radius + body.radius
-    met = beside <= reach or math.hypot(dx, dy) <= reach + stats.lane_start_extra
-    return along if met else None
+    aside = dx * way[1] - dy * way[0]
+    if abs(aside) > reach:
+        return None
+    flown = dx * way[0] + dy * way[1] - math.sqrt(reach * reach - aside * aside)
+    return flown if 0 <= flown <= length else None
 
 
 def fly(stats: CardStats, x: float, y: float, way: tuple[float, float],
