@@ -192,9 +192,9 @@ charge; being body-blocked, pushed or stunned resets it. Without it the "cheap b
 defence is worth nothing, and a Prince is just an expensive troop.
 
 **Dash — Bandit.** She had a run-up like a Prince. Now she dashes at a target that is 3.5 to 6
-tiles away, over the river as well, and nothing hurts her meanwhile. Before that she stands and
-charges for 0.8 s (`dash_wait`), and that is when she can be hit. A stun or another target starts
-it again.
+tiles away, over the river as well, and nothing hurts her meanwhile and for 0.1 s after. Before
+that she stands and charges for 0.8 s (`dash_wait`), and that is when she can be hit. A stun or
+another target starts it again.
 
 **Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost who has had nobody in reach for
 1.8 s; circles and spells still hit him. He used to have a charge, which he does not have in the

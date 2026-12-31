@@ -11,7 +11,7 @@ from src.simulator import mechanics
 from src.simulator.combat import damage_unit
 from src.simulator.constants import Side
 from src.simulator.movement import in_the_river
-from src.simulator.targeting import dist
+from src.simulator.targeting import dist, edge_dist
 from tests.conftest import dummy_stats, make_engine, spawn_unit
 from tests.test_mechanics import kings_only
 
@@ -160,8 +160,25 @@ def test_a_bandit_charges_for_0_8_s_and_dashes(cards, arena, gap, seconds, side)
     seconds_to_a_hit(eng, victim)
     assert eng.time == pytest.approx(seconds)
     assert victim.stats.hp - victim.hp == bandit.stats.dash_damage
+    eng.tick()
     damage_unit(bandit, 10.0, [])
     assert bandit.hp == pytest.approx(bandit.stats.hp - 90.0), "only during the dash"
+
+
+@pytest.mark.parametrize("first", list(Side))
+def test_two_bandits_who_dash_at_each_other_both_miss(cards, arena, first):
+    """Nothing hurts her for a moment after the dash either. Otherwise the one who is first
+    in line would land first and be the only one who is hurt."""
+    eng = kings_only(make_engine(cards, arena))
+    both = [spawn_unit(eng, cards["bandit"], side, 9.0, 13.5 if side == Side.BOTTOM else 18.5)
+            for side in (first, first.other)]
+    for _ in range(15):
+        eng.tick()
+    assert edge_dist(*both) < 0.75, "they have met"
+    assert [b.hp for b in both] == [b.stats.hp for b in both]
+    for _ in range(8):
+        eng.tick()
+    assert all(b.hp < b.stats.hp for b in both), "in time for the next blow"
 
 
 def test_a_bandit_walks_up_to_what_is_nearer(cards, arena):
