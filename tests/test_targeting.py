@@ -81,6 +81,25 @@ def test_the_nearest_of_tower_and_enemy(cards, arena):
     assert knight.target_id == enemy.id
 
 
+@pytest.mark.parametrize("name", ["hog_rider", "balloon", "baby_dragon", "knight"])
+@pytest.mark.parametrize("side", list(Side))
+def test_a_troop_stays_in_its_lane_when_the_tower_there_has_fallen(cards, arena, name, side):
+    """So it goes since March 2026. Before, whoever flies or jumps over the river went
+    for the other princess tower, which is nearer than the king from his own half."""
+    for x in (3.5, 14.5):
+        eng = make_engine(cards, arena)
+        fallen = min((t for t in eng.towers_of(side.other) if not t.is_king),
+                     key=lambda t: abs(t.x - x))
+        fallen.hp = 0
+        walker = spawn_unit(eng, cards[name], side, x, 6.0 if side == Side.BOTTOM else 26.0)
+        far = 0.0
+        while eng._king_of(side.other).hp == arena.king.hp and eng.time < 40:
+            eng.tick()
+            walker.hp = 1e6                     # the towers shall not stop it
+            far = max(far, abs(walker.x - x))
+        assert eng._king_of(side.other).hp < arena.king.hp and far < 6
+
+
 def test_a_troop_that_hits_a_target_stays_with_it(cards, arena):
     eng = make_engine(cards, arena)
     tower = next(t for t in eng.towers if t.side == Side.TOP and t.kind == "princess_right")

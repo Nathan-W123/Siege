@@ -19,7 +19,8 @@ def edge_dist(a, b) -> float:
 
 def unit_acquire(unit: Unit, enemies: list[Unit], enemy_towers: list[Tower]) -> int | None:
     """What a unit goes for: the nearest enemy in sight that it can attack, where a
-    tower counts like any other; with none in sight, the nearest tower.
+    tower counts like any other; with none in sight, the princess tower of its lane,
+    or the king once that has fallen. Nobody changes lanes for the other one.
 
     Hot path: every unit on its way asks this in every tick."""
     stats, x, y, radius = unit.stats, unit.x, unit.y, unit.radius
@@ -41,7 +42,10 @@ def unit_acquire(unit: Unit, enemies: list[Unit], enemy_towers: list[Tower]) -> 
                 and unit.can_target(e.flying, e.is_building)):
             best_id, best_d = e.id, d
     seen = best_id is not None
+    king = next((t.x for t in enemy_towers if t.is_king), x)
     for t in enemy_towers:
+        if not t.is_king and (t.x > king) != (x > king):
+            continue
         d = in_sight(t) if seen else edge_dist(unit, t)
         if d is not None and d < best_d:
             best_id, best_d = t.id, d
