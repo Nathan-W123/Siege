@@ -19,9 +19,10 @@ win condition needs to connect.
 How it scales
 -------------
 By one ladder for everything, `cards.GROWTH`. In the game's table every card has its
-own list, but from the card's first level on they all follow this one, apart from
-rounding. Towers follow it from level 9 on. Below that the real ones are stronger beside
-the troops than here (a level-1 princess tower by 17%).
+own list, but all of them are the card's first number times this ladder, without the
+fraction. So from its first level on a card has the very numbers of the game. Towers
+follow the ladder within 0.5% from level 9 on. Below that the real ones are stronger
+beside the troops than here (a level-1 princess tower by 17%).
 
 It is a factor on what the files say, so a hand-tuned card stays as it is tuned.
 
@@ -34,7 +35,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Mapping
 
-from src.simulator.cards import GROWTH, ArenaConfig, CardStats, TowerStats, scaled, times
+from src.simulator.cards import GROWTH, ArenaConfig, CardStats, TowerStats, at_level, times
 
 MIN_LEVEL = 1
 MAX_LEVEL = len(GROWTH)
@@ -100,8 +101,7 @@ def scale_cards(cards: Mapping[str, CardStats], levels: CardLevels) -> dict[str,
                          "such card in configs/cards.yaml")
     if levels.is_uniform_level_one:
         return dict(cards)
-    return {name: scaled(card, GROWTH[levels.level_of(name) - 1])
-            for name, card in cards.items()}
+    return {name: at_level(card, levels.level_of(name)) for name, card in cards.items()}
 
 
 def scale_arena(arena: ArenaConfig, levels: CardLevels) -> ArenaConfig:

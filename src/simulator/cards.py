@@ -27,7 +27,8 @@ DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage")
 # numbers of its own first level; `load_cards` takes all of them down to level 1.
 FIRST_LEVEL = {"common": 1, "rare": 3, "epic": 6, "legendary": 9, "champion": 11}
 # Health and damage at level 1, 2, 3, ... as multiples of level 1. All cards follow this
-# one ladder from their first level on, apart from rounding.
+# one ladder: whatever their first level is, the next has 1.1 times its numbers, the one
+# after it 1.21 times, ... without the fraction.
 GROWTH = (1.0, 1.1, 1.21, 1.33, 1.46, 1.6, 1.76, 1.93, 2.12, 2.33, 2.56, 2.81, 3.09, 3.39, 3.72)
 
 
@@ -154,18 +155,29 @@ class CardStats:
                 raise ValueError(f"{self.name}: sight_range must cover attack range")
 
 
-def scaled(card: CardStats, by: float) -> CardStats:
+def scaled(card: CardStats, by: float, whole: bool = False) -> CardStats:
     """`card` with all its health and damage times `by`."""
     amounts = HEALTH_FIELDS + DAMAGE_FIELDS
     if card.ability in ("dash", "shield"):      # for the other abilities it is a factor
         amounts += ("ability_damage",)
     return replace(card, **{
-        f: times(getattr(card, f), by) for f in amounts if getattr(card, f)})
+        f: times(getattr(card, f), by, whole) for f in amounts if getattr(card, f)})
 
 
-def times(amount: float, by: float) -> float:
-    """In 64ths: near enough to keep the ratios between small numbers, and a float holds
-    them exactly, so that hits which add up to a unit's health leave nothing of it."""
+def at_level(card: CardStats, level: int) -> CardStats:
+    """`card`, as `load_cards` has it, at `level`: from its first level on with the very
+    numbers of the game. Below that the game has no such card, and it keeps its fractions."""
+    first = FIRST_LEVEL[card.rarity]
+    if level < first:
+        return scaled(card, GROWTH[level - 1])
+    return scaled(scaled(card, GROWTH[first - 1]), GROWTH[level - first], whole=True)
+
+
+def times(amount: float, by: float, whole: bool = False) -> float:
+    """In 64ths, near enough to keep the ratios between small numbers. `whole` drops the
+    fraction like the game; `amount` is then a number of the files, but for its 64ths."""
+    if whole:
+        return float(int(round(amount, 1) * by + 1e-6))
     return round(amount * by * 64) / 64
 
 
