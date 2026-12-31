@@ -12,8 +12,8 @@ import pytest
 
 from src.bots.archetypes import GenericChampionBot
 from src.simulator import targeting
-from src.simulator.cards import CONFIG_DIR, load_cards
-from src.simulator.constants import MatchResult, Side
+from src.simulator.cards import CONFIG_DIR, load_cards, read_cards
+from src.simulator.constants import MatchResult, Side, TargetType
 from src.simulator.engine import BattleEngine
 from src.simulator.entities import PendingSpell
 from tests.conftest import dummy_stats, force_hand, make_engine, scaled_tables, slot_of, spawn_unit
@@ -156,6 +156,22 @@ def test_a_freeze_holds_the_next_wave_back(quiet, cards):
     assert [t for t, _ in arrivals(quiet, 3.0)] == [1.0, 1.0]
     quiet.units[0].frozen_until = 7.0
     assert {t for t, _ in arrivals(quiet, 12.0)} == {9.0}, "4 s later than without it"
+
+
+def test_a_zap_costs_a_tombstone_half_a_second(quiet, cards):
+    """It does not start the countdown to the next wave again."""
+    place(quiet, cards, Side.BOTTOM, "tombstone", 9.0, 8.0)
+    arrivals(quiet, 2.0)
+    play(quiet, cards, Side.TOP, "zap", 9.0, 24.0)
+    assert sorted({t for t, _ in arrivals(quiet, 10.0)}) == [5.5, 9.5]
+
+
+def test_what_it_brings_fights_and_can_be_fought(quiet, cards):
+    place(quiet, cards, Side.BOTTOM, "tombstone", 9.0, 8.0)
+    knight = spawn_unit(quiet, cards["knight"], Side.TOP, 9.0, 11.5)
+    events = run(quiet, 4.5)
+    assert any(e["type"] == "death" and e["side"] == Side.BOTTOM for e in events)
+    assert knight.hp < knight.stats.hp
 
 
 def test_a_building_that_is_destroyed_leaves_its_last_units_at_once(quiet, cards):
@@ -377,6 +393,19 @@ def test_a_short_stun_does_not_end_a_long_freeze(quiet, cards):
 # --------------------------------------------------------- what comes on death
 
 
+@pytest.mark.parametrize("name, hp, hit, cost", [
+    ("tombstone", 250, None, 3), ("furnace", 400, None, 4), ("goblin_hut", 400, None, 5),
+    ("barbarian_hut", 550, None, 6), ("goblin_cage", 350, None, 4),
+    ("goblin_drill", 900, None, 4), ("skeleton_barrel", 208, 52, 3),
+    ("goblin_brawler", 485, 159, 4), ("fire_spirits", 90, 81, 1), ("heal_spirit", 109, 52, 1),
+    ("elixir_golem", 740, 120, 3), ("elixir_golemite", 360, 60, 1), ("elixir_blob", 170, 30, 1)])
+def test_what_they_hold_and_how_hard_they_hit(name, hp, hit, cost):
+    """The numbers of the table that scripts/sync_card_stats.py does not compare."""
+    card = read_cards()[name]
+    assert (card.hp, card.cost) == (hp, cost)
+    assert hit in (None, card.damage, card.death_damage)
+
+
 def test_elixir_golem_falls_apart_twice_and_pays_the_enemy_four(quiet, cards):
     enemy = quiet.players[Side.TOP]
     for player in quiet.players.values():
@@ -386,6 +415,7 @@ def test_elixir_golem_falls_apart_twice_and_pays_the_enemy_four(quiet, cards):
     parts, paid = [], []
     for _ in range(3):
         for u in quiet.units:
+            assert u.stats.targets == TargetType.BUILDINGS_ONLY
             u.hp = 0.0
         quiet.tick()
         parts.append(dict(Counter(u.stats.name for u in quiet.units)))
