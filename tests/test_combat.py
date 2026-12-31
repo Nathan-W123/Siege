@@ -134,3 +134,22 @@ def test_building_expires_without_death_credit(cards, arena):
         all_events += eng.tick()
     assert cannon not in eng.units
     assert not any(e["type"] == "death" for e in all_events)
+
+
+@pytest.mark.parametrize("first", list(Side))
+@pytest.mark.parametrize("name", ["knight", "mini_pekka", "prince", "electro_wizard", "zappies",
+                                  "dart_goblin", "night_witch"])
+def test_whoever_was_there_first_has_no_advantage(cards, arena, name, first):
+    """The same card on both sides at mirrored places: neither comes off better, although
+    one of them is always first in line."""
+    engine = make_engine(cards, arena)
+    for side in (first, first.other):
+        engine.spawn_units(cards[name], side, 9.0, 12.0 if side == Side.BOTTOM else 20.0)
+    met = False
+    for _ in range(250):
+        engine.tick()
+        left = [sum(u.hp for u in engine.units_of(side)) for side in Side]
+        towers = [sum(t.hp for t in engine.towers_of(side)) for side in Side]
+        met |= left[0] < cards[name].hp * cards[name].count
+        assert left[0] == pytest.approx(left[1]) and towers[0] == pytest.approx(towers[1])
+    assert met

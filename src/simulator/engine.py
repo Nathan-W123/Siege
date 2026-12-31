@@ -341,6 +341,7 @@ class BattleEngine:
                     mechanics.hold_strike(u)
 
         # 5. Movement
+        short = []
         for u in self.units:
             if u.hp <= 0 or u.is_building or self._is_inactive(u):
                 continue
@@ -366,12 +367,16 @@ class BattleEngine:
                 else:
                     moved = targeting.dist(u.x, u.y, nx, ny)
                     u.x, u.y = nx, ny
-                    away -= moved
                     mechanics.advance_charge(u, moved)
+                    away = targeting.dist(nx, ny, tgt.x, tgt.y) - reach
             if away > 0:
+                short.append((u, tgt, reach))
+        for u, tgt, reach in short:     # its target may have come the rest of the way
+            if targeting.dist(u.x, u.y, tgt.x, tgt.y) > reach:
                 mechanics.hold_strike(u, dt)
 
-        # 6. Unit attacks
+        # 6. Unit attacks, all at once: who falls or is stunned now still strikes now
+        ready = []
         for u in self.units:
             if u.hp <= 0 or self._is_inactive(u):
                 continue
@@ -379,18 +384,22 @@ class BattleEngine:
             tgt = self._by_id.get(u.target_id) if u.target_id else None
             if u.stats.between_hits and mechanics.between_hits(u, tgt, self, events):
                 continue
-            if tgt is None or getattr(tgt, "hp", 0) <= 0 or u.cooldown > TIME_EPS:
+            if tgt is None or u.cooldown > TIME_EPS:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
             if targeting.dist(u.x, u.y, tgt.x, tgt.y) <= reach:
-                hit = combat.apply_attack(u, tgt, self.units, events,
-                                          damage_scale=mechanics.attack_scale(u),
-                                          towers=self.towers)
-                mechanics.on_attack(u)
-                u.cooldown = u.stats.hit_speed
-                mechanics.on_hit(u, tgt, hit, self)
-                if u.stats.one_shot:
-                    combat.damage_unit(u, u.hp + u.shield_hp, events)
+                ready.append((u, tgt))
+        for u, tgt in ready:
+            if tgt.hp <= 0:             # somebody else was quicker
+                continue
+            hit = combat.apply_attack(u, tgt, self.units, events,
+                                      damage_scale=mechanics.attack_scale(u),
+                                      towers=self.towers)
+            mechanics.on_attack(u)
+            u.cooldown = u.stats.hit_speed
+            mechanics.on_hit(u, tgt, hit, self)
+            if u.stats.one_shot:
+                combat.damage_unit(u, u.hp + u.shield_hp, events)
 
         # 6b. Hero abilities
         heroes.tick_hero_abilities(self, dt, events)
