@@ -377,7 +377,7 @@ def test_elixir_golem_falls_apart_twice_and_pays_the_enemy_four(quiet, cards):
 
 @pytest.mark.parametrize("name, unit, count", [
     ("goblin_giant", "spear_goblins", 2), ("night_witch", "bats", 1),
-    ("golem", "golemite", 2), ("lava_hound", "lava_pup", 3)])
+    ("golem", "golemite", 2), ("lava_hound", "lava_pup", 6)])
 def test_what_a_fallen_troop_leaves(quiet, cards, name, unit, count):
     fallen = spawn_unit(quiet, cards[name], Side.TOP, 9.0, 20.0)
     fallen.hp = 0.0

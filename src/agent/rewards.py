@@ -37,7 +37,7 @@ from src.simulator.cards import CONFIG_DIR
 from src.simulator.constants import MatchResult, Side
 
 # Princess tower HP scale used to normalize damage differentials.
-TOWER_HP_SCALE = 1400.0
+TOWER_HP_SCALE = 1192.2
 
 
 MODE_EVENTS = "events"

@@ -204,23 +204,32 @@ def test_shipped_reference_is_present_and_has_provenance():
     assert table["towers"]["princess"]["hp"] == 1400
 
 
-def test_shipped_reference_agrees_with_the_arena_config():
-    """Independent evidence that the simulator is at the right scale: the
-    towers in arena.yaml match the datamined table exactly."""
-    from src.simulator.cards import load_arena
+def test_every_card_has_the_rarity_of_the_table():
+    """The rarity decides how strong a card is beside the others."""
+    from src.simulator.cards import read_cards
 
-    arena = load_arena()
-    towers = sync.load_reference()["towers"]
-    assert arena.princess.hp == towers["princess"]["hp"]
-    assert arena.princess.damage == towers["princess"]["damage"]
-    assert arena.king.hp == towers["king"]["hp"]
-    assert arena.king.damage == towers["king"]["damage"]
+    table = sync.load_reference()["cards"]
+    ours = {n: c.rarity for n, c in read_cards().items() if n in table}
+    assert len(ours) > 95
+    assert ours == {n: table[n]["rarity"] for n in ours}
 
 
 def test_cards_yaml_has_no_outstanding_auto_syncable_drift():
     """The sync contract: every field the tool can resolve unambiguously is
     already applied. Regressions here mean someone hand-edited a stat that
     the real table disagrees with."""
-    rows = sync.diff(sync.load_reference())
+    rows = sync.diff(sync.load_reference(), tolerance=0.0)
     outstanding = {r["card"]: r["fields"] for r in rows if r["fields"]}
     assert not outstanding, f"run `python -m scripts.sync_card_stats --apply`: {outstanding}"
+
+
+def test_ranged_units_shoot_as_far_as_in_the_table():
+    """Ranges are not synced, as a fighter's is measured differently (REVIEW_UNIT_FIELDS),
+    but from two tiles on they are the table's."""
+    from src.simulator.cards import read_cards
+
+    cards, table = read_cards(), sync.load_reference()["cards"]
+    far = {n: c.range for n, c in cards.items() if n in table and n not in sync.SCHEMA_MISMATCH
+           and max(c.range, table[n].get("range", 0.0)) >= 2.0}
+    assert len(far) > 25
+    assert far == {n: table[n]["range"] for n in far}

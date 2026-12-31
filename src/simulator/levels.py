@@ -1,23 +1,16 @@
 """Scale card and tower stats to chosen Clash Royale levels.
 
+`load_cards()` and `configs/arena.yaml` have everything at one level. A level here is
+the one that the game shows: a Common begins at 1, a Rare at 3, an Epic at 6, a
+Legendary at 9 and a Champion at 11, so two cards of the same level belong together.
+
 Why this exists
 ---------------
-`configs/cards.yaml` holds **level-1** values, and Clash Royale scales every
-card on a per-level ladder. If every card in the game moved by the same
-factor, the level would not matter at all: breakpoints are ratios, and
-multiplying both sides changes nothing.
-
-Two things break that convenience, and both are the reason this module
-exists:
-
-1. **Mixed levels.** A deck with a level-13 Hog Rider and a level-11
-   Musketeer does not behave like an all-level-11 deck. Every
-   spell-kills-troop threshold in that deck shifts. A policy trained at
-   uniform level 1 has learned thresholds the player does not actually own.
-2. **Rounding is per-card.** The ladders are nominally ~10% per level, but
-   each is rounded independently — there are 59 distinct HP ladders across
-   the roster. Low-HP cards are the worst: Skeletons at 32 HP step in
-   visible jumps. So even a *uniform* level shift is not exactly a no-op.
+If all cards and towers move by the same factor, the level does not matter at all:
+breakpoints are ratios, and multiplying both sides changes nothing. **Mixed levels**
+do matter. A deck with a level-13 Hog Rider and a level-11 Musketeer does not behave
+like an all-level-11 deck: every spell-kills-troop threshold in it shifts, and a policy
+trained at uniform levels has learned thresholds that the player does not own.
 
 Tower level is separate because the player's King level is separate in the
 real game, and the tower-to-troop HP ratio is what decides how many hits a
@@ -25,42 +18,26 @@ win condition needs to connect.
 
 How it scales
 -------------
-By **ratio against the ladder's own level-1 entry**, not by substituting the
-ladder value outright. When `cards.yaml` matches the reference (the normal
-case) the two are identical to the digit. When it deliberately differs —
-a hand-tuned card, or one of the entries with no upstream match — the
-deviation is preserved instead of being silently overwritten by a level
-change. A level selection should never quietly undo a balance decision.
+By one ladder for everything, `cards.GROWTH`. In the game's table every card has its
+own list, but from the card's first level on they all follow this one, apart from
+rounding. Towers follow it from level 9 on. Below that the real ones are stronger beside
+the troops than here (a level-1 princess tower by 17%).
+
+It is a factor on what the files say, so a hand-tuned card stays as it is tuned.
 
 Only amounts of health and damage scale. Hit speed, range, sight range,
 speed and spawn count are level-invariant in the real game.
 """
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Mapping
 
-from src.simulator.cards import (
-    DAMAGE_FIELDS,
-    HEALTH_FIELDS,
-    ArenaConfig,
-    CardStats,
-    TowerStats,
-)
-from src.simulator.constants import CardType
-
-CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
-REFERENCE_PATH = CONFIG_DIR / "reference_card_stats.json"
+from src.simulator.cards import GROWTH, ArenaConfig, CardStats, TowerStats, scaled, times
 
 MIN_LEVEL = 1
-MAX_LEVEL = 15  # real-game cap; ladders carry a few extra entries beyond it
-
-# Used only for entries with no upstream ladder (heroes, death-spawn
-# products, cards with no datamined match). ~10% per level compounding,
-# which is the shape every real ladder follows before rounding.
-_FALLBACK_GROWTH = 1.1
+MAX_LEVEL = len(GROWTH)
 
 
 @dataclass(frozen=True)
@@ -91,7 +68,7 @@ class CardLevels:
 
     @property
     def is_uniform_level_one(self) -> bool:
-        """True when this is a no-op — the state `cards.yaml` is already in."""
+        """True when this is a no-op — the state `load_cards()` is already in."""
         return (self.default == 1 and self.tower == 1
                 and all(int(v) == 1 for v in self.overrides.values()))
 
@@ -115,80 +92,28 @@ def _check(value: int, label: str) -> None:
             f"card level {label}={value} is outside {MIN_LEVEL}-{MAX_LEVEL}")
 
 
-def load_reference(path: Path | None = None) -> dict:
-    path = path or REFERENCE_PATH
-    if not path.exists():
-        return {"cards": {}, "towers": {}}
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _ratio(ladder: list[int] | None, level: int) -> float | None:
-    """Growth factor from level 1 to `level`, or None without a ladder."""
-    if not ladder or not ladder[0]:
-        return None
-    index = min(level, len(ladder)) - 1
-    return ladder[index] / ladder[0]
-
-
-def growth(ladder: list[int] | None, level: int) -> float:
-    """Ladder ratio, falling back to compounding growth when absent."""
-    exact = _ratio(ladder, level)
-    return exact if exact is not None else _FALLBACK_GROWTH ** (level - 1)
-
-
-def scale_cards(
-    cards: Mapping[str, CardStats],
-    levels: CardLevels,
-    reference: dict | None = None,
-) -> dict[str, CardStats]:
-    """Return `cards` with hp/damage/spell_damage scaled to `levels`."""
+def scale_cards(cards: Mapping[str, CardStats], levels: CardLevels) -> dict[str, CardStats]:
+    """Return `cards` with all health and damage scaled to `levels`."""
     unknown = sorted(set(levels.overrides) - set(cards))
     if unknown:
         raise ValueError(f"card levels are given for {', '.join(unknown)}, but there is no "
                          "such card in configs/cards.yaml")
     if levels.is_uniform_level_one:
         return dict(cards)
-    table = (reference or load_reference()).get("cards", {})
-    out: dict[str, CardStats] = {}
-    for name, card in cards.items():
-        level = levels.level_of(name)
-        if level == 1:
-            out[name] = card
-            continue
-        ref = table.get(name) or table.get(
-            name[: -len("_evo")] if name.endswith("_evo") else name) or {}
-        healthier = growth(ref.get("hp_per_level"), level)
-        # All damage of a card grows alike, also what it does when it falls.
-        stronger = growth(ref.get("spell_damage_per_level" if card.type == CardType.SPELL
-                                  else "damage_per_level"), level)
-        grown = {f: healthier for f in HEALTH_FIELDS} | {f: stronger for f in DAMAGE_FIELDS}
-        out[name] = replace(card, **{
-            f: round(getattr(card, f) * by) for f, by in grown.items() if getattr(card, f)})
-    return out
+    return {name: scaled(card, GROWTH[levels.level_of(name) - 1])
+            for name, card in cards.items()}
 
 
-def scale_arena(
-    arena: ArenaConfig,
-    levels: CardLevels,
-    reference: dict | None = None,
-) -> ArenaConfig:
+def scale_arena(arena: ArenaConfig, levels: CardLevels) -> ArenaConfig:
     """Return `arena` with both towers scaled to `levels.tower`."""
     if levels.tower == 1:
         return arena
-    towers = (reference or load_reference()).get("towers", {})
+    by = GROWTH[levels.tower - 1]
 
-    def scaled(stats: TowerStats, key: str) -> TowerStats:
-        ref = towers.get(key, {})
-        return TowerStats(
-            hp=round(stats.hp * growth(ref.get("hp_per_level"), levels.tower)),
-            damage=round(stats.damage * growth(ref.get("damage_per_level"), levels.tower)),
-            hit_speed=stats.hit_speed,
-            range=stats.range,
-        )
+    def grown(tower: TowerStats) -> TowerStats:
+        return replace(tower, hp=times(tower.hp, by), damage=times(tower.damage, by))
 
-    return replace(arena,
-                   princess=scaled(arena.princess, "princess"),
-                   king=scaled(arena.king, "king"))
+    return replace(arena, princess=grown(arena.princess), king=grown(arena.king))
 
 
 def load_card_levels(raw: dict | None = None, path: Path | str | None = None) -> CardLevels:
@@ -206,7 +131,7 @@ def load_card_levels(raw: dict | None = None, path: Path | str | None = None) ->
 def describe(levels: CardLevels) -> str:
     """One-line summary for training logs and checkpoint provenance."""
     if levels.is_uniform_level_one:
-        return "card levels: all level 1 (config values as-is)"
+        return "card levels: all level 1"
     extra = (f", overrides: " + " ".join(f"{k}={v}" for k, v in sorted(levels.overrides.items()))
              if levels.overrides else "")
     return f"card levels: default {levels.default}, towers {levels.tower}{extra}"

@@ -8,15 +8,21 @@ arena:
   bridge_xs: [3.5, 14.5] # bridge center x positions
   bridge_half_width: 1.0
 
+# Towers of level 11 (3052 / 109 and 4824 / 109), divided by what a Common gains up to
+# there (2.56), so that they stand beside the cards of configs/cards.yaml as they do in the
+# game from level 9 on. At level 1 the game has 1400 / 50 and 2400 / 50, which is more:
+# up to level 9 towers grow more slowly than cards.
+# Sources: gamesguideinfo.com (princess), simplegameguide.com (king); RoyaleAPI's article
+# on level 14 (4032 and 6408, both 144) gives the same within 0.4%.
 towers:
   princess:
-    hp: 1400
-    damage: 50
+    hp: 1192.1875
+    damage: 42.578125
     hit_speed: 0.8
     range: 7.5
   king:
-    hp: 2400
-    damage: 50
+    hp: 1884.375
+    damage: 42.578125
     hit_speed: 1.0
     range: 7.0
   # Bottom-side positions; top side is mirrored (x, height - y).

@@ -1,10 +1,13 @@
+import json
+from dataclasses import replace
+
 import pytest
 
 from src.decks.catalog import DeckCatalog
-from src.simulator.cards import load_cards
+from src.simulator.cards import CONFIG_DIR, load_cards
 from src.simulator.constants import Side
 from src.simulator.heroes import trigger_ability
-from tests.conftest import make_engine, spawn_unit
+from tests.conftest import make_engine, scaled_tables, spawn_unit
 
 
 def test_load_cards_includes_heroes_and_evolutions():
@@ -17,10 +20,37 @@ def test_load_cards_includes_heroes_and_evolutions():
     assert cards["knight_evo"].hp > cards["knight"].hp
 
 
-def test_evolution_stat_overrides(cards):
-    assert cards["mortar_evo"].hp > cards["mortar"].hp
-    assert cards["skeletons_evo"].count == 4
-    assert cards["wall_breakers_evo"].speed > cards["wall_breakers"].speed
+@pytest.mark.parametrize("name", ["golden_knight", "skeleton_king", "archer_queen",
+                                  "mighty_miner", "monk"])
+def test_champions_have_the_numbers_of_the_table(name):
+    """They begin at level 11, so that is the level at which the table has them."""
+    table = json.loads((CONFIG_DIR / "reference_card_stats.json").read_text())["cards"][name]
+    champion = scaled_tables(level=11)[0][name]
+    for field in ("hp", "damage", "hit_speed", "range", "speed", "splash_radius"):
+        assert getattr(champion, field) == pytest.approx(table[field]), field
+
+
+def test_a_hero_troop_is_its_card_with_an_ability(cards):
+    heroes = [c for n, c in cards.items() if n.startswith("hero_")]
+    assert len(heroes) == 12
+    for hero in heroes:
+        card = cards[hero.name.removeprefix("hero_")]
+        ability = {f: getattr(hero, f) for f in vars(hero) if f.startswith("ability")}
+        assert hero == replace(card, name=hero.name, is_hero=True, **ability)
+
+
+def test_an_evolution_has_the_numbers_of_its_card_unless_a_source_says_otherwise(cards):
+    """They were not renewed with the cards: an evolved Royal Giant had 1.7 times the health
+    of a Royal Giant, evolved Wall Breakers less than Wall Breakers."""
+    assert cards["knight_evo"].hp == pytest.approx(1.1 * cards["knight"].hp)
+    assert (cards["knight_evo"].hit_speed, cards["mortar_evo"].hit_speed) == (1.1, 4.0)
+    evolutions = [c for c in cards.values() if c.is_evolution]
+    assert len(evolutions) == 40
+    for evo in evolutions:
+        card = cards[evo.evolution_of]
+        assert card.hp <= evo.hp <= 1.1 * card.hp, evo.name
+        for field in ("damage", "spell_damage", "speed", "count", "splash_radius"):
+            assert getattr(evo, field) == getattr(card, field), (evo.name, field)
 
 
 def test_deck_validation_one_hero(cards):
@@ -98,7 +128,7 @@ def test_hero_damage_buff(cards, arena):
 def test_hero_charges_in_tick(cards, arena):
     engine = make_engine(cards, arena)
     gk = cards["golden_knight"]
-    hero = spawn_unit(engine, gk, Side.BOTTOM, 9.0, 10.0)
+    hero = spawn_unit(engine, gk, Side.BOTTOM, 9.0, 10.0, hp=100_000.0)   # outlives the towers
     charge_time = gk.ability_charge
     ticks = int(charge_time / arena.dt) + 1
     events = []
@@ -118,5 +148,4 @@ def test_deploy_evolution_uses_evo_stats(cards, arena):
     slot = next(i for i, c in enumerate(player.hand) if c.name == "knight_evo")
     engine.play_card(Side.BOTTOM, slot, 9.0, 8.0)
     unit = next(u for u in engine.units if u.stats.name == "knight_evo")
-    assert unit.stats.hp == cards["knight_evo"].hp
-    assert unit.stats.splash_radius > 0
+    assert unit.hp == cards["knight_evo"].hp > cards["knight"].hp
