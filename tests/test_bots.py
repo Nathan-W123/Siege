@@ -4,10 +4,11 @@ import pytest
 from src.bots.archetypes import RusherBot
 from src.bots.base import affordable_slots, best_spell_action
 from src.bots.champion import ChampionBot, RandomBot
+from src.bots.counters import generic_counter
 from src.bots.registry import get_bot
 from src.decks.catalog import DeckCatalog
 from src.simulator.constants import Side
-from tests.conftest import make_engine, spawn_unit
+from tests.conftest import force_hand, make_engine, spawn_unit
 
 
 def test_champion_bot_returns_legal_action(cards, arena):
@@ -65,3 +66,12 @@ def test_bots_send_the_log_from_their_own_ground(cards, arena, side):
     engine.tick()
     engine.tick()
     assert not engine.units_of(side.other)
+
+
+def test_the_fallback_defender_counts_every_shot_of_an_attack(cards, arena):
+    """The table has the damage of one pellet, and a Hunter fires ten."""
+    engine = make_engine(cards, arena)
+    player = engine.players[Side.BOTTOM]
+    force_hand(player, cards, ["musketeer", "hunter", "zap", "fireball"])
+    player.elixir = 10.0
+    assert generic_counter(spawn_unit(engine, cards["prince"], Side.TOP, 9.0, 12.0), player) == 1
