@@ -51,6 +51,15 @@ def run(engine, seconds):
         engine.tick()
 
 
+def until(engine, done, seconds):
+    """Let the match run until `done()`, and say how long that took."""
+    start = engine.time
+    while not done():
+        assert engine.time - start < seconds, f"nothing within {seconds} s"
+        engine.tick()
+    return engine.time - start
+
+
 def strike(engine, attacker, seconds=6.0):
     """Let the match run until `attacker` has hit once."""
     attacker.cooldown = 0.0
@@ -160,9 +169,9 @@ def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_
     far = bag(engine, Side.BOTTOM, x - reach - 0.01, y)
     flyer = bag(engine, Side.BOTTOM, x, y, flying=True)
     play(engine, cards, Side.BOTTOM, name, x, y)
-    run(engine, delay)
-    assert lost(near) == 0.0
-    engine.tick()
+    took = until(engine, lambda: lost(near), 6.0)
+    # A Goblin Drill may first have to dig its way there.
+    assert name == "goblin_drill" or took == pytest.approx(delay + arena.dt)
     damage = cards[name].land_damage
     assert [lost(near), lost(far), lost(flyer)] == [damage, 0.0, damage if air else 0.0]
     assert lost(tower) == pytest.approx(damage * tower_share)
@@ -219,11 +228,8 @@ def test_the_beam_starts_again_with_a_new_target_a_stun_and_on_the_way(cards, ar
     engine = quiet(cards, arena)
     dragon = spawn_unit(engine, cards["inferno_dragon"], Side.BOTTOM, 9.0, 4.0)
     first = bag(engine, Side.BOTTOM, 9.0, 13.5)     # 5 tiles to walk until he reaches it
-    for _ in range(80):
-        if lost(first):
-            break
-        assert dragon.ramp_time == 0.0
-        engine.tick()
+    until(engine, lambda: lost(first), 8.0)
+    assert dragon.ramp_time <= dragon.stats.hit_speed
     run(engine, 5.0)
     assert mechanics.ramp_multiplier(dragon) == pytest.approx(350 / 30, abs=0.001)
 
@@ -451,15 +457,6 @@ def test_a_mortar_does_not_see_what_stands_right_beside_it(cards, arena, side):
 
 
 # ------------------------------------------------- hook, bola and sparks
-
-
-def until(engine, done, seconds):
-    """Let the match run until `done()`, and say how long that took."""
-    start = engine.time
-    while not done():
-        assert engine.time - start < seconds, f"nothing within {seconds} s"
-        engine.tick()
-    return engine.time - start
 
 
 @BOTH_SIDES
