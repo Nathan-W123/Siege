@@ -4,9 +4,9 @@ Self-play (`train.py`) has to come upon every good move by chance, and learns on
 of a match whether it was one. Here somebody says for each situation what he would do:
 
 1. *First lessons*: a scripted bot. That costs next to nothing, and it plays sensibly.
-2. *The teacher*: `Lookahead`, which tries some 16 moves out on a copy of the match. It wins
-   nearly every match against that bot but needs a tenth of a second for each decision, so the
-   policy learns to see at a glance what it finds by trying.
+2. *The teacher*: `Lookahead`, which tries some 16 moves out on a copy of the match. It plays
+   much better than that bot but needs a tenth of a second for each decision, so the policy
+   learns to see at a glance what it finds by trying.
 
 The policy soon plays most of the matches itself, against itself, the bots and the teacher, and
 so learns what to do in the situations that it gets itself into. It sees the board with the
@@ -373,9 +373,12 @@ def examine(net: PolicyNetwork, held: Examples) -> str:
 
 
 def learn(net: PolicyNetwork, course: Course, out: Path, minutes: float, workers: int,
-          lr: float = 3e-4, batch_size: int = 512, reuse: float = 8.0, keep: int = 300_000,
+          lr: float = 3e-4, batch_size: int = 512, reuse: float = 20.0, keep: int = 300_000,
           seed: int = 0, report_every: float = 60.0) -> None:
-    """Learn for `minutes` from what `workers` processes play, and keep `out` up to date."""
+    """Learn for `minutes` from what `workers` processes play, and keep `out` up to date.
+
+    `reuse`: how often a situation is learned from. On 32,000 of them the choices in matches
+    held out got better up to about 20 times, and hardly after that."""
     pupil = copy.deepcopy(net).eval().share_memory()
     context = mp.get_context("spawn")
     inbox, started = context.Queue(maxsize=32), time.time()
