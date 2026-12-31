@@ -608,9 +608,10 @@ The reference (`configs/reference_card_stats.json`) is a vendored
 distillation of [RoyaleAPI's `cr-api-data`](https://github.com/RoyaleAPI/cr-api-data)
 mirror of Supercell's card table, made in autumn 2023. What Supercell has
 changed since stands in `configs/balance_changes.yaml`, with the page of each
-change, and is laid over it. The tool only rewrites fields whose
-schemas align cleanly (`hp`, `damage`, `hit_speed`, `speed`, `count` — the
-ones breakpoints depend on) and reports the rest rather than guessing.
+change, and is laid over it. `--apply` rewrites health, damage, hit speed,
+speed, count, ranges, body and splash of units, and damage, radius and tower
+share of spells. What does not describe the same thing in both tables it leaves
+alone ("Keeping the numbers right" in [`docs/SIM_FIDELITY.md`](docs/SIM_FIDELITY.md)).
 
 **Any `--apply` is a balance change.** Re-establish the baseline afterwards,
 because every earlier win rate was measured against different physics:
