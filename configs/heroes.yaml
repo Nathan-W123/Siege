@@ -362,6 +362,7 @@ hero_magic_archer:
   ability_damage: 1.8
   lane: 11.0
   lane_start: 0.8
+  lane_start_extra: 0.4
 
 hero_mega_minion:
   type: troop

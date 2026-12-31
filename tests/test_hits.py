@@ -332,10 +332,10 @@ def test_a_shorter_slow_does_not_end_a_longer_one(cards, arena):
 
 
 @pytest.mark.parametrize("distance, pellets", [
-    (1.0, 10), (2.0, 10), (3.0, 7), (4.0, 5), (5.0, 3),
+    (1.0, 10), (2.4, 10), (2.6, 7), (3.5, 5), (4.1, 3), (5.0, 3),
 ])
 def test_a_hunter_hits_with_all_his_pellets_only_close_up(cards, arena, distance, pellets):
-    """Ten, 7 degrees apart, from a tile in front of him. 5 is as far as he shoots."""
+    """Ten, 7 degrees apart, that all start a tile in front of him. 5 is as far as he shoots."""
     engine = quiet(cards, arena)
     victim = bag(engine, Side.BOTTOM, 9.0, 8.0 + distance)
     strike(engine, spawn_unit(engine, cards["hunter"], Side.BOTTOM, 9.0, 8.0))
@@ -351,11 +351,11 @@ def test_each_pellet_ends_at_the_first_body(cards, arena):
     strike(engine, hunter)
     assert (lost(front), lost(behind)) == (10 * pellet, 0.0)
 
-    # Two of them fell him, and the others fly on: all but the outermost hit.
+    # Two of them fell him, and the others fly on: all but the three outermost hit.
     front.hp = 1.5 * pellet
     strike(engine, hunter)
     assert front.hp <= 0
-    assert lost(behind) == 7 * pellet
+    assert lost(behind) == 5 * pellet
 
 
 def test_a_hunters_fan_catches_a_crowd(cards, arena):
@@ -373,8 +373,8 @@ def test_a_boulder_rolls_on_through_all_that_stand_in_its_lane(cards, arena, sid
         return bag(engine, side, *spot(engine, side, x, y), **stats)
 
     tank, behind, edge = at(9.0, 6.8), at(9.0, 12.5), at(10.49, 11.0)
-    # It starts a tile in front of him, rolls 7.5 and is a tile wide to each side.
-    last, too_far = at(8.0, 14.9), at(9.0, 15.6)
+    # It starts a tile in front of him, ends 7.5 from him and is a tile wide to each side.
+    last, too_far = at(8.0, 14.0), at(9.0, 14.6)
     beside, flyer, at_his_back = at(7.4, 11.0), at(9.0, 10.0, flying=True), at(9.0, 4.05)
     bowler = spawn_unit(engine, cards["bowler"], side, *spot(engine, side, 9.0, 5.5))
     strike(engine, bowler)
@@ -392,6 +392,16 @@ def test_a_magic_archer_reaches_the_tower_behind_a_troop(cards, arena):
     strike(engine, archer)
     assert lost(knight) == lost(tower) == cards["magic_archer"].damage
     assert lost(beside) == 0.0
+
+
+def test_an_arrow_is_wider_where_it_starts(cards, arena):
+    engine = quiet(cards, arena)
+    target = bag(engine, Side.BOTTOM, 9.0, 13.0)
+    at_his_elbow = bag(engine, Side.BOTTOM, 10.1, 8.8)
+    archer = spawn_unit(engine, cards["magic_archer"], Side.BOTTOM, 9.0, 8.0)
+    archer.target_id = target.id
+    strike(engine, archer)
+    assert lost(target) == lost(at_his_elbow) == cards["magic_archer"].damage
 
 
 def test_the_axe_hits_again_on_its_way_back(cards, arena):
@@ -562,16 +572,16 @@ def test_the_rider_throws_at_troops_while_her_ram_runs_on(cards, arena):
 
 
 def test_a_firecracker_showers_what_stands_behind_her_target(cards, arena):
-    """The rocket bursts at the target: all five sparks go through him, and behind him
-    they fan out over five tiles."""
+    """The rocket bursts at the target: all five sparks go through him and those right
+    beside him, and behind him they fan out over five tiles."""
     engine = quiet(cards, arena)
     spark = cards["firecracker"].damage
     target = bag(engine, Side.BOTTOM, 9.0, 11.0)
     behind, aside = bag(engine, Side.BOTTOM, 9.0, 14.0), bag(engine, Side.BOTTOM, 11.0, 14.5)
-    before = bag(engine, Side.BOTTOM, 7.0, 10.7)
+    next_to_him, before = bag(engine, Side.BOTTOM, 10.5, 11.0), bag(engine, Side.BOTTOM, 7.3, 10.9)
     too_far = bag(engine, Side.BOTTOM, 9.0, 17.2)
     strike(engine, spawn_unit(engine, cards["firecracker"], Side.BOTTOM, 9.0, 5.0))
-    assert lost(target) == 5 * spark
+    assert lost(target) == lost(next_to_him) == 5 * spark
     assert lost(behind) == 3 * spark
     assert lost(aside) == spark
     assert lost(before) == lost(too_far) == 0.0

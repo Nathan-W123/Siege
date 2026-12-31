@@ -93,23 +93,31 @@ def _fan(stats: CardStats, way: tuple[float, float], side: Side) -> list[tuple[f
     return ways
 
 
-def _met(body: Unit | Tower, x: float, y: float, way: tuple[float, float],
-         length: float, half_width: float) -> float | None:
-    """How far along its lane a shot from (x, y) meets `body`; None if it passes it by."""
-    dx, dy = body.x - x, body.y - y
+def _met(stats: CardStats, body: Unit | Tower, start: tuple[float, float],
+         end: tuple[float, float]) -> float | None:
+    """How far on its way from `start` to `end` a shot meets `body`; None if it passes it by."""
+    length = math.dist(start, end)
+    way = (end[0] - start[0]) / length, (end[1] - start[1]) / length
+    dx, dy = body.x - start[0], body.y - start[1]
     along = dx * way[0] + dy * way[1]
     nearest = min(max(along, 0.0), length)
     beside = math.hypot(dx - nearest * way[0], dy - nearest * way[1])
-    return along if beside <= half_width + body.radius else None
+    reach = stats.splash_radius + body.radius
+    met = beside <= reach or math.hypot(dx, dy) <= reach + stats.lane_start_extra
+    return along if met else None
 
 
-def fly(stats: CardStats, x: float, y: float, way: tuple[float, float], damage: float,
-        enemies: list[Unit | Tower], events: list[dict],
-        stops: bool = False) -> list[Unit | Tower]:
-    """One shot down its lane from (x, y). It hurts everything in its way, or if it
-    `stops` there only the first body that still stands. Returns what it hit."""
+def fly(stats: CardStats, x: float, y: float, way: tuple[float, float],
+        shot: tuple[float, float], damage: float, enemies: list[Unit | Tower],
+        events: list[dict], stops: bool = False) -> list[Unit | Tower]:
+    """One shot of a unit at (x, y) with its target in the direction `way`: it starts in
+    front of the unit, and ends `lane` tiles from it in the direction `shot`. It hurts
+    everything in its way, or if it `stops` there only the first body that still stands.
+    Returns what it hit."""
+    start = x + stats.lane_start * way[0], y + stats.lane_start * way[1]
+    end = x + stats.lane * shot[0], y + stats.lane * shot[1]
     met = [(d, b) for b in enemies if b.hp > 0
-           and (d := _met(b, x, y, way, stats.lane, stats.splash_radius)) is not None]
+           and (d := _met(stats, b, start, end)) is not None]
     if stops:
         met = sorted(met, key=lambda m: m[0])[:1]
     for _, body in met:
@@ -146,10 +154,10 @@ def apply_attack(
     hit: list[Unit | Tower] = [target]
     if stats.lane > 0:
         way, enemies = way_to(attacker, target), exposed(attacker, units, towers)
-        start = target if stats.sparks else attacker
-        x, y = start.x + stats.lane_start * way[0], start.y + stats.lane_start * way[1]
+        origin = target if stats.sparks else attacker
         return [b for shot in _fan(stats, way, attacker.side)
-                for b in fly(stats, x, y, shot, damage, enemies, events, stats.shots > 1)]
+                for b in fly(stats, origin.x, origin.y, way, shot, damage, enemies, events,
+                             stats.shots > 1)]
     if stats.splash_radius > 0:
         centre = attacker if stats.splash_around_self else target
         hit += [b for b in exposed(attacker, units, towers) if b is not target

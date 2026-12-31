@@ -678,6 +678,7 @@ hunter:
   lane_start: 1.0
   shots: 10
   fan: 7.0
+  lane_start_extra: 0.65
 
 ram_rider:
   type: troop
@@ -733,6 +734,7 @@ firecracker:
   sparks: 5
   fan: 16.0
   recoil: 1.5
+  lane_start_extra: 0.65
 
 mega_minion:
   type: troop
@@ -972,6 +974,7 @@ magic_archer:
   splash_radius: 0.25
   lane: 11.0
   lane_start: 0.8
+  lane_start_extra: 0.4
 
 barbarian_barrel:
   type: spell

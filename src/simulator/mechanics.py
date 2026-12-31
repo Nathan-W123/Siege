@@ -145,10 +145,8 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
         way = combat.way_to(unit, target)
         unit.rooted_until = now + stats.lane_return
         unit.cooldown += stats.lane_return
-        engine.blows.append(Blow(
-            at=unit.rooted_until, unit=unit, x=unit.x + stats.lane_start * way[0],
-            y=unit.y + stats.lane_start * way[1], way=way,
-            damage=stats.damage * unit.damage_multiplier))
+        engine.blows.append(Blow(at=unit.rooted_until, unit=unit, x=unit.x, y=unit.y, way=way,
+                                 damage=stats.damage * unit.damage_multiplier))
     if stats.recoil > 0:
         way = combat.way_to(unit, target)
         _put(unit, unit.x - way[0] * stats.recoil, unit.y - way[1] * stats.recoil, engine)
@@ -271,7 +269,7 @@ def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
         stats = blow.unit.stats
         enemies = combat.exposed(blow.unit, engine.units, engine.towers)
         if blow.way is not None:
-            combat.fly(stats, blow.x, blow.y, blow.way, blow.damage, enemies, events)
+            combat.fly(stats, blow.x, blow.y, blow.way, blow.way, blow.damage, enemies, events)
             continue
         for body in enemies:
             if dist(blow.x, blow.y, body.x, body.y) <= stats.land_radius + body.radius:

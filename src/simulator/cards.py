@@ -58,8 +58,9 @@ class CardStats:
     #                 and the nearest others in reach. With nobody else there,
     #                 all of them hit the one.
     #   splash_around_self  Valkyrie: the circle is around her, not around her target.
-    #   lane          Bowler, Magic Archer: the shot flies this far and hurts all that
-    #                 it touches. It starts `lane_start` in front of the thrower.
+    #   lane          Bowler, Magic Archer: the shot flies this far from the thrower and
+    #                 hurts all that it touches. It starts `lane_start` in front of him,
+    #                 and there it reaches `lane_start_extra` farther to all sides.
     #   lane_return   Executioner: seconds until the axe is back. It hurts them once
     #                 more on its way, and he stands and waits for it.
     #   shots, fan    Hunter: this many shots in one attack, `fan` degrees apart. Each
@@ -74,6 +75,7 @@ class CardStats:
     splash_around_self: bool = False
     lane: float = 0.0
     lane_start: float = 0.0
+    lane_start_extra: float = 0.0
     lane_return: float = 0.0
     shots: int = 1
     fan: float = 0.0
