@@ -213,8 +213,10 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
         for body in hit:
             push_back(engine, body, unit.x, unit.y, stats.push_back, stats.push_all)
     if stats.heal_hit > 0:
+        # When all have struck: who is hurt in this tick is healed, whoever was first in line.
         middle = target if stats.one_shot else unit         # a spirit flies to its target
-        heal(engine, unit.side, middle.x, middle.y, stats.heal_radius, stats.heal_hit)
+        engine.blows.append(Blow(now + engine.arena.dt, unit, middle.x, middle.y,
+                                 heals=stats.heal_hit))
     if stats.lane_return > 0:
         way = combat.way_to(unit, target)
         unit.rooted_until = now + stats.lane_return
@@ -372,8 +374,8 @@ def land(unit: "Unit", engine: "BattleEngine") -> None:
 
 
 def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
-    """The blows that are due: axes on their way back, and what cards do to those
-    around them where they land."""
+    """The blows that are due: axes on their way back, what cards do to those around them
+    where they land, and the healing that came with a hit."""
     due = [b for b in engine.blows if b.at <= engine.time + TIME_EPS]
     engine.blows = [b for b in engine.blows if b.at > engine.time + TIME_EPS]
     for blow in due:
@@ -381,6 +383,9 @@ def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
         enemies = combat.exposed(blow.unit, engine.units, engine.towers)
         if blow.way is not None:
             combat.fly(stats, blow.x, blow.y, blow.way, blow.way, blow.damage, enemies, events)
+            continue
+        if blow.heals > 0:
+            heal(engine, blow.unit.side, blow.x, blow.y, stats.heal_radius, blow.heals)
             continue
         if stats.land_heal > 0:
             heal(engine, blow.unit.side, blow.x, blow.y, stats.land_radius, stats.land_heal)
