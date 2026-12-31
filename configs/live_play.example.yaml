@@ -1,4 +1,5 @@
-# Copy this file to configs/live_play.yaml and calibrate it for your display.
+# Copy this file to configs/live_play.yaml and set it up for your screen.
+# docs/LIVE_WORKFLOW.md goes through it step by step.
 #
 # CALIBRATION CONTRACT — read before editing:
 #   * Every coordinate below is measured against ONE capture geometry, named
@@ -17,7 +18,8 @@
 #
 # Use `python -m src.live --diagnose` to capture one screenshot and print the
 # exact saturation/luma values match- and ready-detection will see, so you can
-# pick thresholds that actually separate in-match from the home screen.
+# pick thresholds that actually separate in-match from the home screen. It saves
+# the screenshot as live_diagnostic.png: measure coordinates in that picture.
 
 live:
   transport: desktop
@@ -26,9 +28,11 @@ live:
   desktop_capture: window
   window_title: Clash Royale
 
-  # The portrait game area inside the window, after black side bars are
-  # trimmed automatically. Measure this from a real capture before using any
-  # coordinate below — everything else is relative to it.
+  # The size of the capture that all coordinates below were measured in, as
+  # `--diagnose` prints it. Black side bars are trimmed automatically. The numbers
+  # in this file fit every window of about these proportions, large or small. For
+  # another shape, delete homography_anchors and elixir_bar and measure the rest
+  # again; `--calibrate` prints those two.
   reference_size: [556, 1028]
 
   poll_seconds: 0.5
@@ -42,17 +46,20 @@ live:
 
   # Click centers for the four visible card slots, left to right.
   card_slots: [[167, 917], [278, 917], [386, 917], [492, 917]]
-  # Bright artwork patches inside each card, used to estimate affordability.
+  # A patch of artwork inside each card. dynamic_slots and known_deck play a card
+  # only if its patch is bright enough; greyed-out cards often are, too.
   card_ready_regions: [[140, 851, 55, 57], [250, 851, 55, 57], [358, 851, 55, 57], [464, 851, 55, 57]]
   card_ready_min_luma: 55.0
 
   # dynamic_slots: play whichever visible slot looks ready, at one fixed
-  # target. Ignores preset_deck/opening_hand/draw_order/placements entirely.
-  # This is the mode to start with — it needs the fewest correct measurements.
+  # target. Ignores preset_deck/opening_hand/draw_order/placements entirely. It
+  # needs the fewest correct measurements and no trained weights. For a trained
+  # policy set `policy` instead; what that needs is further down.
   decision_mode: dynamic_slots
-  # Open ground in your own half, between the river and your towers. Avoid
-  # landing on a tower sprite: those tiles are not placeable, so the tap
-  # silently fails and the runner retries forever.
+  # The target of dynamic_slots; a policy does not use it. Open ground in your own
+  # half, between the river and your towers. Avoid landing on a tower sprite:
+  # those tiles are not placeable, so the tap silently fails and the runner
+  # retries forever.
   dynamic_target: [278, 550]
   slot_priority: [0, 1, 2, 3]
 
@@ -96,7 +103,9 @@ live:
   # `card_slots`.
   elixir_bar: [142, 997, 405, 16]
 
-  # The eight cards you have equipped, in any order.
+  # The eight cards you have equipped, in any order and named as in
+  # configs/cards.yaml. If you trained on your deck, these are the same eight as
+  # `my_deck` in configs/decks.yaml.
   deck: [knight, archers, goblins, giant, musketeer, minions, fireball, cannon]
 
   # Pictures of those eight cards, cut from your own screen. Take them once
@@ -104,14 +113,22 @@ live:
   # whenever you change the deck.
   hand_pictures: data/hand
 
-  # The trained policy. It must be `human` tier: a `full`-tier one is refused,
-  # because it reads the opponent's exact elixir, which no player can see. Card
-  # levels are read from the checkpoint, not from here, so the bridge plays the
-  # same game the policy trained on.
+  # The trained policy, used only with decision_mode: policy. `--checkpoint FILE`
+  # on the command line plays with that file, whatever this one says. It must be
+  # `human` tier: a `full`-tier one is refused, because it reads the opponent's
+  # exact elixir, which no player can see. Card levels are read from the
+  # checkpoint, not from here, so the bridge plays the same game the policy
+  # trained on.
   checkpoint: checkpoints/human_live.pt
 
-  # The two models that read the arena. Without them the runner looks for units
-  # by the colour of their health bars, which misses most of them.
+  # Before it plays, try the policy's move and up to 15 others out in the simulator,
+  # six seconds each, and play the one that comes out best. That takes about a tenth
+  # of a second. false: play what the policy says.
+  look_ahead: true
+
+  # The two models that read the arena; docs/VISION.md says how to get them.
+  # Without them the runner looks for units by the colour of their health bars,
+  # which misses most of them.
   unit_weights: checkpoints/vision/unitnet.pt
   card_weights: checkpoints/vision/cardnet.pt
 
