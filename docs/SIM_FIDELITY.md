@@ -194,8 +194,10 @@ defence is worth nothing, and a Prince is just an expensive troop.
 tiles away, over the river as well, and nothing hurts her meanwhile.
 
 **Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost who has had nobody in reach for
-1.8 s, nor at a Tesla after 0.8 s; circles and spells still hit them. The Ghost used to have a
-charge, which he does not have in the game.
+1.8 s; circles and spells still hit him. He used to have a charge, which he does not have in the
+game. A Tesla goes under the ground after 0.8 s. There only Earthquake, Freeze and the damage of
+Rage reach it (`reaches_hidden`), and the slow of an Ice Golem's end. It needs 0.8 s to come up
+(`up_time`) before the 0.4 s of its strike begin, and a frozen one stays where it is.
 
 **Digging — Miner, Goblin Drill.** `deploy_anywhere` lets them past the placement rules. They
 used to stand there at once; now they dig from their king tower, 2.2 s for a Miner and 4.7 s for
@@ -401,7 +403,6 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   tower.
 - Who walks into a Poison, an Earthquake or a Rage notices it up to half a second later. A unit
   has one slow at a time, the strongest.
-- A hidden Tesla can be hurt by every circle and spell. In the game only a few reach it.
 - The Goblin Giant's throwers fight only after his fall. The units of a card come at once, in the
   game 0.1 to 0.2 s apart.
 - The simulator lets a card be placed on top of a tower or building. Live play does not, as the

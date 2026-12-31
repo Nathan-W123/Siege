@@ -14,11 +14,16 @@ from src.simulator.constants import MatchResult, Side
 from src.simulator.engine import BattleEngine
 from tests.conftest import make_engine
 
-# What has the most to carry over: hooks, axes, landings, beams, digging, zones, waves, bombs.
+# What has the most to carry over: hooks, axes, landings, beams, digging, zones, waves, bombs;
+# then hiding, dashes, eggs, healing, striking back. Two decks for each kind of match.
 BUSY = [["fisherman", "executioner", "mega_knight", "witch", "graveyard", "goblin_drill",
          "inferno_dragon", "poison"],
         ["ram_rider", "electro_wizard", "balloon", "miner", "tornado", "goblin_barrel", "rage",
-         "giant_skeleton"]]
+         "giant_skeleton"],
+        ["tesla", "bandit", "phoenix", "battle_healer", "electro_giant", "heal_spirit",
+         "bomb_tower", "skeleton_barrel"],
+        ["royal_ghost", "tesla", "bandit", "phoenix", "battle_healer", "golem", "earthquake",
+         "poison"]]
 
 
 def state(engine) -> tuple:
@@ -43,22 +48,25 @@ def play_on(engine, seconds: float) -> None:
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_a_copy_goes_on_like_the_match_and_leaves_no_trace_in_it(cards, arena, seed):
-    decks = [[cards[name] for name in names] for names in BUSY]
+@pytest.mark.parametrize("both, shows", [(BUSY[:2], "spells"), (BUSY[2:], "hidden")],
+                         ids=["hooks", "dashes"])
+def test_a_copy_goes_on_like_the_match_and_leaves_no_trace_in_it(cards, arena, both, shows, seed):
+    decks = [[cards[name] for name in names] for names in both]
     engine = BattleEngine(*decks, arena, seed=seed, cards=cards)
-    seen = {"blows": 0, "hooks": 0, "spells": 0}
+    seen = {"blows": 0, "hooks": 0, "spells": 0, "hidden": 0}
     while engine.result == MatchResult.ONGOING and engine.time < 150:
         play_on(engine, 16.7)
         seen["blows"] += bool(engine.blows)
         seen["hooks"] += any(u.hook for u in engine.units)
         seen["spells"] += bool(engine.spells)
+        seen["hidden"] += any(u.hidden for u in engine.units)
         before, fast, slow = state(engine), engine.copy(), copy.deepcopy(engine)
         assert state(fast) == before
         play_on(fast, 8)
         play_on(slow, 8)
         assert state(fast) == state(slow)
         assert state(engine) == before
-    assert seen["spells"]
+    assert seen[shows]
 
 
 def test_worth_counts_towers_units_and_elixir_for_the_side_that_has_them(cards, arena):
@@ -106,7 +114,7 @@ def test_it_answers_a_hog_rider_that_nobody_else_would_stop(cards, arena):
 
 
 def test_what_it_tries_is_legal_and_changes_nothing(cards, arena):
-    decks = [[cards[name] for name in names] for names in BUSY]
+    decks = [[cards[name] for name in names] for names in BUSY[:2]]
     engine = BattleEngine(*decks, arena, seed=4, cards=cards)
     play_on(engine, 40)
     engine.players[Side.TOP].elixir = 10.0

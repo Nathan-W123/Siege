@@ -57,7 +57,7 @@ class Unit:
     rider_cooldown: float = 0.0   # Ram Rider
     next_wave: float | None = None  # spawners: seconds to the next wave; None = not begun
     hides_at: float = 0.0         # Royal Ghost, Tesla: sim time after which it is hidden
-    hidden: bool = False          # nobody can aim at it; splash and spells still hurt it
+    hidden: bool = False          # nobody can aim at it; whether splash hurts it: `underground`
 
     def __post_init__(self) -> None:
         self.radius = self.stats.radius
@@ -65,6 +65,12 @@ class Unit:
     @property
     def is_building(self) -> bool:
         return self.stats.type == CardType.BUILDING
+
+    @property
+    def underground(self) -> bool:
+        """A Tesla that is down: splash and most spells pass it by. A hidden Royal Ghost
+        they hurt like anybody else."""
+        return self.hidden and self.is_building
 
     @property
     def is_hero(self) -> bool:
@@ -113,6 +119,7 @@ class Tower:
     radius: float = field(init=False)
     flying: ClassVar[bool] = False
     hidden: ClassVar[bool] = False
+    underground: ClassVar[bool] = False
 
     def __post_init__(self) -> None:
         self.radius = self.stats.radius
@@ -149,6 +156,7 @@ class PendingSpell:
     roll_range: float = 0.0       # tiles it still rolls forward (0 = hits a circle)
     building_multiplier: float = 1.0
     ground_only: bool = False
+    reaches_hidden: bool = False  # also hits a Tesla that is down
     struck: tuple[int, ...] = ()  # ids of those that it will not hit again
 
     def damage_to(self, body: "Unit | Tower") -> float:
@@ -162,7 +170,7 @@ class PendingSpell:
         all the way before it, or only the next `stretch` tiles."""
         reach = self.radius + body.radius
         dx, dy = body.x - self.x, body.y - self.y
-        if self.ground_only and body.flying:
+        if (self.ground_only and body.flying) or (body.underground and not self.reaches_hidden):
             return False
         if self.roll_range <= 0:
             return math.hypot(dx, dy) <= reach

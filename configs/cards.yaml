@@ -262,6 +262,7 @@ tesla:
   lifetime: 30.0
   load_time: 0.7
   hides_after: 0.8
+  up_time: 0.8
 
 # --- Meta staple cards (added for ladder deck pool) ---
 
@@ -452,6 +453,7 @@ earthquake:
   tower_multiplier: 0.65
   building_multiplier: 3.5
   ground_only: true
+  reaches_hidden: true
   slow_walk: 0.5
   hit_slow: 1.0
 
@@ -493,6 +495,7 @@ freeze:
   spell_radius: 3.0
   spell_delay: 0.0
   tower_multiplier: 0.3
+  reaches_hidden: true
 
 barbarians:
   type: troop
@@ -1765,6 +1768,7 @@ rage:
   spell_radius: 3.0
   spell_delay: 0.5
   tower_multiplier: 0.3
+  reaches_hidden: true
 
 clone:
   type: spell

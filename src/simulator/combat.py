@@ -54,12 +54,13 @@ def exposed(attacker: Unit, units: Iterable[Unit],
             towers: Iterable[Tower]) -> list[Unit | Tower]:
     """The enemies that a blast of `attacker` would hurt, wherever they stand.
 
-    It reaches what he may aim at. Only those that run at nothing but buildings (Wall
-    Breakers) also hurt the troops beside their target, on the ground and in the air."""
+    It reaches what he may aim at, and a hidden Royal Ghost. Only those that run at nothing
+    but buildings (Wall Breakers) also hurt the troops beside their target, on the ground
+    and in the air."""
     targets = attacker.stats.targets
     everything = targets in (TargetType.BOTH, TargetType.BUILDINGS_ONLY)
     return [b for b in (*units, *towers)
-            if b.side != attacker.side and b.hp > 0
+            if b.side != attacker.side and b.hp > 0 and not b.underground
             and (everything or b.flying == (targets == TargetType.AIR))]
 
 

@@ -12,8 +12,8 @@ it.
 
 **Hiding** (Royal Ghost, Tesla). Nobody can aim at them while they have
 nothing to hit, so a Ghost reaches the bridge unhurt and an X-Bow cannot
-shoot a Tesla from afar. The simulator still lets splash and spells hurt
-both; in the game they spare a Tesla that is down.
+shoot a Tesla from afar. Splash and spells still hurt the Ghost, but hardly
+any of them reaches a Tesla that is down.
 
 **Ramp-up** (Inferno Tower, Inferno Dragon, Mighty Miner). Damage grows in
 stages while locked on a single target and resets on retarget or stun. Without
@@ -72,21 +72,25 @@ HOOK_GAP = 0.2                    # that it leaves between him and the troop
 
 def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
     """Nothing in reach yet, or another target than before: the strike is still
-    to come. Only a charge or a dash hits the moment it connects. `ahead` is what
-    this tick still takes off the cooldown."""
+    to come, and before it a Tesla has to come up. Only a charge or a dash hits the
+    moment it connects. `ahead` is what this tick still takes off the cooldown."""
     if not unit.charged and (unit.dash_target_id is None or not unit.dashing):
-        unit.cooldown = max(unit.cooldown, unit.stats.strike + ahead)
+        rise = unit.stats.up_time if unit.hidden else 0.0
+        unit.cooldown = max(unit.cooldown, rise + unit.stats.strike + ahead)
 
 
 # --------------------------------------------------------------- hiding
 
 
-def hide(unit: "Unit", target: Unit | Tower | None, now: float) -> None:
+def hide(unit: "Unit", engine: "BattleEngine") -> None:
     """A Royal Ghost and a Tesla are out of sight when they had nobody in reach for a
-    while (`CardStats.hides_after`)."""
-    if unit_keeps_lock(unit, target):
-        unit.hides_at = now + unit.stats.hides_after
-    unit.hidden = now > unit.hides_at + TIME_EPS
+    while (`CardStats.hides_after`). A Tesla that is frozen stays as it is."""
+    if unit.is_building and engine._is_frozen(unit):
+        unit.hides_at += engine.arena.dt
+        return
+    if unit_keeps_lock(unit, engine._by_id.get(unit.target_id)):
+        unit.hides_at = engine.time + unit.stats.hides_after
+    unit.hidden = engine.time > unit.hides_at + TIME_EPS
 
 
 # --------------------------------------------------------------- charge
@@ -616,7 +620,7 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
         events.append({"type": "death_damage", "side": unit.side,
                        "card": stats.name, "amount": stats.death_damage})
 
-    if stats.death_slow > 0:
+    if stats.death_slow > 0:            # this reaches a Tesla that is down, too
         for body in engine.units_of(unit.side.other) + engine.towers_of(unit.side.other):
             if dist(unit.x, unit.y, body.x, body.y) <= stats.death_damage_radius + body.radius:
                 slow(body, engine.time, stats.death_slow, stats.slow_walk, stats.slow_hits)

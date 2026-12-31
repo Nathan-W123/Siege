@@ -64,7 +64,7 @@ def on_unit_death(unit: Unit, engine: BattleEngine, events: list[dict]) -> None:
 
 
 def _dash(hero: Unit, engine: BattleEngine, events: list[dict]) -> None:
-    enemies = engine.units_of(hero.side.other)
+    enemies = [e for e in engine.units_of(hero.side.other) if not e.underground]
     towers = engine.towers_of(hero.side.other)
     target = None
     best_d = float("inf")

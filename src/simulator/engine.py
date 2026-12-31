@@ -215,7 +215,7 @@ class BattleEngine:
             resolve_at=lands, card_name=card.name,
             ticks_left=spell_effects.total_ticks(card.name), zone_until=zone_until,
             roll_range=card.roll_range, building_multiplier=card.building_multiplier,
-            ground_only=card.ground_only)
+            ground_only=card.ground_only, reaches_hidden=card.reaches_hidden)
 
     def spawn_units(
         self,
@@ -314,7 +314,7 @@ class BattleEngine:
         # 3. Who hides now, and tower attacks
         for u in self.units:
             if u.stats.hides_after:
-                mechanics.hide(u, self._by_id.get(u.target_id), self.time)
+                mechanics.hide(u, self)
         for t in self.towers:
             if t.hp <= 0 or not t.activated or self._is_frozen(t):
                 continue

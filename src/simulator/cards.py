@@ -127,7 +127,9 @@ class CardStats:
     #                 `charge_distance` tiles unimpeded, then hit harder and move
     #                 faster until the charge is spent or broken.
     #   hides_after   Royal Ghost, Tesla: nobody can aim at it any more when it has
-    #                 had no target in reach for this many seconds.
+    #                 had no target in reach for this many seconds. A building is
+    #                 under the ground then, where only a spell that `reaches_hidden`
+    #                 hits it, and needs `up_time` seconds before its strike begins.
     #   dash_*        Bandit: a target `dash_from` to `dash_to` tiles away is
     #                 reached at `dash_speed`, unhurt and over the river, and
     #                 takes `dash_damage`.
@@ -158,6 +160,7 @@ class CardStats:
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 2.0
     hides_after: float = 0.0
+    up_time: float = 0.0
     dash_from: float = 0.0
     dash_to: float = 0.0
     dash_speed: float = 0.0
@@ -241,8 +244,10 @@ class CardStats:
     #   building_multiplier  Earthquake: its damage to buildings, as
     #                      tower_multiplier is to towers.
     #   ground_only        Earthquake: does nothing to flyers.
+    #   reaches_hidden     Earthquake, Freeze, Rage: also hits a Tesla that is down.
     building_multiplier: float = 1.0
     ground_only: bool = False
+    reaches_hidden: bool = False
     # Not a card, only what others leave behind (Golemite): in nobody's deck.
     no_card: bool = False
     # Hero / evolution metadata
