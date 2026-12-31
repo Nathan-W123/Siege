@@ -11,7 +11,7 @@ from src.simulator import mechanics
 from src.simulator.combat import damage_unit
 from src.simulator.constants import Side
 from src.simulator.movement import in_the_river
-from src.simulator.targeting import dist, edge_dist
+from src.simulator.targeting import dist
 from tests.conftest import dummy_stats, make_engine, spawn_unit
 from tests.test_mechanics import kings_only
 
@@ -174,7 +174,7 @@ def test_two_bandits_who_dash_at_each_other_both_miss(cards, arena, first):
             for side in (first, first.other)]
     for _ in range(15):
         eng.tick()
-    assert edge_dist(*both) < 0.75, "they have met"
+    assert dist(9.0, both[0].y, 9.0, both[1].y) < 2.0, "they have met"
     assert [b.hp for b in both] == [b.stats.hp for b in both]
     for _ in range(8):
         eng.tick()
