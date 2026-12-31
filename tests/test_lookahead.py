@@ -181,3 +181,7 @@ def test_all_options_are_tried_against_the_same_guesses_and_the_average_counts(c
     guessed = [set(hands[i:i + 5]) for i in (0, 5, 10)]
     assert all(len(hand) == 1 for hand in guessed) and len(set(hands)) == 3
     assert list(scores.values()) == [6.0, 7.0, 8.0, 9.0, 10.0]
+
+    hands.clear()
+    teacher.seconds = 0.0           # time is up at once: one guess, and no more
+    assert list(teacher.scores(engine, Side.BOTTOM).values()) == [1.0, 2.0, 3.0, 4.0, 5.0]
