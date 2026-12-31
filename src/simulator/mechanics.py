@@ -376,9 +376,8 @@ def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
 
     Buildings stay where they are, and so do the `steady` troops unless it is
     `push_all`. In the game it slides there, and can neither walk nor hit until it
-    has come to rest. Here it is there at once and stands still for that time. It
-    then goes on with its hit where it was, but a charge and an inferno's ramp are
-    lost.
+    has come to rest. Here it is there at once and stands still for that time. Its
+    strike, a charge and an inferno's ramp start over; only Sparky stays loaded.
     """
     if (not isinstance(body, Unit) or body.is_building or body.hp <= 0
             or (body.stats.steady and not push_all)):
@@ -390,6 +389,8 @@ def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
     movement.put(body, body.x + dx / d * tiles, body.y + dy / d * tiles, engine.arena)
     break_charge(body)
     break_ramp(body)
+    if not body.stats.loads_first:
+        hold_strike(body)
     body.frozen_until = max(body.frozen_until, engine.time + PUSH_TIME * math.sqrt(tiles))
 
 

@@ -275,10 +275,10 @@ Damage is given for the first level of the card.
 |---|---|---|
 | Arrows | one hit of 48 | three waves of 48, 0.2 s apart |
 | Lightning | hit all in its circle | three strikes 0.46 s apart, each at the one with the most health left; towers count |
-| Earthquake | one hit of 120 on all | 39 a second for 3 s, 3.5 times that on buildings, 65% on towers; ground units walk at half speed |
-| Poison | 40 a second, 35% on towers | 57 a second for 8 s, 30% on towers; who is in it walks 15% slower |
-| Tornado | 40 once, everybody dragged up to 8.8 tiles | 53 twice, 17% on towers; a Knight is dragged 4.5 tiles, a Giant 3.4, a building not at all |
-| Freeze | no damage | 72 |
+| Earthquake | one hit of 120 on all | 39 a second for 3 s, 3.5 times that on buildings, 65% on towers; ground units walk at half speed until it ends |
+| Poison | 40 a second, 35% on towers | 57 a second for 8 s, 30% on towers; who is in it walks 15% slower, and still for a second after it |
+| Tornado | 40 once, everybody dragged up to 8.8 tiles | 53 twice, 17% on towers; a Knight is dragged 4.5 tiles, a Giant 3.4; not a building, nor who is still being placed |
+| Freeze | no damage | 72, and 4 s as before |
 | Giant Snowball | one hit | also slows walking and hitting by 35% for 2.5 s |
 | Rage | own troops walk 35% faster and hit 35% harder within 5 tiles | walking, hitting and calling others at 135% within 3 tiles, for buildings and towers too; stays for up to 2 s on who leaves; 120 damage once |
 | Clone | 3.5 tiles | 3 tiles |
@@ -291,10 +291,11 @@ princess tower; it used to need 1 s. Both players see it at its target until it 
 (`own_ground`). The first two then roll forward at 3.3 tiles a second, 3 s for The Log, and hit
 each enemy on the ground once, when they get to him. Who steps aside is not hit.
 
-**Push-back.** Rocket and Snowball throw troops 1.8 tiles away from their middle, Fireball
-and the Bowler 1, The Log 0.7. It ends a charge, and the troop stands still for 0.4 to
-0.6 s. Nobody lands in the water or off the board. The heaviest (Giant, P.E.K.K.A, Golem,
-Prince and 11 others) do not move, but for The Log.
+**Push-back.** Rocket and Snowball throw troops 1.8 tiles away from their middle, Fireball and
+the Bowler 1, The Log 0.7. It ends a charge, an inferno's ramp and a strike under way (only
+Sparky stays loaded), and the troop stands still for 0.4 to 0.6 s. Nobody lands in the water or
+off the board. The heaviest (Giant, P.E.K.K.A, Golem, Prince and 11 others) do not move, but
+for The Log.
 
 **Where one may play.** The ground behind a fallen princess tower is open for four tiles behind
 the river (`constants.POCKET_DEPTH`), as on recordings, not up to the tower's own row.
@@ -394,8 +395,10 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - Shots of units and towers hit at once; only thrown spells and the Executioner's axe take time.
   A boulder rolls 2.8 tiles a second in the game, and one can step aside.
 - A pushed or hooked troop is moved in one step and then stands still, instead of sliding. For
-  that time it counts as frozen, also in what the networks see. Units do not push each other, so
-  the last of a big swarm may wait behind the others at a tower.
+  that time it counts as frozen, also in what the networks see. Golem, Golemite, Giant Skeleton,
+  Skeleton Barrel and Mega Knight throw nobody back (1 to 2 tiles in the game, as they fall or
+  land). Units do not push each other, so the last of a big swarm may wait behind the others at a
+  tower.
 - Who walks into a Poison, an Earthquake or a Rage notices it up to half a second later. A unit
   has one slow at a time, the strongest.
 - A hidden Tesla can be hurt by every circle and spell. In the game only a few reach it.

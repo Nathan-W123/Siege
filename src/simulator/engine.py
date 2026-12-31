@@ -7,6 +7,8 @@ it without changes.
 """
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
 from src.simulator import (
@@ -81,6 +83,27 @@ class BattleEngine:
                           hp=stats.hp, stats=stats, activated=(kind != "king"))
                 self.towers.append(t)
                 self._by_id[t.id] = t
+
+    def copy(self) -> "BattleEngine":
+        """The same match once more, to be played on without a trace in this one. As good as
+        `copy.deepcopy`, but many times faster: cards and arena are shared, for they never
+        change."""
+        new = copy.copy(self)
+        new.rng = copy.deepcopy(self.rng)
+        new.players = {side: copy.copy(player) for side, player in self.players.items()}
+        for player in new.players.values():
+            player.hand, player._queue = list(player.hand), list(player._queue)
+        new.towers = [copy.copy(t) for t in self.towers]
+        new.units = [copy.copy(u) for u in self.units]
+        new.spells = [copy.copy(s) for s in self.spells]
+        new.blows = [copy.copy(b) for b in self.blows]
+        for unit in new.units:
+            unit.hook = copy.copy(unit.hook)
+        twins = {id(old): unit for old, unit in zip(self.units, new.units)}
+        for blow in new.blows:      # whose hit it is may have died since
+            blow.unit = twins.get(id(blow.unit)) or copy.copy(blow.unit)
+        new._by_id = {body.id: body for body in (*new.towers, *new.units)}
+        return new
 
     def mirror(self, x: float, y: float) -> tuple[float, float]:
         # y-only: lanes stay aligned (both sides' left princess share an x).

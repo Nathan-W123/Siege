@@ -367,15 +367,19 @@ def test_a_push_ends_at_the_water_and_at_the_edge(quiet, x, y, from_y, ends):
     assert (victim.x, victim.y) == pytest.approx((x, ends), abs=0.011)
 
 
-def test_who_is_pushed_goes_on_with_its_hit_after_it(quiet, cards):
-    prince = spawn_unit(quiet, replace(cards["prince"], steady=False), Side.TOP, 9.0, 10.0)
+@pytest.mark.parametrize("loads_first", [False, True])
+def test_who_is_pushed_strikes_anew_after_it(quiet, cards, loads_first):
+    """Only Sparky goes on where she was."""
+    stats = replace(cards["prince"], steady=False, loads_first=loads_first)
+    prince = spawn_unit(quiet, stats, Side.TOP, 9.0, 10.0)
     victim = standing(quiet, 9.0, 8.9, Side.BOTTOM)
-    prince.target_id, prince.charged, prince.cooldown = victim.id, True, 0.25
+    prince.target_id, prince.charged, prince.cooldown = victim.id, True, 0.1
     mechanics.push_back(quiet, prince, 9.0, 9.0, 0.7)
     assert not prince.charged
-    # 0.4 s until it has come to rest, and then the rest of the hit.
-    (when, lost), = losses(quiet, victim, 1.0)
-    assert when == pytest.approx(0.6, abs=0.11) and lost == cards["prince"].damage
+    # 0.38 s until it has come to rest, and then the strike, or what is left of it.
+    (when, lost), = losses(quiet, victim, 1.2)
+    left = 0.1 if loads_first else stats.strike
+    assert when == pytest.approx(0.38 + left, abs=0.11) and lost == cards["prince"].damage
 
 
 def test_a_push_lets_an_inferno_start_over(quiet, cards):

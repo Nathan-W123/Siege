@@ -1,6 +1,6 @@
 """Inference-time search over the policy's top-k actions (#40).
 
-**Simulator-only.** Each candidate action costs a `deepcopy` of the engine
+**Simulator-only.** Each candidate action costs a copy of the engine
 plus several seconds of simulated play; that does not fit inside the 0.5s
 live decision cadence and is not meant to. Its value is (a) a materially
 stronger sim agent for benchmarking and (b) a stronger *teacher* for the
@@ -11,15 +11,13 @@ stronger sim agent for benchmarking and (b) a stronger *teacher* for the
 assigns ~0 probability. Search is restricted to the policy's top-k masked
 actions, which is where essentially all of the value is.
 
-`BattleEngine` is plain Python and deterministic given its rng, so
-`deepcopy` is a workable clone. Card stats are `lru_cache`-backed frozen
-dataclasses shared across clones, so the copy cost is units and towers
-rather than the whole card roster — but it is still the dominant cost here,
-which is why `SearchConfig.time_budget_s` exists.
+`BattleEngine` is plain Python and deterministic given its rng, and
+`BattleEngine.copy` shares the cards, so a copy costs about a millisecond.
+What takes time is playing it on, which is why `SearchConfig.time_budget_s`
+exists.
 """
 from __future__ import annotations
 
-import copy
 import time
 from dataclasses import dataclass
 
@@ -146,7 +144,7 @@ class RolloutSearch:
     def _playout(self, engine: BattleEngine, side: Side,
                  choice: int, cell: int) -> float:
         cfg = self.config
-        clone = copy.deepcopy(engine)
+        clone = engine.copy()
         _apply(clone, side, choice, cell)
 
         step_seconds = clone.arena.dt * cfg.decision_ticks
