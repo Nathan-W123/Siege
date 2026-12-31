@@ -27,8 +27,10 @@ about what it cannot:
   indistinguishable from occluded ones), and unit identity (the likeliest
   card).
 - **Absent:** attack cooldowns, targeting locks, deploy timers, charge and
-  ramp state. The policy never observes these — they are not in any
-  observation tier — so leaving them at defaults costs nothing.
+  ramp state, and spells. Most of these are in no observation tier, so leaving
+  them at defaults costs nothing. The list of units says who is still being
+  placed or frozen, and the grid shows spells: a policy for live play is trained
+  without both (`hide_timers`, `hide_spells` in configs/training_human.yaml).
 
 The one thing that would be dishonest is inventing opponent elixir. The shadow
 engine holds a number for it like any engine, but no `human`-tier policy is

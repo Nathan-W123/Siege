@@ -35,7 +35,7 @@ worse than no randomization at all.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 
 import numpy as np
 
@@ -86,6 +86,7 @@ class ObsNoiseConfig:
     own_units: bool = False            # our own units are read with the same errors
     p_side_flip: float = 0.0           # unit reported for the wrong side
     hide_spells: bool = False          # the detector does not report spells
+    hide_timers: bool = False          # nor who is still being placed, or frozen
 
     @classmethod
     def from_dict(cls, raw: dict | None) -> "ObsNoiseConfig":
@@ -179,6 +180,8 @@ class ObservationNoise:
         cfg = self.config
         if not cfg.enabled:
             return views
+        if cfg.hide_timers:
+            views = [replace(v, deploying=False, frozen=False) for v in views]
 
         def steady(v: UnitView) -> bool:
             return v.is_tower or (v.friendly and not cfg.own_units)

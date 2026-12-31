@@ -37,8 +37,8 @@ Tensor shapes
     3  enemy building HP density
     4  friendly tower HP
     5  enemy tower HP
-    6  friendly pending spell damage
-    7  enemy pending spell damage
+    6  friendly pending spell damage (or the health of the units on their way)
+    7  enemy pending spell damage (the same)
     8  friendly unit presence
     9  enemy unit presence
 
@@ -155,14 +155,24 @@ class UnitView:
         return self.deploying or self.frozen
 
 
+# Swarms of another card's units. Whoever looks at the board sees that card's unit: live play
+# cannot tell the Skeletons of a Skeleton Army from others.
+_UNIT_OF = {
+    "skeleton_army": "skeletons", "skeleton_army_evo": "skeletons_evo",
+    "goblin_gang": "goblins", "minion_horde": "minions", "minion_horde_evo": "minions",
+    "three_musketeers": "musketeer",
+}
+
+
 def unit_views(engine: BattleEngine, side: Side) -> list[UnitView]:
     """Units and towers currently on the arena, from ``side``'s perspective."""
     views: list[UnitView] = []
     for u in engine.units:
         if u.hp <= 0:
             continue
+        name = u.stats.name
         views.append(UnitView(
-            card=u.stats.name, x=u.x, y=u.y, hp=u.hp, max_hp=max(u.stats.hp, 1.0),
+            card=_UNIT_OF.get(name, name), x=u.x, y=u.y, hp=u.hp, max_hp=max(u.stats.hp, 1.0),
             friendly=u.side == side, is_building=u.is_building, flying=u.flying,
             deploying=engine._is_deploying(u), frozen=engine._is_frozen(u),
             shielded=u.shield_hp > 0,
@@ -187,6 +197,17 @@ def _grid_cell(side: Side, x: float, y: float, arena_height: float) -> tuple[int
     if 0 <= col < PLACE_COLS and 0 <= row < PLACE_ROWS:
         return col, row
     return None
+
+
+def _health_on_its_way(engine: BattleEngine, spell) -> float:
+    """What a spell without damage brings: a Miner under the ground, the Goblins in their
+    barrel, the Skeletons that a Graveyard still lets out."""
+    card = engine.cards.get(spell.card_name)
+    if card is None:
+        return 0.0
+    if card.spawn and not card.hp:
+        return engine.cards[card.spawn].hp * card.spawn_count * max(spell.ticks_left, 1)
+    return card.hp * card.count
 
 
 def encode_spatial(
@@ -222,6 +243,9 @@ def encode_spatial(
             continue
         col, row = cell
         ch = 6 if s.side == side else 7
+        if not s.damage:
+            spatial[ch, row, col] += _health_on_its_way(engine, s) / 1000.0
+            continue
         rad = int(np.ceil(s.radius / 2.0))
         for dr in range(-rad, rad + 1):
             for dc in range(-rad, rad + 1):

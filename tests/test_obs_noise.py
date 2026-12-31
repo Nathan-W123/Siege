@@ -113,6 +113,18 @@ def test_hidden_spells_vanish_from_what_the_policy_sees(cards, arena, decks):
     assert obs["critic_spatial"][channels].any(), "the critic still sees what happened"
 
 
+@pytest.mark.parametrize("own_units", [False, True])
+def test_hidden_timers_are_hidden_for_everybody(cards, arena, own_units):
+    """Live play cannot tell who is still being placed, not even of our own."""
+    engine = _engine_with_units(cards, arena)
+    engine.units[0].deployed_at = engine.units[1].deployed_at = engine.time
+    engine.units[2].frozen_until = engine.units[3].frozen_until = engine.time + 1.0
+    views = unit_views(engine, Side.BOTTOM)
+    assert sum(v.deploying for v in views) == sum(v.frozen for v in views) == 2
+    out = _noise(hide_timers=True, own_units=own_units).perturb(views, engine, Side.BOTTOM)
+    assert len(out) == len(views) and not any(v.inert for v in out)
+
+
 def test_missed_detections_drop_enemies(cards, arena):
     engine = _engine_with_units(cards, arena)
     noise = _noise(p_miss=1.0)

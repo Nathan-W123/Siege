@@ -10,12 +10,14 @@ from src.agent.obs_layout import (
     RESTRICTED_SCALAR_DIM,
     SCALAR_DIM,
     SPATIAL_CHANNELS,
+    SPELL_CHANNELS,
     TIER_FULL,
     TIER_HUMAN,
     TIER_RESTRICTED,
     UNIT_FEATURE_DIM,
     encode_obs,
     encode_scalars,
+    encode_spatial,
     encode_units,
     resolve_tier,
     scalar_dim_for,
@@ -181,6 +183,41 @@ def test_unit_views_cover_units_and_towers(cards, arena):
     assert len(towers) == len(engine.towers)
     assert [v.card for v in troops] == ["knight"]
     assert troops[0].friendly is True
+
+
+def test_a_swarm_is_named_like_the_unit_that_it_consists_of(cards, arena):
+    """As live play sees it. No card may bring units that another card brings as well and that
+    are called something else."""
+    looks = {}
+    for name, card in cards.items():
+        if not card.hp or card.evolution_of or card.is_hero:
+            continue
+        engine = make_engine(cards, arena)
+        spawn_unit(engine, card, Side.BOTTOM, 4.0, 6.0)
+        seen = next(v.card for v in unit_views(engine, Side.BOTTOM) if not v.is_tower)
+        body = (card.hp, card.damage, card.hit_speed, card.speed, card.range, card.lifetime,
+                card.spawn, card.radius, card.flying)
+        looks.setdefault(body, set()).add(seen)
+    assert [names for names in looks.values() if len(names) > 1] == []
+    engine = make_engine(cards, arena)
+    spawn_unit(engine, cards["skeleton_army"], Side.BOTTOM, 4.0, 6.0)
+    assert unit_views(engine, Side.BOTTOM)[0].card == "skeletons"
+
+
+@pytest.mark.parametrize("name, units", [("miner", 1), ("goblin_drill", 1), ("goblin_barrel", 3),
+                                         ("graveyard", 15)])
+def test_both_players_see_what_is_on_its_way(cards, arena, name, units):
+    """A Miner under the ground or a Goblin Barrel in the air: where it will come up, and
+    how much health it brings."""
+    engine = make_engine(cards, arena, deck=[cards[name]] * 8)
+    engine.players[Side.BOTTOM].elixir = 10.0
+    engine.play_card(Side.BOTTOM, 0, 3.0, 25.0)
+    unit = cards[cards[name].spawn] if not cards[name].hp else cards[name]
+    ours, theirs = (encode_spatial(engine, side)[ch] for side, ch in
+                    zip((Side.BOTTOM, Side.TOP), SPELL_CHANNELS))
+    assert ours[12, 1] == pytest.approx(units * unit.hp / 1000)
+    assert theirs[3, 1] == pytest.approx(ours[12, 1])
+    assert (ours > 0).sum() == (theirs > 0).sum() == 1
 
 
 def test_encode_units_pads_and_flags_presence(cards, arena):
