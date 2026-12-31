@@ -213,8 +213,25 @@ def test_a_bandit_charges_for_0_8_s_and_dashes(cards, arena, gap, seconds, side)
     seconds_to_a_hit(eng, victim)
     assert eng.time == pytest.approx(seconds)
     assert victim.stats.hp - victim.hp == bandit.stats.dash_damage
+    eng.tick()
     damage_unit(bandit, 10.0, [])
     assert bandit.hp == pytest.approx(bandit.stats.hp - 90.0), "only during the dash"
+
+
+@pytest.mark.parametrize("first", list(Side))
+def test_two_bandits_who_dash_at_each_other_both_miss(cards, arena, first):
+    """Nothing hurts her for a moment after the dash either. Otherwise the one who is first
+    in line would land first and be the only one who is hurt."""
+    eng = kings_only(make_engine(cards, arena))
+    both = [spawn_unit(eng, cards["bandit"], side, 9.0, 13.5 if side == Side.BOTTOM else 18.5)
+            for side in (first, first.other)]
+    for _ in range(15):
+        eng.tick()
+    assert dist(9.0, both[0].y, 9.0, both[1].y) < 2.0, "they have met"
+    assert [b.hp for b in both] == [b.stats.hp for b in both]
+    for _ in range(8):
+        eng.tick()
+    assert all(b.hp < b.stats.hp for b in both), "in time for the next blow"
 
 
 def test_a_bandit_walks_up_to_what_is_nearer(cards, arena):
@@ -224,7 +241,8 @@ def test_a_bandit_walks_up_to_what_is_nearer(cards, arena):
 
 
 @pytest.mark.parametrize("what,seconds", [
-    ("nothing", 0.3), ("it comes nearer", 0.3), ("another target", 0.8), ("a stun", 0.5 + 0.8)])
+    ("nothing", 0.3), ("it comes nearer", 0.3), ("another target", 0.8), ("a stun", 0.5 + 0.8),
+    ("a slow", 0.5)])
 def test_what_makes_a_bandit_charge_again(cards, arena, what, seconds):
     eng, bandit, victim = bandit_and_victim(cards, arena, 5.0)
     for _ in range(5):
@@ -236,6 +254,8 @@ def test_what_makes_a_bandit_charge_again(cards, arena, what, seconds):
         spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, victim.y)
     elif what == "a stun":
         mechanics.stun(bandit, eng.time + 0.5)
+    elif what == "a slow":              # does not, but the rest takes longer: 0.3 / 0.65
+        mechanics.slow(bandit, eng.time, 2.0, 0.35, 0.35)
     began = eng.time
     while not bandit.dashing:
         assert eng.time < 5.0
@@ -277,6 +297,17 @@ def test_a_bandit_dashes_over_the_river(cards, arena, side):
     victim = spawn_unit(eng, dummy_stats(), side.other, 9.0, theirs)
     assert seconds_to_a_hit(eng, victim) == pytest.approx(1.2)
     assert bandit.x == 9.0
+
+
+def test_a_bandit_goes_ashore_before_she_charges(cards, arena):
+    """She is in the water when the target of her dash has fallen."""
+    eng = kings_only(make_engine(cards, arena))
+    bandit = spawn_unit(eng, cards["bandit"], Side.BOTTOM, 9.0, 16.0)
+    spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 22.5)
+    while bandit.dash_aim_id is None:
+        assert eng.time < 3.0
+        eng.tick()
+    assert not in_the_river(bandit.x, bandit.y, arena)
 
 
 def test_a_dash_ends_with_its_target(cards, arena):

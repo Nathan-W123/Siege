@@ -199,9 +199,9 @@ charge; being body-blocked, pushed or stunned resets it. Without it the "cheap b
 defence is worth nothing, and a Prince is just an expensive troop.
 
 **Dash — Bandit.** She had a run-up like a Prince. Now she dashes at a target that is 3.5 to 6
-tiles away, over the river as well, and nothing hurts, stops or moves her meanwhile. Before that
-she stands and charges for 0.8 s (`dash_wait`), and that is when she can be hit. A stun or
-another target starts it again.
+tiles away, over the river as well. Nothing stops or moves her meanwhile, and nothing hurts her
+until 0.1 s after. Before that she stands and charges for 0.8 s (`dash_wait`), and that is when
+she can be hit. A stun or another target starts it again.
 
 **Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost who has had nobody in reach for
 1.8 s; circles and spells still hit him. He used to have a charge, which he does not have in the
@@ -464,7 +464,8 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - At level 1, where training runs, 4% of all pairs of cards and towers need one hit fewer than at
   level 11, mostly where it takes five or more.
 - Units turn at once, and Clone's copies wait for the normal second before they act. Healing
-  comes at once, in the game over a second.
+  comes at once, in the game over a second. A Phoenix's egg can be aimed at from the first moment,
+  in the game only after 0.3 s.
 
 **Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines and Ronin are
 not in the table and keep their estimates, on the scale of a Common. So do Little Prince, Boss

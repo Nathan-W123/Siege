@@ -131,9 +131,9 @@ def aim_dash(unit: "Unit", target: Unit | Tower, engine: "BattleEngine") -> bool
     target and after a stun, but not because it comes nearer. A dash ends with its target:
     she does not run on unhurt."""
     stats = unit.stats
-    if unit.dash_target_id == target.id:
+    if unit.dash_target_id == target.id and unit.cooldown <= TIME_EPS:
         return False
-    unit.dash_target_id = None
+    unit.dash_target_id = None              # it has gone, or she has struck it
     gap = edge_dist(unit, target)
     if unit.dash_aim_id != target.id or gap <= stats.range:
         unit.dash_aim_id = None
@@ -228,8 +228,9 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
 
 
 def on_attack(unit: "Unit") -> None:
-    """A charge or a dash is spent by connecting; the ramp is not."""
-    if unit.charged or unit.dashing:
+    """A charge is spent by connecting; the ramp is not. Nor is a dash: nothing hurts a
+    Bandit in the 0.1 s after it either, so it ends when she moves next (`aim_dash`)."""
+    if unit.charged:
         break_charge(unit)
 
 

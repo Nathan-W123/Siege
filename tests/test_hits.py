@@ -350,6 +350,14 @@ def test_a_battle_healer_at_rest_heals_herself(cards, arena):
     assert lost(healer) == 0.0
 
 
+def test_how_much_is_healed():
+    """At level 11, where most players know the cards."""
+    eleven, _ = scaled_tables(11)
+    healer, spirit = eleven["battle_healer"], eleven["heal_spirit"]
+    assert (healer.heal_hit, healer.heal_self, healer.land_heal) == (101.0, 33.0, 201.0)
+    assert spirit.heal_hit == 400.0
+
+
 def test_nobody_heals_a_clone(cards, arena):
     engine = quiet(cards, arena)
     clone, = engine.spawn_units(cards["knight"], Side.BOTTOM, 9.0, 8.0, 1, hp_override=1.0)
