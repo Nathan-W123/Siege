@@ -4,7 +4,8 @@ from math import hypot
 import pytest
 
 from src.simulator.constants import Side
-from tests.conftest import make_engine
+from src.simulator.spell_effects import apply_clone
+from tests.conftest import make_engine, spawn_unit
 
 BOTH_SIDES = pytest.mark.parametrize("side", list(Side), ids=["bottom", "top"])
 
@@ -85,3 +86,13 @@ def test_a_line_is_moved_until_it_fits_on_the_board(cards, arena, x):
     across = [u.x for u in engine.units]
     assert across[-1] - across[0] == pytest.approx(14.0, abs=0.011)
     assert all(0.0 <= a < arena.width for a in across)
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("name", ["goblin_gang", "royal_hogs", "royal_recruits"])
+def test_a_clone_is_one_more_right_where_the_first_stands(cards, arena, side, name):
+    """Not the whole card once more, nor moved until all of it would fit."""
+    engine = make_engine(cards, arena)
+    first = spawn_unit(engine, cards[name], side, 1.0, 10.0)
+    apply_clone(engine.cast(side, cards["clone"], 1.0, 10.0), engine, [first])
+    assert [(u.x, u.y) for u in engine.units] == [(1.0, 10.0)] * 2

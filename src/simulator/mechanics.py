@@ -254,8 +254,10 @@ def ring(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
 def formation(card: CardStats, count: int, side: Side) -> list[tuple[float, float]]:
     """Where `count` units of `card` stand around the point where it is played: in a
     line across the board if it has a `summon_width`, otherwise in a ring."""
+    if count == 1:                      # Clone copies one of whatever card
+        return [(0.0, 0.0)]
     radius = card.summon_radius or UNIT_RADIUS
-    if card.summon_width > 0 and count > 1:
+    if card.summon_width > 0:
         step = card.summon_width / (count - 1)
         return [(k * step - card.summon_width / 2, _ahead(side) * radius * (k % 2 - 0.5))
                 for k in range(count)]
