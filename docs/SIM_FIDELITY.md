@@ -199,9 +199,9 @@ charge; being body-blocked, pushed or stunned resets it. Without it the "cheap b
 defence is worth nothing, and a Prince is just an expensive troop.
 
 **Dash — Bandit.** She had a run-up like a Prince. Now she dashes at a target that is 3.5 to 6
-tiles away, over the river as well, and nothing hurts her meanwhile. Before that she stands and
-charges for 0.8 s (`dash_wait`), and that is when she can be hit. A stun or another target starts
-it again.
+tiles away, over the river as well, and nothing hurts, stops or moves her meanwhile. Before that
+she stands and charges for 0.8 s (`dash_wait`), and that is when she can be hit. A stun or
+another target starts it again.
 
 **Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost who has had nobody in reach for
 1.8 s; circles and spells still hit him. He used to have a charge, which he does not have in the
@@ -448,9 +448,10 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - Shots of units and towers hit at once; only thrown spells and the Executioner's axe take time.
   A boulder rolls 2.8 tiles a second in the game, and one can step aside.
 - A pushed or hooked troop is moved in one step and then stands still, instead of sliding. For
-  that time it counts as frozen, also in what the networks see. Units do not push each other aside
-  by their mass: tanks walk through lighter ones, and the last of a big swarm may wait behind the
-  others at a tower.
+  that time it counts as frozen, also in what the networks see.
+- Units do not push each other aside by their mass. Whoever goes only for buildings walks through
+  enemy troops, a Hog Rider as well as a Golem, so that a body in the way no longer ends a ram's
+  charge. The last of a big swarm may wait behind the others at a tower.
 - Who walks into a Poison, an Earthquake or a Rage notices it up to half a second later. A unit
   has one slow at a time, the strongest.
 - The Goblin Giant's throwers fight only after his fall. The units of a card come at once, in the
@@ -470,8 +471,10 @@ not in the table and keep their estimates, on the scale of a Common. So do Littl
 Bandit and Goblinstein. Royal Delivery and Barbarian Barrel have no share for towers there and
 keep 35%.
 
-**The bots** aim a spell at where somebody stands when they play it. Those that walk may be gone
-when it lands.
+**The bots** became better on the same day. They had never played Balloon, Golem, Lava Hound, Ram
+Rider, Royal Giant or Royal Hogs, and had thrown their cheapest spell at empty ground to get at the
+next card. With equal decks the new ones win 53 of 70 matches against the old. They still aim a
+spell at where somebody stands when they play it; those that walk may be gone when it lands.
 
 ---
 
