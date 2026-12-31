@@ -5,13 +5,15 @@ The times are those of the public card table (docs/SIM_FIDELITY.md).
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from src.simulator import mechanics
 from src.simulator.combat import damage_unit
 from src.simulator.constants import Side
 from src.simulator.movement import in_the_river
-from src.simulator.targeting import dist
+from src.simulator.targeting import dist, edge_dist
 from tests.conftest import dummy_stats, make_engine, spawn_unit
 from tests.test_mechanics import kings_only
 
@@ -114,6 +116,22 @@ def test_a_tower_strikes_what_comes_into_its_range(cards, arena, kind, seconds):
 # ---------------------------------------------------------------- the river
 
 
+@pytest.mark.parametrize("name", ["cannon", "mortar"])
+def test_a_waiting_building_strikes_what_walks_into_its_reach(cards, arena, name):
+    """Also the Mortar, which has seen it coming for half a tile."""
+    eng = kings_only(make_engine(cards, arena))
+    building, = eng.spawn_units(cards[name], Side.BOTTOM, 3.5, 4.0)
+    for _ in range(60):
+        eng.tick()
+    reach = building.stats.range
+    victim = spawn_unit(eng, replace(dummy_stats(), speed=1.0), Side.TOP, 3.5, 7.0 + reach)
+    for _ in range(100):
+        if edge_dist(building, victim) <= reach:
+            break
+        eng.tick()
+    assert seconds_to_a_hit(eng, victim) == pytest.approx(building.stats.strike, abs=0.11)
+
+
 @pytest.mark.parametrize("name,jumps", [
     ("hog_rider", True), ("royal_hogs", True), ("royal_hogs_evo", True), ("ram_rider", True),
     ("prince", True), ("dark_prince", True), ("giant", False), ("battle_ram", False)])
@@ -187,7 +205,8 @@ def test_a_dash_ends_with_its_target(cards, arena):
     ("miner", 2.2), ("goblin_drill", 4.8), ("goblin_drill_evo", 4.8)])
 def test_a_digger_needs_time_for_its_way(cards, arena, name, seconds, side):
     """From its king tower to the other side's princess tower."""
-    eng = make_engine(cards, arena, deck=[cards[name]] * 8)
+    card = replace(cards[name], hp=777.0)       # a card of another level
+    eng = make_engine(cards, arena, deck=[card] * 8)
     eng.players[side].elixir = 10.0
     y = 25.5 if side == Side.BOTTOM else arena.height - 25.5
     eng.play_card(side, 0, 3.5, y)
@@ -198,6 +217,7 @@ def test_a_digger_needs_time_for_its_way(cards, arena, name, seconds, side):
     assert came_up == pytest.approx(seconds)
     unit, = eng.units
     assert (unit.x, unit.y, unit.side) == (3.5, y, side) and eng._is_deploying(unit)
+    assert unit.stats is card
 
 
 @pytest.mark.parametrize("side", list(Side))

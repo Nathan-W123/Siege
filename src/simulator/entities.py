@@ -82,7 +82,8 @@ class Unit:
     @property
     def crosses_river(self) -> bool:
         """Whether it needs no bridge."""
-        return self.stats.flying or self.stats.jumps_river or self.dashing
+        return (self.stats.flying or self.stats.jumps_river
+                or (self.dash_target_id is not None and self.dashing))
 
     def can_target(self, flying: bool, is_structure: bool) -> bool:
         t = self.stats.targets
@@ -152,6 +153,7 @@ class PendingSpell:
     struck: tuple[int, ...] = ()  # ids of those that it will not hit again
     crowd_stages: tuple[tuple[int, float, float], ...] = ()     # as in CardStats
     crowd: int = 1                # how many it hits at once
+    digs: CardStats | None = None  # no spell, but this card on its way underground
 
     def damage_to(self, body: "Unit | Tower") -> float:
         """What one hit of it does to `body`."""

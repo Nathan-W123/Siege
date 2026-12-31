@@ -50,7 +50,7 @@ from src.simulator.entities import Blow, Hook, PendingSpell, Tower, Unit
 from src.simulator.targeting import dist, edge_dist, unit_keeps_lock
 
 if TYPE_CHECKING:
-    from src.simulator.cards import CardStats, TowerStats
+    from src.simulator.cards import CardStats
     from src.simulator.engine import BattleEngine
 
 # Seconds that a push of one tile takes. It gets slower all the time, so that four
@@ -75,7 +75,9 @@ def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
     to come. Only a charge or a dash hits the moment it connects. `ahead` is what
     this tick still takes off the cooldown."""
     if not unit.charged and (unit.dash_target_id is None or not unit.dashing):
-        unit.cooldown = max(unit.cooldown, unit.stats.strike + ahead)
+        strike = unit.stats.strike + ahead
+        if unit.cooldown < strike:
+            unit.cooldown = strike
 
 
 # --------------------------------------------------------------- hiding
@@ -98,7 +100,7 @@ def has_charge(unit: "Unit") -> bool:
 
 def advance_charge(unit: "Unit", distance_moved: float) -> None:
     """Accumulate unimpeded travel toward the charge threshold."""
-    if not has_charge(unit) or unit.charged:
+    if unit.stats.charge_distance <= 0 or unit.charged:
         return
     unit.charge_progress += distance_moved
     if unit.charge_progress >= unit.stats.charge_distance - 1e-6:   # a sum of small steps
@@ -518,14 +520,14 @@ def dig(engine: "BattleEngine", side: Side, card: "CardStats", x: float,
     king = engine._king_of(side)
     return PendingSpell(side=side, x=x, y=y, radius=0.0, damage=0.0, tower_multiplier=0.0,
                         resolve_at=engine.time + dist(king.x, king.y, x, y) / card.dig_speed,
-                        card_name=card.name)
+                        card_name=card.name, digs=card)
 
 
 def comes_up(spell: PendingSpell, engine: "BattleEngine", events: list[dict]) -> bool:
-    """Whether `spell` is one that digs. If so, it stands on the board now."""
-    card = engine.cards.get(spell.card_name)
-    if card is None or not card.dig_speed:
+    """Whether `spell` is a card that digs. If so, it stands on the board now."""
+    if spell.digs is None:
         return False
+    card = spell.digs
     for u in engine.spawn_units(card, spell.side, spell.x, spell.y, paid=card.cost / card.count):
         land(u, engine)
         events.append({"type": "spawn", "side": u.side, "card": card.name, "unit_id": u.id})

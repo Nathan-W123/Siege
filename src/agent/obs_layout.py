@@ -202,7 +202,7 @@ def _grid_cell(side: Side, x: float, y: float, arena_height: float) -> tuple[int
 def _health_on_its_way(engine: BattleEngine, spell) -> float:
     """What a spell without damage brings: a Miner under the ground, the Goblins in their
     barrel, the Skeletons that a Graveyard still lets out."""
-    card = engine.cards.get(spell.card_name)
+    card = spell.digs or engine.cards.get(spell.card_name)
     if card is None:
         return 0.0
     if card.spawn and not card.hp:

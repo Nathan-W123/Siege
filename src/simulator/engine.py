@@ -296,8 +296,9 @@ class BattleEngine:
         dt = self.arena.dt
 
         # 1. Elixir
+        rate = self.elixir_rate
         for side, p in self.players.items():
-            leak = p.regen(dt, self.elixir_rate)
+            leak = p.regen(dt, rate)
             if leak > 0:
                 events.append({"type": "leak", "side": side, "amount": leak})
 
@@ -322,7 +323,8 @@ class BattleEngine:
             if not targeting.tower_keeps_lock(t, tgt):
                 t.target_id = targeting.tower_acquire(t, self.units_of(t.side.other))
                 tgt = self._by_id.get(t.target_id) if t.target_id else None
-                t.cooldown = max(t.cooldown, t.stats.strike)
+                if tgt is not None:
+                    t.cooldown = max(t.cooldown, t.stats.strike)
             t.cooldown = max(0.0, t.cooldown - dt * mechanics.hit_pace(t, self.time))
             if tgt is not None and t.cooldown <= TIME_EPS:
                 combat.apply_attack(t, tgt, self.units, events)
@@ -334,10 +336,10 @@ class BattleEngine:
                 continue
             tgt = self._by_id.get(u.target_id) if u.target_id else None
             if not targeting.unit_keeps_lock(u, tgt):
-                before = u.target_id
-                u.target_id = targeting.unit_acquire(
+                nearest = targeting.unit_acquire(
                     u, self.units_of(u.side.other), self.towers_of(u.side.other))
-                if u.target_id != before or u.is_building:
+                if nearest != u.target_id or not u.stats.speed:
+                    u.target_id = nearest
                     mechanics.hold_strike(u)
 
         # 5. Movement

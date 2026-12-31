@@ -1,7 +1,7 @@
 """Card stat definitions loaded from configs/cards.yaml."""
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 from pathlib import Path
 
@@ -260,16 +260,16 @@ class CardStats:
     ability_spawn: str = ""       # base card name for spawn ability
     ability_spawn_count: int = 0
 
+    # Worked out from `hit_speed` and `load_time` (`_strike`), not a number of cards.yaml.
+    strike: float = field(init=False, repr=False, compare=False, default=0.0)
+
     @cached_property
     def between_hits(self) -> bool:
         """Whether a beam, a rider or a hook needs a look at this card in every tick."""
         return bool(self.ramp_stages or self.rider_damage or self.hook_range)
 
-    @cached_property
-    def strike(self) -> float:
-        return _strike(self)
-
     def __post_init__(self) -> None:
+        object.__setattr__(self, "strike", _strike(self))
         if self.cost < 1:
             raise ValueError(f"{self.name}: cost must be >= 1")
         if self.rarity not in FIRST_LEVEL:
@@ -428,10 +428,10 @@ class TowerStats:
     range: float
     radius: float = 1.0
     load_time: float | None = None  # as in CardStats
+    strike: float = field(init=False, repr=False, compare=False, default=0.0)
 
-    @cached_property
-    def strike(self) -> float:
-        return _strike(self)
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "strike", _strike(self))
 
 
 @dataclass(frozen=True)
