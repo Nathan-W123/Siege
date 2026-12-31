@@ -65,7 +65,8 @@ class CardStats:
     #                 target and resets on retarget or stun.
     #   death_*       Lava Hound pups, Golem golemites, Balloon/Giant
     #                 Skeleton death damage. A building also leaves them
-    #                 when its time is up (Tombstone, Goblin Cage).
+    #                 when its time is up (Tombstone, Goblin Cage). The damage
+    #                 comes `death_delay` seconds later.
     #   deploy_anywhere  Miner/Goblin Drill tunnel past placement rules.
     #   jumps_river   Hog Rider, Royal Hogs, Ram Rider and both Princes need
     #                 no bridge.
@@ -81,6 +82,7 @@ class CardStats:
     death_spawn_count: int = 0
     death_damage: float = 0.0
     death_damage_radius: float = 0.0
+    death_delay: float = 0.0
     deploy_anywhere: bool = False
     jumps_river: bool = False
     one_shot: bool = False

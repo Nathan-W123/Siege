@@ -156,6 +156,27 @@ def test_a_damaged_building_is_gone_before_its_time(cards, arena):
     assert [e["type"] for e in events if e["type"] in ("death", "death_spawn")] == ["death_spawn"]
 
 
+# -------------------------------------------------------------------- bombs
+
+
+@pytest.mark.parametrize("name,damage", [("balloon", 150.0), ("giant_skeleton", 334.0)])
+def test_a_bomb_lies_there_for_three_seconds(cards, arena, name, damage):
+    """Long enough to walk away from it, or into it."""
+    eng = kings_only(make_engine(cards, arena))
+    dropped_by = spawn_unit(eng, cards[name], Side.TOP, 9.0, 9.0)
+    leaves, comes, beside = (spawn_unit(eng, dummy_stats(name=n), Side.BOTTOM, x, 9.0)
+                             for n, x in (("leaves", 8.0), ("comes", 2.0), ("beside", 5.0)))
+    dropped_by.hp = 0.0
+    died_at = eng.time
+    eng.tick()
+    leaves.x, comes.x = 2.0, 11.5
+    while comes.hp == 1_000_000.0:
+        assert eng.time < 5.0
+        eng.tick()
+    assert eng.time - died_at == pytest.approx(3.0 + arena.dt)
+    assert [1_000_000.0 - u.hp for u in (leaves, comes, beside)] == [0.0, damage, 0.0]
+
+
 def test_a_stunned_beam_has_to_load_again(cards, arena):
     eng = kings_only(make_engine(cards, arena))
     inferno = spawn_unit(eng, cards["inferno_tower"], Side.BOTTOM, 9.0, 5.0)

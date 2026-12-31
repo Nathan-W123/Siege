@@ -303,9 +303,10 @@ balloon:
   flying: true
   count: 1
   splash_radius: 0.0
-  death_damage: 180.0           # the payload keeps falling after it dies
-  death_damage_radius: 2.0
+  death_damage: 150   # its bomb
+  death_damage_radius: 3
   load_time: 1.8
+  death_delay: 3
 
 miner:
   type: troop
@@ -1464,9 +1465,10 @@ giant_skeleton:
   flying: false
   count: 1
   splash_radius: 0.0
-  death_damage: 350.0           # the bomb is the card
-  death_damage_radius: 3.0
+  death_damage: 334   # the bomb is the card
+  death_damage_radius: 3
   load_time: 1.1
+  death_delay: 3
 
 cannon_cart:
   type: troop

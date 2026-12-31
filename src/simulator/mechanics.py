@@ -40,13 +40,12 @@ from typing import TYPE_CHECKING
 
 from src.simulator import combat
 from src.simulator.constants import TIME_EPS, Side
-from src.simulator.entities import Tower, Unit
+from src.simulator.entities import PendingSpell, Tower, Unit
 from src.simulator.targeting import dist
 
 if TYPE_CHECKING:
     from src.simulator.cards import CardStats, TowerStats
     from src.simulator.engine import BattleEngine
-    from src.simulator.entities import PendingSpell
 
 # How far in front of a building's middle its units come out: a building is
 # three tiles deep, and a unit half a tile in radius.
@@ -303,7 +302,7 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
 
     Death damage hits *enemies of the dying unit* — a Balloon's payload and a
     Giant Skeleton's bomb are offensive, so they must not clip the owner's own
-    push.
+    push. These two lie there for a while first (`death_delay`): time to walk away.
     """
     stats = unit.stats
     give_elixir(engine, unit.side, stats.death_elixir, events)
@@ -318,12 +317,14 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
                        "card": stats.name, "spawned": stats.death_spawn})
 
     if stats.death_damage > 0 and stats.death_damage_radius > 0:
-        radius = stats.death_damage_radius
-        for e in engine.units_of(unit.side.other):
-            if dist(unit.x, unit.y, e.x, e.y) <= radius + e.radius:
-                combat.damage_unit(e, stats.death_damage, events)
-        for t in engine.towers_of(unit.side.other):
-            if dist(unit.x, unit.y, t.x, t.y) <= radius + t.radius:
-                combat.damage_tower(t, stats.death_damage, events)
+        blast = PendingSpell(
+            side=unit.side, x=unit.x, y=unit.y, radius=stats.death_damage_radius,
+            damage=stats.death_damage, tower_multiplier=1.0,
+            resolve_at=engine.time + stats.death_delay, card_name=stats.name)
+        if stats.death_delay > 0:
+            engine.spells.append(blast)
+        else:
+            combat.resolve_spell(blast, engine.units_of(unit.side.other),
+                                 engine.towers_of(unit.side.other), events)
         events.append({"type": "death_damage", "side": unit.side,
                        "card": stats.name, "amount": stats.death_damage})
