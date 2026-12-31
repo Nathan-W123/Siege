@@ -330,6 +330,7 @@ Card scores are exported in JSON reports under `card_scores`.
 ```
 configs/
   cards.yaml          # Card stats (balance lives here)
+  balance_changes.yaml # What Supercell changed since the public card table
   ladder_decks.yaml   # Top UC ladder meta decks (~70)
   card_categories.yaml # Roles for adaptive deck builder
   decks.yaml          # Named decks + pools
@@ -548,7 +549,9 @@ python -m scripts.sync_card_stats --refresh  # re-download the reference
 
 The reference (`configs/reference_card_stats.json`) is a vendored
 distillation of [RoyaleAPI's `cr-api-data`](https://github.com/RoyaleAPI/cr-api-data)
-mirror of Supercell's card table. The tool only rewrites fields whose
+mirror of Supercell's card table, made in autumn 2023. What Supercell has
+changed since stands in `configs/balance_changes.yaml`, with the page of each
+change, and is laid over it. The tool only rewrites fields whose
 schemas align cleanly (`hp`, `damage`, `hit_speed`, `speed`, `count` — the
 ones breakpoints depend on) and reports the rest rather than guessing.
 

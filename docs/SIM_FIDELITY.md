@@ -25,10 +25,11 @@ more than fifty differences. The ones that change play are corrected:
 | | It was | It is now |
 |---|---|---|
 | [Levels](#one-level-for-all-cards-and-towers) | Rares 1.21, Epics 1.6, Legendaries 2.12 times too strong | all cards and towers at one level |
+| [Balance](#balance-changes-since-the-table) | the numbers of September 2023 | those of December 2026 |
 | [Targets](#troops-turn-to-what-they-meet) | who had set off for a tower ignored every enemy | goes for the nearest target in sight |
 | [Spawners](#cards-that-bring-other-units) | huts, Witches, Goblin Barrel, Graveyard brought nobody | bring their units |
 | [Spells](#spells) | one hit on all in a circle, a fixed time after the play | fly, roll, come in waves, push, slow |
-| [Hits](#what-one-hit-reaches-and-does) | one blow at one target or a circle | lanes, fans, beams, hooks; a Miner does a quarter to towers |
+| [Hits](#what-one-hit-reaches-and-does) | one blow at one target or a circle | lanes, fans, beams, hooks; a Miner does a fifth to towers |
 | [Timing](#first-hits-charges-dashes-jumps) | first hit at once or a whole `hit_speed` late | after the part of the attack that is left |
 | [Bodies and ranges](#ranges-and-bodies) | half a tile for everybody, estimated ranges | the table's |
 | [Walking](#how-fast-troops-walk) | one tile per second for a medium troop | 1.17 |
@@ -44,11 +45,11 @@ near the end.
 
 *Where the numbers come from.* Unless a section says otherwise: the public card table of the
 game in RoyaleAPI's [`cr-api-data`](https://github.com/RoyaleAPI/cr-api-data)
-(`scripts/sync_card_stats.py` compares the files with it). That table is older than today's
-game, whose numbers change every month. Rules that a table cannot hold were checked on 41
-recordings of real matches (2021 to 2024, 6,939 labelled pictures half a second apart), or
-taken from Supercell's release notes and from the descriptions of
-[crforge](https://github.com/voonhous/crforge), an open simulator that is checked against
+with everything that [Supercell has changed since](#balance-changes-since-the-table), up to its
+page of December 2026 (`scripts/sync_card_stats.py` compares the files with both). Rules that a
+table cannot hold were checked on 41 recordings of real matches (2021 to 2024, 6,939 labelled
+pictures half a second apart), or taken from Supercell's release notes and from the descriptions
+of [crforge](https://github.com/voonhous/crforge), an open simulator that is checked against
 recorded matches; no code was taken from it.
 
 ---
@@ -65,9 +66,9 @@ by the `rarity` that every card and every unit carries; a Common keeps its numbe
 
 | At `--card-levels` 11 | Before | Now | In the game |
 |---|---|---|---|
-| The Log takes of a Barbarian | 92% | 43% | 43% |
+| The Log takes of a Barbarian | 92% | 37% | 37% |
 | Shots of a princess tower that fell a Miner | 20 | 12 | 12 |
-| Blows of a Knight that fell a P.E.K.K.A | 30 | 19 | 19 |
+| Blows of a Knight that fell a P.E.K.K.A | 30 | 20 | 20 |
 | Princess tower, health / damage | 3584 / 128 | 3052 / 109 | 3052 / 109 |
 | King tower, health / damage | 6144 / 128 | 4824 / 109 | 4824 / 109 |
 
@@ -80,7 +81,7 @@ Towers grow more slowly than cards up to level 9 and like them from there on. So
 (2.56): they are right within 0.5% from level 9 on, and weaker than the real ones below that
 (a level-1 princess tower has 1192 health instead of 1400).
 
-**Champions** had estimates that fitted no level and have the table's rows now. **Hero
+**Champions** had estimates that fitted no level and have the numbers of level 11 now. **Hero
 troops** are their card with an ability (`base` in `configs/heroes.yaml`). **Evolutions** have
 the numbers of their card; an entry in `configs/evolutions.yaml` holds only what a source
 gives as different.
@@ -93,8 +94,41 @@ at 4.5.
 [gamesguideinfo.com](https://www.gamesguideinfo.com/clash-royale/overview/xp-upgrade-requirements-and-benefits)
 (princess) and [simplegameguide.com](https://simplegameguide.com/clash-royale-how-to-upgrade-king-tower/)
 (king); evolutions from Supercell's
-[balance changes](https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2/),
-the last of 4 August 2026.
+[balance changes](https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2/)
+too.
+
+### Balance changes since the table
+
+The table knows Supercell's changes of August 2023 and none of October 2023: its Tesla hits every
+1.1 s already, its Bomb Tower still every 1.6 s. Numbers have changed in almost every month since.
+`configs/balance_changes.yaml` holds what is different today, after the changes of 16 December
+2026: 232 numbers of 99 cards and six of rules, each with its months and their pages. The largest,
+at level 11:
+
+| Card | What | Table | Today | Last changed |
+|---|---|---|---|---|
+| Battle Healer | damage, every | 148, 1.5 s | 268, 2 s | August 2026 |
+| Golemite | damage | 49 | 84 | August 2025 |
+| X-Bow | damage, every | 41, 0.3 s | 61, 0.4 s | October 2026 |
+| Electro Giant | what he gives back to a tower | 128 | 38 | May 2026 |
+| Giant Skeleton | his bomb, the same on a tower | 534, 1068 | 688, 688 | May 2026 |
+| Phoenix | hatched: health, damage | 842, 174 | 1052, 217 | November 2025 |
+| Minions | reach, a hit every | 1.6 tiles, 1 s | 2.5 tiles, 1.2 s | February 2026 |
+| Wall Breakers | damage | 392 | 302 | October 2026 |
+| Fireball, Arrows, The Log | damage to a tower | 207, 111, 58 | 159, 75, 35 | September 2026 |
+| Rage | faster by, for | 35%, 6 s | 30%, 4.5 s | October 2025 |
+| Elixir Collector | one elixir every | 9 s | 15 s | October 2026 |
+| Graveyard | Skeletons | 15 | 12 | June 2026 |
+
+A change counts when its "before" is the number of the table or of the month before. For February,
+April, September and December 2024 no page could be found, and that of March 2024 is another
+site's. Four steps are on no page that we could read, only the numbers after them: X-Bow 41 to 43
+damage, Dart Goblin 135 to 133, Electro Giant 128 to 50 on towers, and the Three Musketeers of
+November 2025. Where a page has only a percentage (Snowball, Lava Hound, Goblin Drill, the Guards'
+shield), the number is worked out.
+
+Pages name the first hit only when it changes. Where only `hit_speed` did, `load_time` has moved
+with it, and the first hit comes when it came before.
 
 ### Ranges and bodies
 
@@ -204,7 +238,7 @@ until 0.1 s after. Before that she stands and charges for 0.8 s (`dash_wait`), a
 she can be hit. A stun or another target starts it again.
 
 **Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost from the moment he is played
-until he has somebody in reach, and again 1.8 s after the last one; circles and spells still hit
+until he has somebody in reach, and again 2 s after the last one; circles and spells still hit
 him. He used to have a charge, which he does not have in the game. A Tesla goes under the ground
 after 0.8 s. There only Earthquake, Freeze and the damage of Rage reach it (`reaches_hidden`), and
 the slow of an Ice Golem's end. It needs 0.8 s to come up (`up_time`) before the 0.4 s of its
@@ -214,7 +248,7 @@ strike begin, and a frozen one stays where it is.
 used to stand there at once; now they dig from their king tower, 2.2 s for a Miner and 4.7 s for
 a Drill to the enemy's princess tower, and nobody can hurt them on their way.
 
-**Shields — Dark Prince, Guards, Royal Recruits.** 150, 150 and 94 health in front of their own.
+**Shields — Dark Prince, Guards, Royal Recruits.** 150, 160 and 94 health in front of their own.
 The hit that breaks a shield goes no further, so a Dark Prince lives through a Lightning.
 
 **Buildings** lose their health evenly over their lifetime: half of it is left after half the
@@ -228,26 +262,26 @@ Amounts are those of the card's first level.
 
 | Card | Before | Now |
 |---|---|---|
-| Miner | full damage to towers | a quarter (`tower_multiplier`) |
+| Miner | full damage to towers | a fifth (`tower_multiplier`) |
 | All with a splash | troops or the tower | all in the circle that the card can attack, counted to its edge |
 | Wall Breakers | spared the troops beside the building | hit them, flyers too |
 | Electro Wizard | one beam | two, for his target and the nearest other, or both on one (`targets_at_once`) |
 | Inferno Tower | in a straight line to 6 times the damage after 3 s | 20, from 2 s after its first hit 75, from 4 s 400 (`ramp_stages`) |
 | Inferno Dragon | the same | 30, 100, 350 |
-| Mighty Miner | always the same | 40, from 2.25 s 200, from 4.5 s 400 |
-| Ice Wizard | slowed nobody | 35% off walking and hitting for 2.5 s (`hit_slow`) |
+| Mighty Miner | always the same | 43, from 2 s 200, from 4 s 400 |
+| Ice Wizard | slowed nobody | 30% off walking and hitting for 2.5 s (`hit_slow`) |
 | Hunter | one pellet of ten | ten, 7 degrees apart; each ends at the body that it touches first (`shots`, `fan`) |
-| Bowler | circle of 1.8 around the target | a lane that ends 7.5 tiles from him and is 1 wide to each side (`lane`) |
+| Bowler | circle of 1.8 around the target | a lane that ends 7 tiles from him and is 1 wide to each side (`lane`) |
 | Magic Archer | one target | a lane that ends 11 tiles from him and is 0.25 wide to each side |
 | Executioner | circle around the target every 0.9 s | a lane out and, 1.5 s later, back; 2.4 s between throws (`lane_return`) |
 | Valkyrie | circle around her target | around herself |
 | Mortar | shot at everything | not at what is nearer than 3.5 tiles (`min_range`) |
 | Fisherman | only his slap | a hook for targets on the ground 3.5 to 7 tiles away: it pulls a troop to him and him to a building (`hook_*`) |
-| Ram Rider | only the ram | her bola: 86 every 1.1 s to a troop within 5.5 tiles, the first after 0.4 s, and 70% off its walk for 2 s (`rider_*`) |
-| Firecracker | 90 in a circle of 1.5 | five sparks of 25 that fly on from her target (`sparks`); each shot throws her 1.5 tiles back |
+| Ram Rider | only the ram | her bola: 86 every second to a troop within 5.5 tiles, the first after 0.4 s, and 70% off its walk for 2 s (`rider_*`) |
+| Firecracker | 90 in a circle of 1.5 | five sparks of 25 that fly on from her target (`sparks`); each shot throws her a tile back |
 | Sparky | stood still | thrown 0.75 tiles back |
-| Electro Giant | only hit buildings | also strikes back at every unit and tower that hits him from less than 2 tiles away: 120, to towers 80, and a stun of 0.5 s (`reflect_*`). Spells, blasts and landings are no attacks |
-| Battle Healer | healed nobody | each hit gives 48 to all own troops within 4 tiles, herself too (`heal_*`). When nobody has been in her reach for 5 s, and from her start on, she gets 16 a second |
+| Electro Giant | only hit buildings | also strikes back at every unit and tower that hits him from less than 2 tiles away: 120, to towers 24, and a stun of 0.5 s (`reflect_*`). Spells, blasts and landings are no attacks |
+| Battle Healer | healed nobody | each hit gives 48 to all other own troops within 3 tiles (`heal_*`) |
 | Heal Spirit | healed nobody | gives 189 to all own troops within 2.5 tiles of whom it hits |
 
 Nobody is healed beyond the health that he came with (a Clone's copy never), and no building is.
@@ -256,10 +290,10 @@ Five cards also do something where they are played, long before they can act (`l
 
 | Card | To enemies within | Damage | Besides |
 |---|---|---|---|
-| Electro Wizard | 2.5 tiles | 159, none to towers | stun of 0.5 s |
+| Electro Wizard | 3.0 tiles | 159, none to towers | stun of 0.5 s |
 | Ice Wizard | 3.0 tiles | 69, none to towers | his slow for 1 s |
 | Mega Knight | 2.2 tiles, on the ground, 0.3 s later | 355, towers too | 1 tile back |
-| Goblin Drill | 2.0 tiles, on the ground | 51, 30% of it to towers | 1 tile back |
+| Goblin Drill | 2.0 tiles, on the ground | 51, a quarter of it to towers | 1 tile back |
 | Battle Healer | 2.5 tiles, own troops instead | | gives them 95 |
 
 The range of a shot counts from its thrower, though it starts a little in front of him
@@ -268,7 +302,7 @@ all five sparks hit whoever stands within 1.5 tiles of the Firecracker's target.
 Hunter's pellets hit a troop follows from their angles: ten up to 2.4 tiles, seven up to 2.9,
 five up to 3.8 and three from there to 5 tiles, which is as far as he shoots.
 
-*Why it matters:* a Miner brought a tower down four times too fast, and an Inferno Tower needed
+*Why it matters:* a Miner brought a tower down five times too fast, and an Inferno Tower needed
 12 s for a Golem instead of 6.5. Placing decides what these cards are worth: a Magic Archer in
 line with troop and tower, a Mortar that lets a Knight stand beside it, an Electro Wizard put
 on top of a Skeleton Army.
@@ -294,10 +328,10 @@ damage hits only enemies of the fallen unit, on the ground and in the air:
 |---|---|---|---|
 | Golem | 140, 2 tiles | 1.8 tiles | |
 | Golemite | 62, 2 tiles | 0.9 | |
-| Ice Golem | 40, 2 tiles | | his slow for 1.5 s |
-| Phoenix | 135, 2.5 tiles | 2.0 | 30% of it to towers (`death_tower_share`) |
-| Skeleton Barrel | 52, 2 tiles | 1.0 | it falls for 0.6 s, then come blast and Skeletons |
-| Giant Skeleton | 334, 3 tiles | 1.8 | a bomb: after 3 s (`death_delay`); twice as much to towers |
+| Ice Golem | 40, 2 tiles | | his slow for 2.5 s |
+| Phoenix | 135, 2.5 tiles | 2.0 | |
+| Skeleton Barrel | 64, 2 tiles | 1.0 | it falls for 0.6 s, then come blast and Skeletons |
+| Giant Skeleton | 430, 3 tiles | 1.8 | a bomb: after 3 s (`death_delay`) |
 | Balloon | 150, 3 tiles | | a bomb: after 3 s |
 | Bomb Tower | 105, 3 tiles | | a bomb: after 3 s, also when its time is up |
 
@@ -316,14 +350,14 @@ Damage is given for the first level of the card.
 |---|---|---|
 | Arrows | one hit of 48 | three waves of 48, 0.2 s apart |
 | Lightning | hit all in its circle | three strikes 0.46 s apart, each at the one with the most health left; towers count |
-| Earthquake | one hit of 120 on all | 39 a second for 3 s, 3.5 times that on buildings, 65% on towers; ground units walk at half speed until it ends |
-| Poison | 40 a second, 35% on towers | 57 a second for 8 s, 30% on towers; who is in it walks 15% slower, and still for a second after it |
-| Tornado | 40 once, everybody dragged up to 8.8 tiles | 53 twice, 17% on towers; a Knight is dragged 4.5 tiles, a Giant 3.4; not a building, nor who is still being placed |
-| Freeze | no damage | 72, and 4 s as before |
-| Giant Snowball | one hit | also slows walking and hitting by 35% for 2.5 s |
-| Rage | own troops walk 35% faster and hit 35% harder within 5 tiles | walking, hitting and calling others at 135% within 3 tiles, for buildings and towers too; stays for up to 2 s on who leaves; 120 damage once |
+| Earthquake | one hit of 120 on all | 39 a second for 3 s, 3.5 times that on buildings, 60% on towers; ground units walk at half speed until it ends |
+| Poison | 40 a second, 35% on towers | 57 a second for 8 s, 23% on towers; who is in it walks 15% slower, and still for a second after it |
+| Tornado | 40 once, everybody dragged up to 8.8 tiles | 53 once, 17% on towers; a Knight is dragged 4.5 tiles, a Giant 3.4; not a building, nor who is still being placed |
+| Freeze | no damage, 4 s | 93, and 3.5 s |
+| Giant Snowball | one hit | also slows walking and hitting by 30% for 3 s |
+| Rage | own troops walk 35% faster and hit 35% harder within 5 tiles | walking, hitting and calling others at 130% within 3 tiles for 4.5 s (a Lumberjack's 5.5 s), for buildings and towers too; stays for up to a second on who leaves; 112 damage once |
 | Clone | 3.5 tiles | 3 tiles |
-| Void | a troop that walks, for 3 elixir | 5 elixir, three strikes a second apart within 2.5 tiles: 435 on one who is there alone, 184 on each of two to four, 96 on each of more; towers count and take 61, 32 or 22 |
+| Void | a troop that walks, for 3 elixir | 5 elixir, three strikes a second apart within 2.5 tiles: 435 on one who is there alone, 209 on each of two to four, 105 on each of more; towers count and take 61, 32 or 22 |
 
 **On the way.** Thrown spells fly from the king tower: Arrows 21 tiles a second, Snowball 16,
 Fireball 12, Goblin Barrel 7.8, Rocket 6.8. A Rocket needs 3.5 s to the enemy's princess
@@ -357,12 +391,11 @@ been gone.
 
 *Sources besides the table:* the three waves are in Supercell's
 [release notes](https://supercell.com/en/games/clashroyale/blog/release-notes/november-update/).
-Void's cost and damage are those of its rework, with the faster strikes of three weeks later
-([Supercell, August 2026](https://supercell.com/en/games/clashroyale/blog/news/final-august-balance-changes-826/)).
-That it strikes three times within 2.5 tiles is older
-([March 2025](https://theriagames.com/clash-royale/guides/void-unleashed-challenge)), and that
-the first strike comes after a second is a guess. It was changed twice more, in October and
-December 2026; no page that we could read says how.
+Void is that of its rework
+([Supercell, August 2026](https://supercell.com/en/games/clashroyale/blog/news/final-august-balance-changes-826/))
+with the changes of October and December; that it strikes three times within 2.5 tiles is older
+([March 2025](https://theriagames.com/clash-royale/guides/void-unleashed-challenge)). Tornado hurts
+once since April 2025, and which of its two hits is left no page says; here it is the first.
 Earthquake's `building_damage_percent` 350 means 3.5 times: players' damage tables give 381 on a
 building against 109 on a troop. Tornado's pull, Lightning's order, the time a push takes, whom
 The Log moves and the shape of the rings are crforge's.
@@ -382,24 +415,24 @@ they are played for:
 | Goblin Hut | 3 Spear Goblins every 11 s for 29 s, 1 at its end |
 | Barbarian Hut | 3 Barbarians every 15 s for 30 s, 1 at its end |
 | Goblin Cage | a Goblin Brawler at its end, after 20 s at the latest |
-| Goblin Drill, now a building | 1 Goblin every 3 s for 9 s, 2 at its end |
+| Goblin Drill, now a building | 1 Goblin every 3 s for 10 s, 2 at its end |
 | Witch | 4 Skeletons every 7 s |
 | Night Witch | 2 Bats every 5 s, 1 when she falls |
-| Graveyard | 15 Skeletons one by one, 3 to 4 tiles from its middle |
+| Graveyard | 12 Skeletons one by one, 3 to 4 tiles from its middle |
 | Goblin Barrel | 3 Goblins where it lands |
-| Skeleton Barrel, now a flying troop | 7 Skeletons and 52 damage where it falls, 0.6 s later |
+| Skeleton Barrel, now a flying troop | 7 Skeletons and 64 damage where it falls, 0.6 s later |
 | Barbarian Barrel, Royal Delivery | 1 Barbarian, 1 Royal Recruit |
 | Battle Ram, Goblin Giant | 2 Barbarians, 2 Spear Goblins when they fall |
 | Goblin Gang | 3 Spear Goblins behind its 3 Goblins |
 | Elixir Golem | 2 halves, then 4 small ones; the enemy gets 1, 1 and 2 elixir for them |
-| Phoenix | an egg with 198 health where she falls. After 4.3 s she hatches from it with 696 health and 144 damage, and acts 0.73 s later (`spawn_once`). If the egg is broken before, nothing comes |
-| Elixir Collector | 8 elixir in 65 s |
+| Phoenix | an egg with 262 health where she falls. After 3.8 s she hatches from it, as strong as before, and acts 0.73 s later (`spawn_once`). If the egg is broken before, nothing comes |
+| Elixir Collector | 8 elixir in 110 s |
 
 A building leaves its last units also when its time is up, not only when it is
 destroyed. A freeze or stun delays its next wave, and a Rage hurries it.
 
 Spirits, Wall Breakers and the Battle Ram are gone with their first hit; they used
-to stay and hit again. The Ice Spirit stops what it hits for 1.2 s. The evolved Battle Ram
+to stay and hit again. The Ice Spirit stops what it hits for 1.1 s. The evolved Battle Ram
 bounces off and rams again; how far it bounces no source says.
 
 *Why it matters:* 51 of the 70 ladder decks hold a card that this changes (23 of them only
@@ -434,11 +467,17 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 
 **Not in the simulator**
 
-- The Cannon Cart leaves no cannon. Mother Witch and Goblin Curse turn nobody into a pig or a
-  goblin. The Skeleton King collects no souls. The Suspicious Bush hides nobody. The Mega Knight
-  does not jump. The Monk's third blow is like his others: in the game it does 420 instead of 140
-  and throws whom it hits 1.8 tiles back, heavy ones too. The Electro Dragon has a circle instead
-  of a chain. Rascals are three equal units.
+- **Cards that Supercell has rebuilt since the table** are still the old ones. The Furnace is a
+  troop today that lets a Fire Spirit out every 6 s; its damage is on no page that we could read.
+  The Goblin Hut has 1,180 health and lets one Spear Goblin out every 2.4 s, but only while enemies
+  are near. The Three Musketeers have their new health, but not their second weapon. Abilities work
+  once since August 2026 and charge again here.
+- The Cannon Cart has the half of its health that it drives with, and leaves no cannon with the
+  other. Vines hit all in their circle once, not the three with the most health, and hold nobody.
+  Mother Witch and Goblin Curse turn nobody into a pig or a goblin. The Skeleton King collects no
+  souls. The Suspicious Bush hides nobody. The Mega Knight does not jump. The Monk's third blow is
+  like his others: in the game it does 420 instead of 140 and throws whom it hits 1.8 tiles back,
+  heavy ones too. The Electro Dragon has a circle instead of a chain. Rascals are three equal units.
 - An evolution differs from its card only in numbers: no Knight's shield, no Hunter's net, no
   Skeletons that multiply. Abilities of champions and heroes are estimates.
 - Which copy of a card is the evolved one (every third or so) is not counted: a deck holds
@@ -468,10 +507,11 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   comes at once, in the game over a second. A Phoenix's egg can be aimed at from the first moment,
   in the game only after 0.3 s.
 
-**Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines and Ronin are
-not in the table and keep their estimates, on the scale of a Common. So do Little Prince, Boss
-Bandit and Goblinstein. Royal Delivery and Barbarian Barrel have no share for towers there and
-keep 35%.
+**Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines, Ronin, Little
+Prince, Boss Bandit and Goblinstein are not in the table. What Supercell's pages name of them is in,
+the rest is estimated. Little Prince's health is from
+[an article of November 2023](https://mobilematters.gg/clash-royale/clash-royale-little-prince).
+Royal Delivery and Barbarian Barrel have no share for towers anywhere and keep 35%.
 
 **The bots** became better on the same day. They had never played Balloon, Golem, Lava Hound, Ram
 Rider, Royal Giant or Royal Hogs, and had thrown their cheapest spell at empty ground to get at the
@@ -483,10 +523,15 @@ spell at where somebody stands when they play it; those that walk may be gone wh
 ## Keeping the numbers right
 
 `scripts/sync_card_stats.py` compares `configs/cards.yaml` and `heroes.yaml` with a distilled copy
-of the table (`configs/reference_card_stats.json`, renewed with `--refresh`) and can rewrite them
-with `--apply`. It leaves alone what it cannot compare: spells with an effect of their own, and
+of the table (`configs/reference_card_stats.json`, renewed with `--refresh`) on which it lays
+Supercell's changes since (`configs/balance_changes.yaml`), and can rewrite them with `--apply`. It
+leaves alone what it cannot compare: spells with an effect of their own, and
 cards whose row describes something else than ours (huts, Rascals, Skeleton Barrel). The tests hold
 these numbers.
+
+**When Supercell changes numbers again:** put each into `balance_changes.yaml`, with the month and
+its page, and into the card file. `tests/test_balance_changes.py` says what the simulator does not
+load yet, and what does not come out at level 11 as the page has it.
 
 Three rules that cost time once:
 
@@ -504,12 +549,13 @@ Earlier changes of the rules: 31 July 2026 (211 numbers taken from the table), 3
 1. **Real-match error analysis.** Once live play runs a `human`-tier policy end to end, log where
    the simulator expected something else than what happened. That should decide the next round of
    this list.
-2. **A newer card table.** The numbers here are those of a public table that is older than
-   today's game.
+2. **Furnace and Goblin Hut** as they are today, when their missing numbers can be read somewhere,
+   and Supercell's changes of every new month.
 3. **Flight time of shots**, then the simplified abilities, as far as matches show that they
    matter.
 
-Tests: `tests/test_levels.py`, `test_sync_card_stats.py`, `test_heroes_evolutions.py` (numbers),
+Tests: `tests/test_levels.py`, `test_sync_card_stats.py`, `test_balance_changes.py`,
+`test_heroes_evolutions.py` (numbers),
 `test_targeting.py`, `test_collision.py`, `test_timing.py`, `test_mechanics.py`, `test_hits.py`
 (troops), `test_spells.py`, `test_spell_effects.py`, `test_formation.py` (spells),
 `test_spawners.py`, `test_win_conditions.py`.
