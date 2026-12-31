@@ -13,6 +13,14 @@ TOWER_RADIUS = 1.0
 
 
 @dataclass
+class Hook:
+    """A Fisherman's hook, from the moment at which he takes aim."""
+    target_id: int
+    left: float                   # seconds until he throws it; below 0: since he did
+    caught: bool = False          # it has hold of its target
+
+
+@dataclass
 class Unit:
     id: int
     stats: CardStats
@@ -42,6 +50,9 @@ class Unit:
     charged: bool = False         # charge complete; next hit is the charged one
     ramp_time: float = 0.0        # seconds locked onto `ramp_target_id`
     ramp_target_id: int | None = None
+    rooted_until: float = 0.0     # sim time until which its own attack keeps it in place
+    hook: Hook | None = None      # Fisherman
+    rider_cooldown: float = 0.0   # Ram Rider
     next_wave: float | None = None  # spawners: seconds to the next wave; None = not begun
 
     @property
@@ -87,6 +98,18 @@ class Tower:
     @property
     def is_king(self) -> bool:
         return self.kind == "king"
+
+
+@dataclass
+class Blow:
+    """A hit that falls later than what causes it: a Mega Knight is still in the air,
+    and an Executioner's axe still has to come back."""
+    at: float                     # sim time
+    unit: Unit                    # whose hit it is
+    x: float                      # where it falls, or where its lane starts
+    y: float
+    way: tuple[float, float] | None = None   # the lane's direction; None = a landing
+    damage: float = 0.0           # of the axe
 
 
 @dataclass

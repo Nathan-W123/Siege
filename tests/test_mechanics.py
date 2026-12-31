@@ -129,17 +129,16 @@ def test_ramp_resets_when_the_target_changes(cards):
     inferno = _fake(cards["inferno_tower"])
     mechanics.advance_ramp(inferno, 7, dt=0.1)   # acquires the lock
     mechanics.advance_ramp(inferno, 7, dt=3.0)   # holds it
-    assert mechanics.ramp_multiplier(inferno) > 5.0
+    assert mechanics.ramp_multiplier(inferno) == 3.75
     mechanics.advance_ramp(inferno, 9, dt=0.1)
     assert mechanics.ramp_multiplier(inferno) == pytest.approx(1.0)
 
 
-def test_ramp_is_capped_at_the_configured_multiplier(cards):
+def test_ramp_stays_at_its_last_stage(cards):
     inferno = _fake(cards["inferno_tower"])
     mechanics.advance_ramp(inferno, 1, dt=0.1)
     mechanics.advance_ramp(inferno, 1, dt=100.0)
-    assert mechanics.ramp_multiplier(inferno) == pytest.approx(
-        cards["inferno_tower"].ramp_up_multiplier)
+    assert mechanics.ramp_multiplier(inferno) == 20.0
 
 
 def test_cards_without_ramp_are_unaffected(cards):

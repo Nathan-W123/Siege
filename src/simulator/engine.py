@@ -20,7 +20,7 @@ from src.simulator import (
 )
 from src.simulator.cards import ArenaConfig, CardStats, load_cards
 from src.simulator.constants import POCKET_DEPTH, TIME_EPS, CardType, MatchResult, Side
-from src.simulator.entities import PendingSpell, Tower, Unit
+from src.simulator.entities import Blow, PendingSpell, Tower, Unit
 from src.simulator.player import PlayerState
 
 # Deterministic spawn offsets for swarm deploys, indexed by unit count.
@@ -56,6 +56,7 @@ class BattleEngine:
         self.result = MatchResult.ONGOING
         self.units: list[Unit] = []
         self.spells: list[PendingSpell] = []
+        self.blows: list[Blow] = []
         self.towers: list[Tower] = []
         self._next_id = 1
         self._by_id: dict[int, Unit | Tower] = {}
@@ -162,6 +163,7 @@ class BattleEngine:
             self.spells.append(self.cast(side, card, x, y))
             return events
         spawned = self.spawn_units(card, side, x, y, card.count)
+        mechanics.land(spawned[0], self)
         if card.second_unit:
             behind = y - 1.0 if side == Side.BOTTOM else y + 1.0
             spawned += self.spawn_units(self.cards[card.second_unit], side, x, behind,
@@ -285,6 +287,9 @@ class BattleEngine:
             mechanics.spawn_from_spell(s, self, events)
             spell_effects.reschedule(s, self)
 
+        if self.blows:
+            mechanics.deal_blows(self, events)
+
         # 3. Tower attacks
         for t in self.towers:
             if t.hp <= 0 or not t.activated or self._is_frozen(t):
@@ -295,7 +300,7 @@ class BattleEngine:
                 t.target_id = targeting.tower_acquire(t, self.units_of(t.side.other))
                 tgt = self._by_id.get(t.target_id) if t.target_id else None
             if tgt is not None and t.cooldown <= TIME_EPS:
-                combat.apply_attack(t, tgt, self.units_of(t.side.other), events)
+                combat.apply_attack(t, tgt, self.units, events)
                 t.cooldown = t.stats.hit_speed
 
         # 4. Unit targeting
@@ -315,7 +320,8 @@ class BattleEngine:
             if tgt is None:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
-            if targeting.dist(u.x, u.y, tgt.x, tgt.y) > reach:
+            if (targeting.dist(u.x, u.y, tgt.x, tgt.y) > reach
+                    and u.rooted_until <= self.time + TIME_EPS):
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
                 nx, ny = movement.next_position(
                     u, wx, wy, dt, extra_speed=(self.arena.walking_speed
@@ -337,18 +343,18 @@ class BattleEngine:
                 continue
             u.cooldown = max(0.0, u.cooldown - dt * mechanics.hit_pace(u, self.time))
             tgt = self._by_id.get(u.target_id) if u.target_id else None
-            mechanics.advance_ramp(u, u.target_id if tgt is not None else None, dt)
+            if u.stats.between_hits and mechanics.between_hits(u, tgt, self, events):
+                continue
             if tgt is None or getattr(tgt, "hp", 0) <= 0 or u.cooldown > TIME_EPS:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
             if targeting.dist(u.x, u.y, tgt.x, tgt.y) <= reach:
-                hit = combat.apply_attack(u, tgt, self.units_of(u.side.other), events,
-                                          damage_scale=mechanics.attack_scale(u))
+                hit = combat.apply_attack(u, tgt, self.units, events,
+                                          damage_scale=mechanics.attack_scale(u),
+                                          towers=self.towers)
                 mechanics.on_attack(u)
                 u.cooldown = u.stats.hit_speed
-                if u.stats.hit_stun > 0:
-                    for v in hit:
-                        mechanics.stun(v, self.time + u.stats.hit_stun)
+                mechanics.on_hit(u, tgt, hit, self)
                 if u.stats.one_shot:
                     combat.damage_unit(u, u.hp + u.shield_hp, events)
 

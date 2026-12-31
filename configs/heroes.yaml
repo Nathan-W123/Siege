@@ -97,6 +97,7 @@ mighty_miner:
   ability_charge: 18.0
   ability_damage: 334
   ability_radius: 3.0
+  ramp_stages: [[2.25, 5.0], [4.5, 10.0]]   # 40, 200, 400
 
 monk:
   type: troop

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 import yaml
@@ -21,7 +21,8 @@ UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
 # Fields that hold an amount of health or damage: they grow with a card's level.
 HEALTH_FIELDS = ("hp",)
-DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage")
+DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "land_damage",
+                 "rider_damage")
 
 # The level at which the cards of a rarity begin. The files give every card with the
 # numbers of its own first level; `load_cards` takes all of them down to level 1.
@@ -49,7 +50,7 @@ class CardStats:
     targets: TargetType = TargetType.GROUND
     flying: bool = False
     count: int = 1                # units spawned per deploy (swarms)
-    splash_radius: float = 0.0    # 0 = single target
+    splash_radius: float = 0.0    # 0 = single target; with a `lane`: half its width
     lifetime: float = 0.0         # seconds until its time is up; 0 = no limit
     # Seconds after placement before this card can target, move, or attack.
     # ~1s covers most of the roster; siege buildings (mortar, x_bow) and a few
@@ -60,14 +61,52 @@ class CardStats:
     # up and down the board, and across it. 0 = no limit but `sight_range`.
     sight_ahead: float = 0.0
     sight_aside: float = 0.0
+    # How a hit lands. Without these it is one blow at one target.
+    #   tower_multiplier  the share of its damage that a crown tower takes: of a
+    #                 spell, but also of the Miner's hits.
+    #   targets_at_once  Electro Wizard: one attack is this many beams, for his target
+    #                 and the nearest others in reach. With nobody else there,
+    #                 all of them hit the one.
+    #   splash_around_self  Valkyrie: the circle is around her, not around her target.
+    #   lane          Bowler, Magic Archer: the shot flies this far and hurts all that
+    #                 it touches. It starts `lane_start` in front of the thrower.
+    #   lane_return   Executioner: seconds until the axe is back. It hurts them once
+    #                 more on its way, and he stands and waits for it.
+    #   shots, fan    Hunter: this many shots in one attack, `fan` degrees apart. Each
+    #                 of several ends at the first body that it meets.
+    #   sparks        Firecracker: her rocket does nothing by itself. It bursts at her
+    #                 target into this many sparks, `fan` degrees apart, and each
+    #                 flies on down a `lane` of its own.
+    #   recoil        Firecracker, Sparky: tiles that each shot throws the card back.
+    #   min_range     Mortar: it does not see what stands nearer than this.
+    tower_multiplier: float = 1.0
+    targets_at_once: int = 1
+    splash_around_self: bool = False
+    lane: float = 0.0
+    lane_start: float = 0.0
+    lane_return: float = 0.0
+    shots: int = 1
+    fan: float = 0.0
+    sparks: int = 0
+    recoil: float = 0.0
+    min_range: float = 0.0
+    # What a card does to the enemies around where it is played, `land_delay` seconds
+    # after that: long before it can act itself. It reaches whom the card may attack.
+    land_damage: float = 0.0
+    land_radius: float = 0.0
+    land_delay: float = 0.0
+    land_stun: float = 0.0
+    land_slow: float = 0.0
+    land_tower_multiplier: float = 1.0
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
     #   charge_*      Prince/Battle Ram/Dark Prince/Ram Rider, and the
     #                 Bandit/Royal Ghost dash: move `charge_distance` tiles
     #                 unimpeded, then hit harder and move faster until the
     #                 charge is spent or broken.
-    #   ramp_up_*     Inferno Tower/Dragon: damage grows while locked on one
-    #                 target and resets on retarget or stun.
+    #   ramp_stages   Inferno Tower/Dragon, Mighty Miner: (seconds on one target,
+    #                 times the first damage) for every later stage of the beam.
+    #                 It starts again on retarget or stun.
     #   death_*       Lava Hound pups, Golem golemites, Balloon/Giant
     #                 Skeleton death damage. A building also leaves them
     #                 when its time is up (Tombstone, Goblin Cage).
@@ -75,11 +114,13 @@ class CardStats:
     #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
     #                 first hit.
     #   hit_stun      Ice Spirit: seconds that the units it hits stand still.
+    #   slow_*        Ice Wizard: the shares of walking and hitting that his slow
+    #                 takes. `hit_slow`, `land_slow` and `death_slow` are the
+    #                 seconds it lasts after a hit, his landing or his end.
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 1.6
-    ramp_up_time: float = 0.0
-    ramp_up_multiplier: float = 1.0
+    ramp_stages: tuple[tuple[float, float], ...] = ()
     death_spawn: str = ""
     death_spawn_count: int = 0
     death_damage: float = 0.0
@@ -87,6 +128,24 @@ class CardStats:
     deploy_anywhere: bool = False
     one_shot: bool = False
     hit_stun: float = 0.0
+    #   hook_*        Fisherman: a target `hook_min_range` to `hook_range` tiles away
+    #                 gets his hook, for which he stands still for `hook_load`
+    #                 seconds. It pulls a troop to him, and him to a building,
+    #                 and slows either for `hook_slow` seconds.
+    #   rider_*       Ram Rider: on her ram she throws at troops of her own accord,
+    #                 and who is hit walks slower for `rider_slow` seconds.
+    slow_walk: float = 0.0
+    slow_hits: float = 0.0
+    hit_slow: float = 0.0
+    death_slow: float = 0.0
+    hook_range: float = 0.0
+    hook_min_range: float = 0.0
+    hook_load: float = 0.0
+    hook_slow: float = 0.0
+    rider_damage: float = 0.0
+    rider_range: float = 0.0
+    rider_hit_speed: float = 0.0
+    rider_slow: float = 0.0
     # Cards that bring other units. Names are keys of cards.yaml.
     #   spawn         the unit. A troop or building lets `spawn_count` of them
     #                 out every `spawn_interval` seconds, for the first time
@@ -119,7 +178,6 @@ class CardStats:
     own_ground: bool = False
     roll_range: float = 0.0
     spell_delay: float = 0.0
-    tower_multiplier: float = 1.0
     stun_duration: float = 0.0    # zap/lightning: brief stun that resets wind-ups
     # Hero / evolution metadata
     is_hero: bool = False
@@ -132,6 +190,11 @@ class CardStats:
     ability_duration: float = 0.0
     ability_spawn: str = ""       # base card name for spawn ability
     ability_spawn_count: int = 0
+
+    @cached_property
+    def between_hits(self) -> bool:
+        """Whether a beam, a rider or a hook needs a look at this card in every tick."""
+        return bool(self.ramp_stages or self.rider_damage or self.hook_range)
 
     def __post_init__(self) -> None:
         if self.cost < 1:
@@ -175,6 +238,8 @@ def _parse_card(name: str, spec: dict, cards: dict[str, CardStats]) -> CardStats
         spec["type"] = CardType(spec["type"])
     if "targets" in spec:
         spec["targets"] = TargetType(spec["targets"])
+    if "ramp_stages" in spec:
+        spec["ramp_stages"] = tuple(tuple(stage) for stage in spec["ramp_stages"])
     # A hero troop is a card with an ability: what it does not say is as on that card.
     base = spec.pop("base", None)
     return replace(cards[base], name=name, **spec) if base else CardStats(name=name, **spec)

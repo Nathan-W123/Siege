@@ -10,8 +10,9 @@ next hit far harder. Without it, "throw a Skeleton in front of the Prince" —
 one of the cheapest positive trades in the game — is worth nothing, and the
 policy has no reason to learn it.
 
-**Ramp-up** (Inferno Tower, Inferno Dragon). Damage grows while locked on a
-single target and resets on retarget or stun. Without it, Inferno is just a
+**Ramp-up** (Inferno Tower, Inferno Dragon, Mighty Miner). Damage grows in
+stages while locked on a single target and resets on retarget or stun. Without
+it, Inferno is just a
 mediocre single-target tower and the entire "swarm/zap the inferno" and
 "never tank with a Golem into an unzapped Inferno" layer of play disappears.
 
@@ -40,8 +41,8 @@ from typing import TYPE_CHECKING
 
 from src.simulator import combat
 from src.simulator.constants import TIME_EPS, Side
-from src.simulator.entities import Tower, Unit
-from src.simulator.targeting import dist
+from src.simulator.entities import Blow, Hook, Tower, Unit
+from src.simulator.targeting import dist, edge_dist, unit_keeps_lock
 
 if TYPE_CHECKING:
     from src.simulator.engine import BattleEngine
@@ -50,6 +51,10 @@ if TYPE_CHECKING:
 # How far in front of a building's middle its units come out: a building is
 # three tiles deep, and a unit half a tile in radius.
 DOOR = 1.5
+# The Fisherman's hook, in tiles per second: thrown, dragging him to a building, and
+# with a troop on it for every tile per second that this one walks, 0.5 at least.
+HOOK_FLIES, HOOK_DRAGS, HOOK_PULLS = 800 / 60, 450 / 60, 8.5
+HOOK_GAP = 0.2                    # that it leaves between him and the troop
 
 
 # --------------------------------------------------------------- charge
@@ -87,11 +92,11 @@ def charge_speed(unit: "Unit") -> float:
 
 
 def has_ramp(unit: "Unit") -> bool:
-    return unit.stats.ramp_up_time > 0 and unit.stats.ramp_up_multiplier > 1.0
+    return bool(unit.stats.ramp_stages)
 
 
 def advance_ramp(unit: "Unit", target_id: int | None, dt: float) -> None:
-    """Grow the ramp while locked on one target; reset when it changes."""
+    """Count the time on one target, `None` for none in reach; reset when it changes."""
     if not has_ramp(unit):
         return
     if target_id is None or target_id != unit.ramp_target_id:
@@ -107,10 +112,12 @@ def break_ramp(unit: "Unit") -> None:
 
 
 def ramp_multiplier(unit: "Unit") -> float:
-    if not has_ramp(unit):
-        return 1.0
-    progress = min(1.0, unit.ramp_time / unit.stats.ramp_up_time)
-    return 1.0 + progress * (unit.stats.ramp_up_multiplier - 1.0)
+    """The factor of the last stage that the beam has got to."""
+    factor = 1.0
+    for since, stage in unit.stats.ramp_stages:
+        if unit.ramp_time >= since - TIME_EPS:
+            factor = stage
+    return factor
 
 
 # ---------------------------------------------------------------- attack
@@ -124,10 +131,155 @@ def attack_scale(unit: "Unit") -> float:
     return scale
 
 
+def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
+           engine: "BattleEngine") -> None:
+    """What a hit does besides its damage, to everything it touched and to `unit`."""
+    stats, now = unit.stats, engine.time
+    if stats.hit_stun > 0:
+        for body in hit:
+            stun(body, now + stats.hit_stun)
+    if stats.hit_slow > 0:
+        for body in hit:
+            slow(body, now, stats.hit_slow, stats.slow_walk, stats.slow_hits)
+    if stats.lane_return > 0:
+        way = combat.way_to(unit, target)
+        unit.rooted_until = now + stats.lane_return
+        unit.cooldown += stats.lane_return
+        engine.blows.append(Blow(
+            at=unit.rooted_until, unit=unit, x=unit.x + stats.lane_start * way[0],
+            y=unit.y + stats.lane_start * way[1], way=way,
+            damage=stats.damage * unit.damage_multiplier))
+    if stats.recoil > 0:
+        way = combat.way_to(unit, target)
+        _put(unit, unit.x - way[0] * stats.recoil, unit.y - way[1] * stats.recoil, engine)
+
+
+def _put(unit: "Unit", x: float, y: float, engine: "BattleEngine") -> None:
+    """Move `unit` to (x, y), or to where it can stand there."""
+    unit.x = min(max(x, 0.0), engine.arena.width - 0.01)
+    unit.y = min(max(y, 0.0), engine.arena.height - 0.01)
+    if not unit.flying:
+        unit.y = engine._ashore(unit.x, unit.y)
+
+
 def on_attack(unit: "Unit") -> None:
     """A charge is spent by connecting; the ramp is not."""
     if unit.charged:
         break_charge(unit)
+
+
+# -------------------------------------------------------- between two hits
+
+
+def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine",
+                 events: list[dict]) -> bool:
+    """What a beam, a rider and a hook do in every tick, for the cards that have one
+    (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
+    stats, dt = unit.stats, engine.arena.dt
+    if stats.ramp_stages:
+        # The time of a beam is that of its hits: it stands still until the next hit is
+        # less than one `hit_speed` away, and a slow holds it back too.
+        burns = unit_keeps_lock(unit, target) and unit.cooldown <= stats.hit_speed + TIME_EPS
+        advance_ramp(unit, unit.target_id if burns else None, dt * hit_pace(unit, engine.time))
+    if stats.rider_damage > 0:
+        _tick_rider(unit, engine, dt, events)
+    return stats.hook_range > 0 and _tick_hook(unit, target, engine, dt)
+
+
+def _tick_rider(unit: "Unit", engine: "BattleEngine", dt: float, events: list[dict]) -> None:
+    """The Ram Rider's bola: for the nearest enemy troop, and before it for one that
+    she has not slowed yet."""
+    stats, now = unit.stats, engine.time
+    unit.rider_cooldown = max(0.0, unit.rider_cooldown - dt * hit_pace(unit, now))
+    if unit.rider_cooldown > TIME_EPS:
+        return
+    near = [(walk_pace(e, now) <= 1.0 - stats.slow_walk, d, e.id, e)
+            for e in engine.units if e.side != unit.side and e.hp > 0 and not e.is_building
+            and (d := edge_dist(unit, e)) <= stats.rider_range]
+    if not near:
+        return
+    body = min(near)[-1]
+    combat.deal(body, stats.rider_damage * unit.damage_multiplier, events)
+    slow(body, now, stats.rider_slow, stats.slow_walk, stats.slow_hits)
+    unit.rider_cooldown = stats.rider_hit_speed
+
+
+def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine",
+               dt: float) -> bool:
+    """Take aim, throw the hook and haul in. True for as long as this takes: he stands
+    there and does not hit."""
+    stats, now = unit.stats, engine.time
+
+    def away(body: Unit | Tower) -> float:
+        return dist(unit.x, unit.y, body.x, body.y) - body.radius
+
+    if unit.hook is None:
+        if target is None or not stats.hook_min_range <= away(target) <= stats.hook_range:
+            return False
+        unit.hook = Hook(target.id, stats.hook_load)
+    hook = unit.hook
+    body = engine._by_id.get(hook.target_id)
+    if body is None or body.hp <= 0 or (hook.left > 0 and away(body) > stats.hook_range):
+        unit.hook = None
+        return False
+    unit.rooted_until = now + 1.5 * dt          # so for the next tick too
+    if not hook.caught:
+        hook.left -= dt * hit_pace(unit, now)
+        if -hook.left * HOOK_FLIES < away(body) - unit.radius:
+            return True
+        hook.caught = True
+        slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
+    if _haul_in(unit, body, now, dt):
+        slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
+        for mover in (unit, body):
+            if isinstance(mover, Unit) and not mover.is_building:
+                _put(mover, mover.x, mover.y, engine)
+        unit.hook, unit.cooldown = None, stats.hit_speed
+    return True
+
+
+def _haul_in(unit: "Unit", body: Unit | Tower, now: float, dt: float) -> bool:
+    """Pull a troop to the Fisherman, or him to a building. True when it is done."""
+    if isinstance(body, Tower) or body.is_building:
+        mover, to, gap, pace = unit, body, 0.0, HOOK_DRAGS
+    else:
+        mover, to, gap, pace = body, unit, HOOK_GAP, HOOK_PULLS * max(body.stats.speed, 0.5)
+        break_charge(body)
+        body.frozen_until = max(body.frozen_until, now + 1.5 * dt)
+    way = combat.way_to(mover, to)
+    left = edge_dist(mover, to) - gap
+    step = max(min(pace * dt, left), 0.0)
+    mover.x, mover.y = mover.x + way[0] * step, mover.y + way[1] * step
+    return left <= pace * dt
+
+
+# ------------------------------------------------------- blows that fall later
+
+
+def land(unit: "Unit", engine: "BattleEngine") -> None:
+    """A card has come down on the board: what it does to those around it is on its way."""
+    if unit.stats.land_radius > 0:
+        engine.blows.append(Blow(engine.time + unit.stats.land_delay, unit, unit.x, unit.y))
+
+
+def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
+    """The blows that are due: axes on their way back, and what cards do to those
+    around them where they land."""
+    due = [b for b in engine.blows if b.at <= engine.time + TIME_EPS]
+    engine.blows = [b for b in engine.blows if b.at > engine.time + TIME_EPS]
+    for blow in due:
+        stats = blow.unit.stats
+        enemies = combat.exposed(blow.unit, engine.units, engine.towers)
+        if blow.way is not None:
+            combat.fly(stats, blow.x, blow.y, blow.way, blow.damage, enemies, events)
+            continue
+        for body in enemies:
+            if dist(blow.x, blow.y, body.x, body.y) <= stats.land_radius + body.radius:
+                combat.deal(body, stats.land_damage, events, stats.land_tower_multiplier)
+                if stats.land_stun > 0:
+                    stun(body, engine.time + stats.land_stun)
+                if stats.land_slow > 0:
+                    slow(body, engine.time, stats.land_slow, stats.slow_walk, stats.slow_hits)
 
 
 # ----------------------------------------------------------------- stun
@@ -138,12 +290,14 @@ def on_stun(body: Unit | Tower) -> None:
 
     The attack cooldown goes back to full, which is why a 0.5s Zap costs a
     Sparky its entire 4-second wind-up rather than half a second. The target is
-    let go: an X-Bow that was hitting a tower then takes whatever is nearest.
+    let go, also from a hook: an X-Bow that was hitting a tower then takes whatever is nearest.
     """
     if isinstance(body, Unit):
         break_charge(body)
         break_ramp(body)
-    body.cooldown = body.stats.hit_speed
+        body.hook = None
+        body.rider_cooldown = body.stats.rider_hit_speed
+    body.cooldown = max(body.cooldown, body.stats.hit_speed)   # more: his axe is still out
     body.target_id = None
 
 
@@ -168,9 +322,11 @@ def stun(body: Unit | Tower, until: float) -> None:
 def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: float) -> None:
     """Take a share off how fast `body` walks and hits (Ice Wizard: 0.35 of both).
 
-    Of two slows only the stronger one works, as long as it lasts.
+    Of two slows only the stronger one works, as long as it lasts, and of two equal
+    ones the longer.
     """
-    if now < body.slowed_until - TIME_EPS and body.slow_walk + body.slow_hits > walk + hits:
+    if now < body.slowed_until - TIME_EPS and (
+            (body.slow_walk + body.slow_hits, body.slowed_until) > (walk + hits, now + seconds)):
         return
     body.slow_walk, body.slow_hits = walk, hits
     body.slowed_until = now + seconds
@@ -291,3 +447,8 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
                 combat.damage_tower(t, stats.death_damage, events)
         events.append({"type": "death_damage", "side": unit.side,
                        "card": stats.name, "amount": stats.death_damage})
+
+    if stats.death_slow > 0:
+        for body in engine.units_of(unit.side.other) + engine.towers_of(unit.side.other):
+            if dist(unit.x, unit.y, body.x, body.y) <= stats.death_damage_radius + body.radius:
+                slow(body, engine.time, stats.death_slow, stats.slow_walk, stats.slow_hits)

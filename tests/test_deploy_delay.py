@@ -104,7 +104,7 @@ def test_slow_building_cannot_fire_during_its_wind_up(cards, arena):
     deals no damage until its longer deploy_time has elapsed."""
     eng = make_engine(cards, arena)
     bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 14.4)
-    eng.spawn_units(cards["mortar"], Side.BOTTOM, 9.0, 13.5)
+    eng.spawn_units(cards["mortar"], Side.BOTTOM, 9.0, 9.0)   # not in its blind ring
 
     for _ in range(int(DEPLOY_DELAY / arena.dt) + 2):
         eng.tick()
