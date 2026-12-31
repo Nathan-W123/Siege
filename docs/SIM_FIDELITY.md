@@ -185,6 +185,10 @@ without her load, and a beam loads on its target
 ([RoyaleAPI, "Secret Stats"](https://royaleapi.com/blog/secret-stats)). Towers follow the same
 rule.
 
+**At the same moment.** Units struck one after the other, so of two that met, the one first in
+line could kill or stun the other before it struck back. Now all who can strike in a tick do. Of
+390 fights between the same cards at mirrored places 377 end exactly equal; before it was 320.
+
 **Charge — Prince, Dark Prince, Battle Ram, Ram Rider.** Moving `charge_distance` tiles
 unimpeded makes the unit twice as fast and its next hit twice as hard. Connecting spends the
 charge; being body-blocked, pushed or stunned resets it. Without it the "cheap block" layer of
