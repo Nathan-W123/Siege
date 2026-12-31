@@ -56,8 +56,8 @@ if TYPE_CHECKING:
 # Seconds that a push of one tile takes. It gets slower all the time, so that four
 # times the way takes only twice as long.
 PUSH_TIME = 0.45
-# In a Rage everything goes at 135%: walking, hitting and calling others.
-RAGE_PACE = 1.35
+# In a Rage everything goes at 130%: walking, hitting and calling others.
+RAGE_PACE = 1.3
 # How far in front of a building's middle its units come out: a building is
 # three tiles deep, and a unit half a tile in radius.
 DOOR = 1.5
@@ -214,7 +214,7 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
             push_back(engine, body, unit.x, unit.y, stats.push_back, stats.push_all)
     if stats.heal_hit > 0:
         middle = target if stats.one_shot else unit         # a spirit flies to its target
-        heal(engine, unit.side, middle.x, middle.y, stats.heal_radius, stats.heal_hit)
+        heal(engine, unit.side, middle.x, middle.y, stats.heal_radius, stats.heal_hit, unit)
     if stats.lane_return > 0:
         way = combat.way_to(unit, target)
         unit.rooted_until = now + stats.lane_return
@@ -234,11 +234,12 @@ def on_attack(unit: "Unit") -> None:
 
 
 def heal(engine: "BattleEngine", side: Side, x: float, y: float, radius: float,
-         amount: float) -> None:
-    """Health for the troops of `side` around (x, y), but never more than they came with.
-    In the game it takes a second; here it comes at once."""
+         amount: float, healer: "Unit | None" = None) -> None:
+    """Health for the troops of `side` around (x, y), but never more than they came with, and
+    none for the healer herself. In the game it takes a second; here it comes at once."""
     for unit in engine.units_of(side):
-        if not unit.is_building and dist(x, y, unit.x, unit.y) <= radius + unit.radius:
+        if (unit is not healer and not unit.is_building
+                and dist(x, y, unit.x, unit.y) <= radius + unit.radius):
             unit.hp = min(unit.hp + amount, unit.max_hp)
 
 
@@ -262,8 +263,8 @@ def strike_back(attacker: Unit | Tower, hit: list[Unit | Tower], engine: "Battle
 
 def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine",
                  events: list[dict]) -> bool:
-    """What a beam, a rider, a hook and a rest do in every tick, for the cards that have
-    one (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
+    """What a beam, a rider and a hook do in every tick, for the cards that have one
+    (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
     stats, dt = unit.stats, engine.arena.dt
     if stats.ramp_stages:
         # The time of a beam is that of its hits, so a slow holds it back too.
@@ -271,11 +272,6 @@ def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngin
         advance_ramp(unit, unit.target_id if burns else None, dt * hit_pace(unit, engine.time))
     if stats.rider_damage > 0:
         _tick_rider(unit, engine, dt, events)
-    if stats.heal_self > 0:
-        if unit_keeps_lock(unit, target):
-            unit.heals_at = engine.time + stats.heal_after
-        elif engine.time >= unit.heals_at - TIME_EPS:
-            unit.hp = min(unit.hp + stats.heal_self * dt, unit.max_hp)
     return stats.hook_range > 0 and _tick_hook(unit, target, engine, dt)
 
 
@@ -322,14 +318,12 @@ def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine"
         if -hook.left * HOOK_FLIES < away(body) - unit.radius:
             return True
         hook.caught = True
-        slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
         for other in engine.units if _walks(body) else ():
             # It follows the last hook. Between two that pull it would hang for good.
             if other is not unit and other.hook and other.hook.caught and (
                     other.hook.target_id == body.id):
                 other.hook = None
     if _haul_in(unit, body, now, dt):
-        slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
         for mover in (unit, body):
             if _walks(mover) and not mover.flying:
                 mover.y = engine._ashore(mover.x, mover.y)
@@ -657,8 +651,10 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
             burst(remains, engine, events)
 
     if stats.death_spell:
-        engine.spells.append(engine.cast(unit.side, engine.cards[stats.death_spell],
-                                         unit.x, unit.y))
+        spell = engine.cast(unit.side, engine.cards[stats.death_spell], unit.x, unit.y)
+        if stats.death_rage > 0:
+            spell.zone_until = spell.resolve_at + stats.death_rage
+        engine.spells.append(spell)
 
     if stats.death_slow > 0:            # this reaches a Tesla that is down, too
         for body in engine.units_of(unit.side.other) + engine.towers_of(unit.side.other):

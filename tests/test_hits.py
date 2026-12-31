@@ -83,12 +83,12 @@ def strike(engine, attacker, seconds=6.0):
 # ------------------------------------------------------------------- towers
 
 
-def test_a_tower_takes_a_quarter_of_the_miners_hits(cards, arena):
+def test_a_tower_takes_a_fifth_of_the_miners_hits(cards, arena):
     engine = make_engine(cards, arena)
     tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
     miner = spawn_unit(engine, cards["miner"], Side.BOTTOM, tower.x, tower.y - 2.0)
     strike(engine, miner)
-    assert lost(tower) == pytest.approx(cards["miner"].damage / 4)
+    assert lost(tower) == pytest.approx(cards["miner"].damage * 39 / 193, rel=1e-3)
 
     engine = quiet(cards, arena)
     victim = bag(engine, Side.BOTTOM, 9.0, 11.0)
@@ -163,10 +163,10 @@ def test_a_lone_target_takes_both_beams(cards, arena):
 
 
 @pytest.mark.parametrize("name, radius, air, tower_share, delay, push", [
-    ("electro_wizard", 2.5, True, 0.0, 0.0, 0.0),
+    ("electro_wizard", 3.0, True, 0.0, 0.0, 0.0),
     ("ice_wizard", 3.0, True, 0.0, 0.0, 0.0),
     ("mega_knight", 2.2, False, 1.0, 0.3, 1.0),
-    ("goblin_drill", 2.0, False, 0.3, 0.0, 1.0),
+    ("goblin_drill", 2.0, False, 0.247, 0.0, 1.0),
 ])
 def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_share, delay,
                                          push):
@@ -248,7 +248,7 @@ def test_a_tower_pays_less():
     tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
     spawn_unit(engine, cards["electro_giant"], Side.BOTTOM, tower.x, tower.y - 2.6)
     until(engine, lambda: tower.hp < tower.stats.hp, 3.0)
-    assert (lost(tower), cards["electro_giant"].reflect_damage) == (128.0, 192.0)
+    assert (lost(tower), cards["electro_giant"].reflect_damage) == (38.0, 192.0)
     assert engine._is_frozen(tower)
 
 
@@ -294,18 +294,19 @@ def patient(engine, side, x, y, missing=300.0, **stats):
 
 @BOTH_SIDES
 def test_a_battle_healer_heals_all_around_her_with_each_hit(cards, arena, side):
-    """Not beyond their full health, no building and no enemy."""
+    """Not beyond their full health, no building, no enemy, and since August 2026 not
+    herself."""
     engine = quiet(cards, arena)
     foe = bag(engine, side, *spot(engine, side, 9.0, 11.0))
     healer = spawn_unit(engine, cards["battle_healer"], side, *spot(engine, side, 9.0, 9.0),
                         hp=400.0)
-    near, far = (patient(engine, side, x, 9.0) for x in (13.49, 4.49))
+    near, far = (patient(engine, side, x, 9.0) for x in (12.49, 5.49))
     flyer = patient(engine, side, 9.0, 6.0, flying=True)
     scratched = patient(engine, side, 9.0, 7.0, missing=10.0)
     building = patient(engine, side, 7.0, 7.0, type=CardType.BUILDING, lifetime=1e9)
     strike(engine, healer)
     amount = cards["battle_healer"].heal_hit
-    assert healer.hp == 400.0 + amount and lost(foe) == cards["battle_healer"].damage
+    assert healer.hp == 400.0 and lost(foe) == cards["battle_healer"].damage
     assert [lost(u) for u in (near, far, flyer, scratched, building)] == pytest.approx(
         [300.0 - amount, 300.0, 300.0 - amount, 0.0, 300.0])
 
@@ -334,22 +335,6 @@ def test_a_battle_healer_heals_where_she_lands(cards, arena, side):
         300.0 - cards["battle_healer"].land_heal, 300.0, 0.0]
 
 
-def test_a_battle_healer_at_rest_heals_herself(cards, arena):
-    engine, stats = quiet(cards, arena), cards["battle_healer"]
-    healer = spawn_unit(engine, stats, Side.BOTTOM, 9.0, 5.0, hp=400.0)
-    run(engine, 1.0)
-    rested = 400.0 + stats.heal_self
-    assert healer.hp == pytest.approx(rested)
-    foe = bag(engine, Side.BOTTOM, 9.0, healer.y + 2.0)
-    until(engine, lambda: lost(foe) > 0, 3.0)
-    foe.hp, before = 0.0, healer.hp
-    assert before == pytest.approx(rested + stats.heal_hit), "not while she fights"
-    assert until(engine, lambda: healer.hp > before, 6.0) == pytest.approx(5.0)
-    healer.hp = healer.stats.hp - 1.0
-    run(engine, 1.0)
-    assert lost(healer) == 0.0
-
-
 def test_nobody_heals_a_clone(cards, arena):
     engine = quiet(cards, arena)
     clone, = engine.spawn_units(cards["knight"], Side.BOTTOM, 9.0, 8.0, 1, hp_override=1.0)
@@ -376,7 +361,7 @@ def beam(engine, attacker, victim, seconds):
 @pytest.mark.parametrize("name, stages, each", [
     ("inferno_tower", (1, 3.75, 20), 2.0),
     ("inferno_dragon", (1, 100 / 30, 350 / 30), 2.0),
-    ("mighty_miner", (1, 5, 10), 2.25),
+    ("mighty_miner", (1, 200 / 43, 400 / 43), 2.0),
 ])
 def test_a_beam_grows_in_three_stages(cards, arena, name, stages, each):
     engine = quiet(cards, arena)
@@ -439,14 +424,14 @@ def paces(engine, body):
 
 
 def test_the_ice_wizard_slows_all_that_he_hits(cards, arena):
-    """35% off for 2.5 s, in his whole splash and on a tower as well."""
+    """30% off for 2.5 s, in his whole splash and on a tower as well."""
     engine = make_engine(cards, arena)
     tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
     defender = bag(engine, Side.BOTTOM, tower.x, tower.y - 1.5)
     beyond = bag(engine, Side.BOTTOM, tower.x + 3.0, tower.y - 1.5)
     strike(engine, spawn_unit(engine, cards["ice_wizard"], Side.BOTTOM, tower.x, tower.y - 6.0))
     hit_at = engine.time - arena.dt
-    assert paces(engine, defender) == paces(engine, tower) == (0.65, 0.65)
+    assert paces(engine, defender) == paces(engine, tower) == (0.7, 0.7)
     assert paces(engine, beyond) == (1.0, 1.0)
     assert defender.slowed_until == pytest.approx(hit_at + 2.5)
 
@@ -461,7 +446,7 @@ def test_a_giant_under_the_ice_wizards_fire_needs_half_as_long_again(cards, aren
         run(engine, 4.0)
         return start - giant.y
 
-    assert way("ice_wizard") == pytest.approx(0.65 * way("musketeer"), rel=0.05)
+    assert way("ice_wizard") == pytest.approx(0.7 * way("musketeer"), rel=0.05)
 
 
 def test_the_ice_wizard_slows_for_a_second_where_he_lands(cards, arena):
@@ -469,7 +454,7 @@ def test_the_ice_wizard_slows_for_a_second_where_he_lands(cards, arena):
     knight = spawn_unit(engine, cards["knight"], Side.TOP, 9.0, 10.0)
     play(engine, cards, Side.BOTTOM, "ice_wizard", 9.0, 8.0)
     engine.tick()
-    assert paces(engine, knight) == (0.65, 0.65)
+    assert paces(engine, knight) == (0.7, 0.7)
     assert knight.slowed_until == pytest.approx(1.0)
 
 
@@ -481,14 +466,14 @@ def test_the_end_of_an_ice_golem_slows_those_around_it(cards, arena):
     far = bag(engine, Side.BOTTOM, 6.49, 10.0)
     golem.hp = 0.0
     engine.tick()
-    assert paces(engine, near) == paces(engine, flyer) == (0.65, 0.65)
-    assert near.slowed_until == pytest.approx(1.5)
+    assert paces(engine, near) == paces(engine, flyer) == (0.7, 0.7)
+    assert near.slowed_until == pytest.approx(2.5)
     assert paces(engine, far) == (1.0, 1.0)
 
     king = next(t for t in engine.towers if t.side == Side.TOP)
     spawn_unit(engine, cards["ice_golem"], Side.BOTTOM, king.x, king.y - 2.9).hp = 0.0
     engine.tick()
-    assert paces(engine, king)[1] == 0.65
+    assert paces(engine, king)[1] == 0.7
 
 
 def test_a_shorter_slow_does_not_end_a_longer_one(cards, arena):
@@ -555,8 +540,8 @@ def test_a_boulder_rolls_on_through_all_that_stand_in_its_lane(cards, arena, sid
         return bag(engine, side, *spot(engine, side, x, y), **stats)
 
     tank, behind, edge = at(9.0, 6.8), at(9.0, 12.5), at(10.49, 11.0)
-    # It starts a tile in front of him, ends 7.5 from him and is a tile wide to each side.
-    last, too_far = at(8.0, 14.0), at(9.0, 14.6)
+    # It starts a tile in front of him, ends 7 from him and is a tile wide to each side.
+    last, too_far = at(8.0, 13.5), at(9.0, 14.1)
     beside, flyer, at_his_back = at(7.4, 11.0), at(9.0, 10.0, flying=True), at(9.0, 4.05)
     bowler = spawn_unit(engine, cards["bowler"], side, *spot(engine, side, 9.0, 5.5))
     strike(engine, bowler)
@@ -658,14 +643,14 @@ def test_a_fisherman_pulls_a_troop_to_him(cards, arena, side):
     victim = bag(engine, side, *spot(engine, side, 9.0, 12.4))
     engine.tick()
     where = fisherman.x, fisherman.y
-    took = until(engine, lambda: victim.slowed_until, 4.0)
+    took = until(engine, lambda: fisherman.hook and fisherman.hook.caught, 4.0)
     assert (fisherman.x, fisherman.y) == where, "he stands and aims"
     assert took == pytest.approx(1.3 + 5.3 / (800 / 60), abs=0.11)
 
     until(engine, lambda: fisherman.hook is None, 2.0)
     assert abs(victim.y - fisherman.y) - victim.radius - fisherman.radius == pytest.approx(0.2)
     assert lost(victim) == 0.0, "the hook itself does no damage"
-    assert paces(engine, victim) == (0.65, 0.65)
+    assert paces(engine, victim) == (1.0, 1.0), "nor does it slow, since April 2026"
     until(engine, lambda: lost(victim), 1.6)
     assert lost(victim) == cards["fisherman"].damage
 
@@ -794,7 +779,7 @@ def test_a_firecracker_showers_what_stands_behind_her_target(cards, arena):
 
 
 @BOTH_SIDES
-@pytest.mark.parametrize("name, back", [("firecracker", 1.5), ("sparky", 0.75)])
+@pytest.mark.parametrize("name, back", [("firecracker", 1.0), ("sparky", 0.75)])
 def test_a_shot_throws_its_shooter_back(cards, arena, side, name, back):
     engine = quiet(cards, arena)
     shooter = spawn_unit(engine, cards[name], side, *spot(engine, side, 9.0, 8.0))

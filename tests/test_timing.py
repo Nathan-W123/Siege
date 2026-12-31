@@ -41,8 +41,8 @@ def seconds_from_arrival_to_a_hit(eng, walker, victim, limit=12.0):
 
 # --------------------------------------------------------------- first hit
 
-FIRST_HITS = {"knight": 0.5, "mini_pekka": 0.5, "valkyrie": 0.1, "barbarians": 0.4, "musketeer": 0.8,
-              "cannon": 0.9, "mortar": 1.0, "inferno_tower": 1.2, "sparky": 4.0}
+FIRST_HITS = {"knight": 0.5, "mini_pekka": 0.5, "valkyrie": 0.1, "barbarians": 0.4, "musketeer": 0.7,
+              "cannon": 1.0, "mortar": 1.0, "inferno_tower": 1.2, "sparky": 4.0}
 
 
 @pytest.mark.parametrize("name,seconds", FIRST_HITS.items())

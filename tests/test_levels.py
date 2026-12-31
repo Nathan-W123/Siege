@@ -113,7 +113,8 @@ def test_all_cards_follow_one_ladder_from_their_first_level_on(table):
 @pytest.mark.parametrize("level", [11, 14])
 def test_cards_of_one_level_have_the_numbers_of_the_game(table, level):
     """A Rare begins at level 3, an Epic at 6, a Legendary at 9: read side by side, their
-    first numbers made them 1.2, 1.6 and 2.1 times as strong as a Common."""
+    first numbers made them 1.2, 1.6 and 2.1 times as strong as a Common. What Supercell
+    changed since the table was made is for test_balance_changes.py."""
     raw, (cards, _), checked = read_cards(), scaled_tables(level), 0
     for name, row in table.items():
         for field in ("hp", "damage", "spell_damage"):
@@ -122,7 +123,7 @@ def test_cards_of_one_level_have_the_numbers_of_the_game(table, level):
                 theirs = amounts[level - FIRST_LEVEL[row["rarity"]]]
                 assert getattr(cards[name], field) == theirs, (name, field)
                 checked += 1
-    assert checked > 150
+    assert checked > 100
 
 
 def test_commons_keep_their_first_numbers(cards):
@@ -134,10 +135,11 @@ def test_commons_keep_their_first_numbers(cards):
 
 
 def test_breakpoints_across_rarities(cards):
-    """The Log takes 43% of a Barbarian and 40% of a Musketeer; it took 92% and 71%."""
+    """The Log takes 37% of a Barbarian and of a Musketeer. With each card at its own first
+    level it would take 79% and 65%."""
     log = cards["log"].spell_damage
-    assert log / cards["barbarians"].hp == pytest.approx(0.43, abs=0.01)
-    assert log / cards["musketeer"].hp == pytest.approx(0.40, abs=0.01)
+    assert log / cards["barbarians"].hp == pytest.approx(0.37, abs=0.01)
+    assert log / cards["musketeer"].hp == pytest.approx(0.37, abs=0.01)
     assert cards["fireball"].spell_damage < cards["musketeer"].hp
     assert cards["zap"].spell_damage < cards["goblins"].hp < log
 

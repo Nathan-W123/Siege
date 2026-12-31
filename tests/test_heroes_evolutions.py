@@ -1,10 +1,10 @@
-import json
 from dataclasses import replace
 
 import pytest
 
+from scripts.sync_card_stats import load_reference
 from src.decks.catalog import DeckCatalog
-from src.simulator.cards import CONFIG_DIR, load_cards
+from src.simulator.cards import load_cards
 from src.simulator.constants import Side
 from src.simulator.heroes import trigger_ability
 from tests.conftest import make_engine, scaled_tables, spawn_unit
@@ -24,7 +24,7 @@ def test_load_cards_includes_heroes_and_evolutions():
                                   "mighty_miner", "monk"])
 def test_champions_have_the_numbers_of_the_table(name):
     """They begin at level 11, so that is the level at which the table has them."""
-    table = json.loads((CONFIG_DIR / "reference_card_stats.json").read_text())["cards"][name]
+    table = load_reference()["cards"][name]
     champion = scaled_tables(level=11)[0][name]
     for field in ("hp", "damage", "hit_speed", "range", "sight_range", "speed", "splash_radius"):
         assert getattr(champion, field) == pytest.approx(table[field]), field
@@ -36,7 +36,7 @@ def test_dash_and_bomb_have_the_damage_of_the_table():
     `dash_damage` and the `MightyMinerBomb`."""
     champions = scaled_tables(level=11)[0]
     miner = champions["mighty_miner"]
-    assert champions["golden_knight"].ability_damage == 310
+    assert champions["golden_knight"].ability_damage == 368
     assert (miner.ability_damage, miner.ability_radius) == (334, 3.0)
 
 

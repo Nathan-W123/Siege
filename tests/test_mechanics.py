@@ -98,8 +98,8 @@ def test_a_cheap_blocker_eats_the_charge(cards, arena):
     assert not prince.charged
 
 
-@pytest.mark.parametrize("name, run_up", [("prince", 3.0), ("dark_prince", 3.5),
-                                          ("battle_ram", 3.0), ("ram_rider", 3.0)])
+@pytest.mark.parametrize("name, run_up", [("prince", 2.5), ("dark_prince", 3.0),
+                                          ("battle_ram", 3.0), ("ram_rider", 2.5)])
 def test_who_charges_runs_twice_as_fast_after_a_run_up(cards, name, run_up):
     unit = _fake(cards[name])
     mechanics.advance_charge(unit, run_up - 0.1)
@@ -327,15 +327,16 @@ def test_balloon_death_damage_hits_enemies_not_the_owner(cards, arena):
     assert ally.hp == 5_000.0, "a death bomb must not clip its own push"
 
 
-@pytest.mark.parametrize("name,share", [("giant_skeleton", 2.0), ("phoenix", 0.3), ("golem", 1.0)])
-def test_a_tower_takes_its_own_share_of_a_blast(cards, arena, name, share):
+@pytest.mark.parametrize("name", ["giant_skeleton", "phoenix", "golem"])
+def test_a_tower_takes_all_of_a_blast(cards, arena, name):
+    """It took twice a Giant Skeleton's until May 2026, and 30% of a Phoenix's until 2025."""
     eng = make_engine(cards, arena)
     tower = next(t for t in eng.towers if t.side == Side.TOP and t.kind == "princess_left")
     spawn_unit(eng, cards[name], Side.BOTTOM, tower.x, tower.y - 1.0).hp = 0.0
     hits = []
     for _ in range(32):
         hits += [e["amount"] for e in eng.tick() if e["type"] == "tower_damage"]
-    assert hits[0] == pytest.approx(share * cards[name].death_damage)
+    assert hits[0] == pytest.approx(cards[name].death_damage)
 
 
 @pytest.mark.parametrize("side", list(Side))

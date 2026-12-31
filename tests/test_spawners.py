@@ -87,8 +87,8 @@ WAVES = {
     "barbarian_hut": ("barbarians", {1: 3, 16: 3, 30: 1}),
     "goblin_cage": ("goblin_brawler", {20: 1}),
     "goblin_cage_evo": ("goblin_brawler", {20: 1}),
-    "goblin_drill": ("goblins", {2: 1, 5: 1, 8: 1, 9: 2}),
-    "goblin_drill_evo": ("goblins", {2: 1, 5: 1, 8: 1, 9: 2}),
+    "goblin_drill": ("goblins", {2: 1, 5: 1, 8: 1, 10: 2}),
+    "goblin_drill_evo": ("goblins", {2: 1, 5: 1, 8: 1, 10: 2}),
 }
 
 
@@ -194,7 +194,7 @@ def test_what_a_goblin_cage_holds_waits_half_a_second(quiet, cards):
 
 @pytest.mark.parametrize("name, wait", [
     ("tombstone", 0.0), ("witch", 0.0), ("goblin_drill", 0.0), ("graveyard", 0.4),
-    ("goblin_barrel", 1.1), ("barbarian_barrel", 0.5), ("royal_delivery", 0.25)])
+    ("goblin_barrel", 0.8), ("barbarian_barrel", 1.0), ("royal_delivery", 0.25)])
 def test_how_soon_they_can_act(quiet, cards, name, wait):
     put = place if cards[name].dig_speed else play
     put(quiet, cards, Side.BOTTOM, name, 9.0, 12.0)
@@ -222,8 +222,8 @@ def test_goblins_climb_out_of_their_barrel_before_they_hit(cards, arena):
     tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
     tower.activated = False
     play(engine, cards, Side.BOTTOM, "goblin_barrel", tower.x, tower.y)
-    run(engine, 4.5)
-    assert len(engine.units) == 3 and tower.hp == tower.stats.hp
+    run(engine, 4.2)
+    assert len(engine.units) == 3 and tower.hp == tower.stats.hp, "1.4 s after they landed"
     run(engine, 1.5)
     assert tower.hp < tower.stats.hp
 
@@ -242,11 +242,11 @@ def test_a_tower_alone_stops_most_of_a_goblin_barrel(cards, arena):
 def test_graveyard_lets_skeletons_out_one_by_one_on_its_rim(quiet, cards, side):
     play(quiet, cards, side, "graveyard", 9.0, 23.0)
     came = arrivals(quiet, 20.0)
-    assert [t for t, _ in came] == [pytest.approx(2.2 + 0.5 * k, abs=0.11) for k in range(15)]
+    assert [t for t, _ in came] == [pytest.approx(2.2 + 0.5 * k, abs=0.11) for k in range(12)]
     assert {(u.stats.name, u.side) for _, u in came} == {("skeletons", side)}
     away = [targeting.dist(u.x, seen_from(side, u.y), 9.0, 23.0) for _, u in came]
     assert min(away) >= 3.0 and max(away) <= 4.0
-    assert len({(u.x, u.y) for _, u in came}) == 15
+    assert len({(u.x, u.y) for _, u in came}) == 12
 
 
 @pytest.mark.parametrize("busy, share", [(False, 0.1), (True, 0.9)])
@@ -334,7 +334,7 @@ def test_a_phoenix_hatches_from_her_egg_unless_somebody_breaks_it(quiet, cards, 
         return
     (when, bird), = hatched
     assert (bird.stats.name, bird.side, bird.x, bird.y) == ("phoenix_hatched", side, 9.0, 10.0)
-    assert when == pytest.approx(4.3, abs=0.11) and bird.flying
+    assert when == pytest.approx(3.8, abs=0.11) and bird.flying
     assert bird.deployed_at + bird.stats.deploy_time == pytest.approx(when + 0.733)
     spawn_unit(quiet, bird.stats, side, 9.0, 10.0).hp = 0.0
     quiet.tick()
@@ -421,12 +421,13 @@ def test_a_short_stun_does_not_end_a_long_freeze(quiet, cards):
 
 @pytest.mark.parametrize("name, hp, hit, cost", [
     ("tombstone", 250, None, 3), ("furnace", 400, None, 4), ("goblin_hut", 400, None, 5),
-    ("barbarian_hut", 550, None, 6), ("goblin_cage", 350, None, 4),
-    ("goblin_drill", 900, None, 4), ("skeleton_barrel", 208, 52, 3),
-    ("goblin_brawler", 485, 159, 4), ("fire_spirits", 90, 81, 1), ("heal_spirit", 109, 52, 1),
+    ("barbarian_hut", 550, None, 6), ("goblin_cage", 368, None, 4),
+    ("goblin_drill", 819, None, 4), ("skeleton_barrel", 208, 64, 3),
+    ("goblin_brawler", 529, 159, 4), ("fire_spirits", 84, 84, 1), ("heal_spirit", 101.5, 52, 1),
     ("elixir_golem", 740, 120, 3), ("elixir_golemite", 360, 60, 1), ("elixir_blob", 170, 30, 1)])
 def test_what_they_hold_and_how_hard_they_hit(name, hp, hit, cost):
-    """The numbers of the table that scripts/sync_card_stats.py does not compare."""
+    """The numbers of the table that scripts/sync_card_stats.py does not compare, with
+    Supercell's changes since."""
     card = read_cards()[name]
     assert (card.hp, card.cost) == (hp, cost)
     assert hit in (None, card.damage, card.death_damage)
@@ -497,7 +498,7 @@ def test_bats_may_be_left_over_the_river(quiet, cards):
 
 @pytest.mark.parametrize("name, each", [
     ("skeleton_army", 3 / 15), ("goblin_gang", 3 / 6), ("miner", 3),    # cards themselves
-    ("goblin_barrel", 3 / 3), ("goblin_barrel_evo", 3 / 4), ("graveyard", 5 / 15),
+    ("goblin_barrel", 3 / 3), ("goblin_barrel_evo", 3 / 4), ("graveyard", 5 / 12),
     ("barbarian_barrel", 5 / 5), ("royal_delivery", 7 / 6),     # its damage has a price too
     ("tombstone", 0), ("goblin_hut", 0), ("furnace", 0)])       # paid with the building
 def test_a_brought_unit_counts_for_what_was_paid_for_it(quiet, cards, name, each):
@@ -523,17 +524,17 @@ def test_goblin_gang_is_three_of_each(quiet, cards):
 
 def test_elixir_collector_pays_eight(quiet, cards):
     owner, enemy = quiet.players[Side.BOTTOM], quiet.players[Side.TOP]
-    spawn_unit(quiet, cards["elixir_collector"], Side.BOTTOM, 9.0, 5.0).expires_at = 65.0
+    spawn_unit(quiet, cards["elixir_collector"], Side.BOTTOM, 9.0, 5.0).expires_at = 110.0
     quiet.units[0].deployed_at = 0.0
     for player in (owner, enemy):
         player.regen_interval = 1e9
         player.elixir = 0.0
     paid = []
-    for _ in range(700):
+    for _ in range(1150):
         before, now = owner.elixir, round(quiet.time, 1)
         quiet.tick()
         paid += [now] * round(owner.elixir - before)
-    assert paid == [10.0, 19.0, 28.0, 37.0, 46.0, 55.0, 64.0, 65.0]
+    assert paid == [16.0, 31.0, 46.0, 61.0, 76.0, 91.0, 106.0, 110.0]
     assert enemy.elixir == pytest.approx(0.0, abs=1e-6)
 
 

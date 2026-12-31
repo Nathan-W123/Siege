@@ -55,7 +55,7 @@ royal_hogs:
 royal_recruits:
 skeleton_army:
 skeleton_barrel:
-  death_damage: 104.0   # it carries two barrels
+  death_damage: 127.5   # it carries two barrels
   death_spawn_count: 14
 skeletons:
 tesla:

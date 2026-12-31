@@ -58,7 +58,6 @@ class Unit:
     rooted_until: float = 0.0     # sim time until which its own attack keeps it in place
     hook: Hook | None = None      # Fisherman
     rider_cooldown: float = 0.0   # Ram Rider
-    heals_at: float = 0.0         # Battle Healer: sim time from which she heals herself
     next_wave: float | None = None  # spawners: seconds to the next wave; None = not begun
     hides_at: float = 0.0         # Royal Ghost, Tesla: sim time after which it is hidden
     hidden: bool = False          # nobody can aim at it; whether splash hurts it: `underground`

@@ -9,6 +9,11 @@ mirror of Supercell's card table:
 
 Regenerate it with `--refresh`, which downloads that file and re-distils.
 
+That table is from between August and October 2023. What Supercell changed since then
+stands in `configs/balance_changes.yaml` and is laid over it, so that this tool compares
+with the numbers of today. A newer table makes entries of that file wrong:
+`tests/test_balance_changes.py` says which.
+
 What is compared
 ----------------
 The numbers of every card at its own first level, as both files hold them. That
@@ -30,7 +35,8 @@ Usage
 
 `--apply` rewrites only the stat fields below. Everything hand-authored stays:
 card `type`, `targets`, `flying`, `cost`, `lifetime`, `deploy_time`, and every
-#36 mechanics field (charge, ramp, death effects, tunnelling, stun).
+#36 mechanics field (charge, ramp, death effects, tunnelling, stun). Such a field that
+Supercell changed stands in `balance_changes.yaml` too, but has to be edited by hand.
 
 **Applying this is a balance change.** Every recorded benchmark win rate
 predates it and is not comparable afterwards; re-benchmark the frozen bots
@@ -44,8 +50,11 @@ import re
 import urllib.request
 from pathlib import Path
 
+import yaml
+
 CONFIG_DIR = Path(__file__).resolve().parents[1] / "configs"
 REFERENCE = CONFIG_DIR / "reference_card_stats.json"
+BALANCE = CONFIG_DIR / "balance_changes.yaml"
 CARDS_YAML = CONFIG_DIR / "cards.yaml"
 UPSTREAM = "https://royaleapi.github.io/cr-api-data/json/cards_stats.json"
 
@@ -333,13 +342,27 @@ def refresh() -> dict:
         raw = json.load(fh)
     table = distil(raw)
     REFERENCE.write_text(json.dumps(table, indent=1, sort_keys=True), encoding="utf-8")
-    return table
+    return load_reference()
+
+
+def balance_changes() -> dict:
+    """What Supercell changed since the table was made; the file explains itself."""
+    return yaml.safe_load(BALANCE.read_text(encoding="utf-8"))
 
 
 def load_reference() -> dict:
+    """The table with the numbers of today. Its `*_per_level` lists stay the old ones."""
     if not REFERENCE.exists():
         raise SystemExit(f"{REFERENCE} is missing; run with --refresh")
-    return json.loads(REFERENCE.read_text(encoding="utf-8"))
+    return today(json.loads(REFERENCE.read_text(encoding="utf-8")))
+
+
+def today(table: dict) -> dict:
+    """`table` with all that `balance_changes()` has for the fields it knows."""
+    for card, changes in balance_changes()["cards"].items():
+        row = table["cards"].get(card, {})
+        row.update({f: change["today"] for f, change in changes.items() if f in row})
+    return table
 
 
 # ------------------------------------------------------------------- diff

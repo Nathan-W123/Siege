@@ -196,7 +196,7 @@ def test_a_swarm_is_named_like_the_unit_that_it_consists_of(cards, arena):
         spawn_unit(engine, card, Side.BOTTOM, 4.0, 6.0)
         seen = next(v.card for v in unit_views(engine, Side.BOTTOM) if not v.is_tower)
         body = (card.hp, card.damage, card.hit_speed, card.speed, card.range, card.lifetime,
-                card.spawn, card.radius, card.flying)
+                card.spawn, card.death_spawn, card.radius, card.flying)
         looks.setdefault(body, set()).add(seen)
     assert [names for names in looks.values() if len(names) > 1] == []
     engine = make_engine(cards, arena)
@@ -205,7 +205,7 @@ def test_a_swarm_is_named_like_the_unit_that_it_consists_of(cards, arena):
 
 
 @pytest.mark.parametrize("name, units", [("miner", 1), ("goblin_drill", 1), ("goblin_barrel", 3),
-                                         ("graveyard", 15)])
+                                         ("graveyard", 12)])
 def test_both_players_see_what_is_on_its_way(cards, arena, name, units):
     """A Miner under the ground or a Goblin Barrel in the air: where it will come up, and
     how much health it brings."""

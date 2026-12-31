@@ -181,8 +181,8 @@ def test_nobody_aims_at_a_royal_ghost_before_he_is_with_him(cards, arena):
     assert shooter.target_id == ghost.id == knight.target_id
     shooter.hp = knight.hp = 0.0
     watcher = _shooter(eng, Side.TOP, 9.0, 20.0, reach=30.0)
-    _run(eng, 1.7)
-    assert watcher.target_id == ghost.id, "he is seen for 1.8 seconds more"
+    _run(eng, 1.9)
+    assert watcher.target_id == ghost.id, "he is seen for 2 seconds more"
     _run(eng, 0.3)
     assert watcher.target_id != ghost.id
 
@@ -196,8 +196,8 @@ def test_a_tower_leaves_a_royal_ghost_that_vanishes(cards, arena):
     while eng.time < 4.0:
         eng.tick()
         seen.append((round(eng.time, 1), tower.target_id == ghost.id))
-    assert [s for _, s in seen] == [when <= 2.9 for when, _ in seen], (
-        "one second until he stands, and 1.8 more")
+    assert [s for _, s in seen] == [when <= 3.1 for when, _ in seen], (
+        "one second until he stands, and 2 more")
     before = ghost.hp
     eng.spells.append(eng.cast(Side.BOTTOM, cards["zap"], ghost.x, ghost.y))
     _run(eng, 0.5)

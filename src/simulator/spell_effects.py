@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, NamedTuple
 
 from src.simulator import combat, mechanics, movement
+from src.simulator.constants import TIME_EPS
 from src.simulator.entities import Tower, Unit
 from src.simulator.targeting import dist
 
@@ -31,9 +32,9 @@ if TYPE_CHECKING:
     from src.simulator.engine import BattleEngine
     from src.simulator.entities import PendingSpell
 
-FREEZE_DURATION = 4.0
-RAGE_DURATION = 6.0
-RAGE_LINGERS = 2.0          # seconds that it stays on one who leaves the zone
+FREEZE_DURATION = 3.5
+RAGE_DURATION = 4.5
+RAGE_LINGERS = 1.0          # seconds that it stays on one who leaves the zone
 QUAKE_LINGERS = 0.1         # seconds by which the slow of an Earthquake outlasts it
 # Tornado drags every troop with 4.32 times the speed at which it walks itself:
 # "attract_percentage" 360 of its speed in 1/1000 tile, every 0.05 s.
@@ -56,28 +57,29 @@ class Ticks(NamedTuple):
 #   arrows     three waves. The time between them is from the release notes of the
 #              game ("3 waves, 0.4 sec total").
 #   lightning  three strikes, each on another victim.
-#   void       three strikes, one after every full second. The more are in it, the
-#              less each of them takes (`crowd_stages`); towers count like any other.
+#   void       three strikes, a second apart. The more are in it, the less each of
+#              them takes (`crowd_stages`); towers count like any other.
 #   poison, earthquake  slow from the first moment on, and hurt after every full
 #              second.
-#   tornado    drags all the time and hurts every half second. Units are dragged
-#              *through* the zone rather than teleported: that is what makes a
+#   tornado    drags all the time and hurts once, after half a second (it was every
+#              half second until April 2025; no page says which hit is left). Units are
+#              dragged *through* the zone rather than teleported: that is what makes a
 #              tornado-into-king-tower activation a real play.
 #   rage       re-applies so units entering the zone later are caught too,
 #              instead of only whoever happened to be standing there at cast.
 #              Its damage to enemies falls once, when the bottle breaks.
 #   graveyard  lets one Skeleton out each time (`mechanics.spawn_from_spell`):
 #              the public card table has them 0.5 s apart, from 2.2 s
-#              (`spell_delay`) until the spell ends after 9.5 s.
+#              (`spell_delay`) on.
 PERSISTENT_TICKS: dict[str, Ticks] = {
     "arrows": Ticks(3, 0.2, (0, 1, 2)),
     "lightning": Ticks(3, 0.46, (0, 1, 2)),
     "void": Ticks(3, 1.0, (0, 1, 2)),
     "poison": Ticks(17, 0.5, tuple(range(2, 17, 2))),
     "earthquake": Ticks(7, 0.5, (2, 4, 6)),
-    "tornado": Ticks(11, 0.1, (5, 10)),
-    "rage": Ticks(20, 0.3, (0,)),
-    "graveyard": Ticks(15, 0.5),
+    "tornado": Ticks(11, 0.1, (5,)),
+    "rage": Ticks(15, 0.3, (0,)),
+    "graveyard": Ticks(12, 0.5),
 }
 
 
@@ -188,11 +190,13 @@ def _slow_time(spell: "PendingSpell", card: "CardStats") -> float:
 
 
 def reschedule(spell: "PendingSpell", engine: "BattleEngine") -> None:
-    """Queue the next application of a persistent spell, if any remain."""
-    if spell.ticks_left <= 1:
+    """Queue the next application of a persistent spell, if any remain. The Rage of a
+    Lumberjack has more of them than the spell: it goes on until `zone_until`."""
+    next_at = spell.resolve_at + tick_interval(spell.card_name)
+    if spell.ticks_left <= 1 and next_at >= spell.zone_until - TIME_EPS:
         return
-    spell.ticks_left -= 1
-    spell.resolve_at += tick_interval(spell.card_name)
+    spell.ticks_left = max(spell.ticks_left - 1, 1)
+    spell.resolve_at = next_at
     engine.spells.append(spell)
 
 

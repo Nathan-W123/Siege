@@ -10,11 +10,12 @@
 # ability: dash | spawn | damage_buff | shield | taunt | split_on_death
 # ability_charge: seconds of arena time to reach full charge (~18–24s)
 #
-# The champions of the public table have its numbers, which are those of level 11, where
-# champions begin (see `rarity` in cards.yaml). A hero troop has those of the card it is
-# made of (`base`), its cost too. Abilities are estimates, apart from the damage of
-# golden_knight and mighty_miner; so is everything about little_prince, boss_bandit and
-# goblinstein, on the scale of a Common.
+# Champions have the numbers of level 11, where they begin (see `rarity` in cards.yaml): those
+# of the public table with Supercell's changes since (configs/balance_changes.yaml). The table
+# lacks little_prince, boss_bandit and goblinstein; what balance_changes.yaml does not name of
+# them is an estimate. A hero troop has the numbers of the card it is made of (`base`), its
+# cost too. Abilities are estimates, apart from the damage of golden_knight, mighty_miner and
+# boss_bandit.
 
 # --- Champions (standalone hero-slot troops) ---
 
@@ -24,7 +25,7 @@ golden_knight:
   rarity: champion
   is_hero: true
   hp: 1800
-  damage: 160
+  damage: 184
   hit_speed: 0.9
   range: 1.2
   sight_range: 5.5
@@ -35,7 +36,7 @@ golden_knight:
   splash_radius: 0.0
   ability: dash
   ability_charge: 22.0
-  ability_damage: 310
+  ability_damage: 368
   ability_radius: 2.0
   load_time: 0.7
   radius: 0.8
@@ -46,7 +47,7 @@ skeleton_king:
   rarity: champion
   is_hero: true
   hp: 2300
-  damage: 205
+  damage: 222
   hit_speed: 1.6
   range: 1.2
   sight_range: 5.5
@@ -69,7 +70,7 @@ archer_queen:
   rarity: champion
   is_hero: true
   hp: 1000
-  damage: 225
+  damage: 232
   hit_speed: 1.2
   range: 5.0
   sight_range: 5.5
@@ -90,7 +91,7 @@ mighty_miner:
   rarity: champion
   is_hero: true
   hp: 2250
-  damage: 40
+  damage: 43
   hit_speed: 0.4
   range: 1.6
   sight_range: 5.5
@@ -103,7 +104,7 @@ mighty_miner:
   ability_charge: 18.0
   ability_damage: 334
   ability_radius: 3.0
-  ramp_stages: [[2.25, 5.0], [4.5, 10.0]]   # 40, 200, 400
+  ramp_stages: [[2.0, 4.6512], [4.0, 9.3023]]   # 43, 200, 400
   load_time: 0.7
   steady: true
 
@@ -112,7 +113,7 @@ monk:
   cost: 5
   rarity: champion
   is_hero: true
-  hp: 2000
+  hp: 2214
   damage: 140
   hit_speed: 0.8
   range: 1.2
@@ -131,9 +132,10 @@ monk:
 little_prince:
   type: troop
   cost: 3
+  rarity: champion
   is_hero: true
-  hp: 500
-  damage: 80
+  hp: 700   # mobilematters.gg, November 2023; his damage there is that of his first month
+  damage: 110
   hit_speed: 1.2
   range: 5.5
   sight_range: 6.0
@@ -150,10 +152,11 @@ little_prince:
 boss_bandit:
   type: troop
   cost: 6
+  rarity: champion
   is_hero: true
-  hp: 1100
-  damage: 140
-  hit_speed: 1.0
+  hp: 2624
+  damage: 245
+  hit_speed: 1.1
   range: 0.8
   sight_range: 5.5
   speed: 1.5
@@ -163,15 +166,16 @@ boss_bandit:
   splash_radius: 0.0
   ability: dash
   ability_charge: 20.0
-  ability_damage: 250
+  ability_damage: 491
   ability_radius: 2.0
 
 goblinstein:
   type: troop
   cost: 5
+  rarity: champion
   is_hero: true
-  hp: 850
-  damage: 100
+  hp: 2240   # the Monster's
+  damage: 256   # an estimate
   hit_speed: 1.4
   range: 1.0
   sight_range: 5.5

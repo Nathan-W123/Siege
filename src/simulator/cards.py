@@ -20,7 +20,7 @@ CARD_ALIASES: dict[str, str] = {
 UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
 # Fields that hold an amount of health or damage: they grow with a card's level.
-HEALTH_FIELDS = ("hp", "shield", "heal_hit", "heal_self", "land_heal")
+HEALTH_FIELDS = ("hp", "shield", "heal_hit", "land_heal")
 DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "dash_damage", "land_damage",
                  "rider_damage", "reflect_damage", "reflect_tower_damage")
 
@@ -162,7 +162,8 @@ class CardStats:
     #   push_back     Fireball, Rocket, Snowball, The Log, Bowler: tiles that a hit
     #                 throws troops back. Not those that are `steady` (Giant,
     #                 P.E.K.K.A, Golem), but `push_all`, The Log, moves them too.
-    #   death_spell   Lumberjack: the spell that is cast where he falls.
+    #   death_spell   Lumberjack: the spell that is cast where he falls. A Rage that
+    #                 he leaves stays for `death_rage` seconds, longer than the card's.
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 2.0
@@ -189,8 +190,7 @@ class CardStats:
     hit_stun: float = 0.0
     #   hook_*        Fisherman: a target `hook_min_range` to `hook_range` tiles away
     #                 gets his hook, for which he stands still for `hook_load`
-    #                 seconds. It pulls a troop to him, and him to a building,
-    #                 and slows either for `hook_slow` seconds.
+    #                 seconds. It pulls a troop to him, and him to a building.
     #   rider_*       Ram Rider: on her ram she throws at troops of her own accord,
     #                 and who is hit walks slower for `rider_slow` seconds.
     #   reflect_*     Electro Giant: a unit that hits him from less than
@@ -198,9 +198,8 @@ class CardStats:
     #                 `reflect_tower_damage`, and either is stunned for
     #                 `reflect_stun` seconds.
     #   heal_*        Battle Healer, Heal Spirit: each hit gives `heal_hit` health to
-    #                 all own troops within `heal_radius` tiles, of her or of where
-    #                 the spirit lands. She herself gets `heal_self` every second
-    #                 when nobody has been in her reach for `heal_after` seconds.
+    #                 all other own troops within `heal_radius` tiles, of her or of
+    #                 where the spirit lands.
     slow_walk: float = 0.0
     slow_hits: float = 0.0
     hit_slow: float = 0.0
@@ -208,7 +207,6 @@ class CardStats:
     hook_range: float = 0.0
     hook_min_range: float = 0.0
     hook_load: float = 0.0
-    hook_slow: float = 0.0
     rider_damage: float = 0.0
     rider_range: float = 0.0
     rider_hit_speed: float = 0.0
@@ -219,12 +217,11 @@ class CardStats:
     reflect_stun: float = 0.0
     heal_hit: float = 0.0
     heal_radius: float = 0.0
-    heal_self: float = 0.0
-    heal_after: float = 0.0
     push_back: float = 0.0
     push_all: bool = False
     steady: bool = False
     death_spell: str = ""
+    death_rage: float = 0.0
     # Cards that bring other units. Names are keys of cards.yaml.
     #   spawn         the unit. A troop or building lets `spawn_count` of them
     #                 out every `spawn_interval` seconds, for the first time
@@ -299,9 +296,8 @@ class CardStats:
 
     @cached_property
     def between_hits(self) -> bool:
-        """Whether a beam, a rider, a hook or its rest needs a look at this card in every
-        tick."""
-        return bool(self.ramp_stages or self.rider_damage or self.hook_range or self.heal_self)
+        """Whether a beam, a rider or a hook needs a look at this card in every tick."""
+        return bool(self.ramp_stages or self.rider_damage or self.hook_range)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "strike", _strike(self))
