@@ -13,6 +13,7 @@ from src.simulator import mechanics
 from src.simulator.combat import damage_unit
 from src.simulator.constants import Side
 from src.simulator.movement import in_the_river
+from src.simulator.spell_effects import apply_clone
 from src.simulator.targeting import dist, edge_dist
 from tests.conftest import dummy_stats, make_engine, spawn_unit
 from tests.test_mechanics import kings_only
@@ -283,6 +284,16 @@ def test_a_shield_takes_the_whole_hit_that_breaks_it(cards, arena, name):
     assert (unit.shield_hp, unit.hp, events) == (0.0, cards[name].hp, [])
     damage_unit(unit, 5_000.0, events)
     assert [e["type"] for e in events] == ["death"]
+
+
+def test_a_clone_keeps_a_shield_of_one(cards, arena):
+    eng = make_engine(cards, arena)
+    eng.spawn_units(cards["dark_prince"], Side.BOTTOM, 9.0, 8.0)
+    apply_clone(eng.cast(Side.BOTTOM, cards["clone"], 9.0, 8.0), eng, eng.units)
+    clone = eng.units[-1]
+    assert (clone.hp, clone.shield_hp) == (1.0, 1.0)
+    damage_unit(clone, 5_000.0, [])
+    assert (clone.hp, clone.shield_hp) == (1.0, 0.0)
 
 
 # -------------------------------------------------------------------- bombs
