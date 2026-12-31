@@ -64,7 +64,8 @@ def test_spell_kills_units_full_damage(cards, arena):
     events = []
     spell = PendingSpell(side=Side.BOTTOM, x=9.0, y=20.0, radius=2.5, damage=325.0,
                          tower_multiplier=0.35, resolve_at=0.0, card_name="fireball")
-    combat.resolve_spell(spell, eng.units_of(Side.TOP), eng.towers_of(Side.TOP), events)
+    assert spell.hits(gob)
+    combat.resolve_spell(spell, [gob], events)
     assert gob.hp <= 0
     deaths = [e for e in events if e["type"] == "death"]
     assert len(deaths) == 1
@@ -75,6 +76,8 @@ def test_spell_kills_units_full_damage(cards, arena):
 def test_the_log_rolls_forward_through_its_lane(cards, arena, side):
     log = cards["log"]
     eng = make_engine(cards, arena, deck=[log] * 8)
+    for tower in eng.towers:
+        tower.activated = False
     forward = 1 if side == Side.BOTTOM else -1
     start = 10.0 if side == Side.BOTTOM else arena.height - 10.0
 
@@ -84,8 +87,9 @@ def test_the_log_rolls_forward_through_its_lane(cards, arena, side):
     hit = [standing(0.0, 0.0), standing(2.0, 5.0), standing(-2.0, 10.0)]
     missed = [standing(0.0, -2.0), standing(3.5, 5.0), standing(0.0, 11.5),
               standing(0.0, 5.0, flying=True)]
-    spell = eng.cast(side, log, 9.0, start)
-    combat.resolve_spell(spell, eng.units_of(side.other), eng.towers_of(side.other), [])
+    eng.spells.append(eng.cast(side, log, 9.0, start))
+    for _ in range(40):
+        eng.tick()
     assert [u.hp for u in hit] == [1_000_000.0 - log.spell_damage] * 3
     assert [u.hp for u in missed] == [1_000_000.0] * 4
 
@@ -97,8 +101,8 @@ def test_the_log_reaches_the_princess_tower_from_the_bridge(cards, arena):
     with pytest.raises(ValueError, match="illegal deploy"):
         eng.play_card(Side.BOTTOM, 0, tower.x, tower.y)
     eng.play_card(Side.BOTTOM, 0, tower.x, 14.5)
-    eng.tick()
-    eng.tick()
+    for _ in range(40):
+        eng.tick()
     assert tower.hp == pytest.approx(tower.stats.hp - log.spell_damage * log.tower_multiplier)
 
 

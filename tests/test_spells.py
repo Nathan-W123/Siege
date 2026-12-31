@@ -150,6 +150,37 @@ def test_both_players_see_a_spell_on_its_way(quiet, cards, arena):
     assert seen == [(True, True)] * ticks + [(False, False)] * (len(seen) - ticks)
 
 
+# --------------------------------------------------------------------- rolling
+
+
+@BOTH_SIDES
+def test_the_log_rolls_on_at_its_speed(quiet, cards, side):
+    """200 tiles a minute, after half a second in the air, and everybody once."""
+    at = {tiles: standing(quiet, 9.0, seen_from(side, 4.0 + tiles), side.other)
+          for tiles in (0.0, 3.0, 6.0, 10.0)}
+    cast(quiet, "log", 9.0, 4.0, side)
+    met = {}
+    while quiet.time < 5.0:
+        now, health = quiet.time, {tiles: u.hp for tiles, u in at.items()}
+        quiet.tick()
+        met |= {(tiles, round(now, 1)): health[tiles] - u.hp
+                for tiles, u in at.items() if u.hp < health[tiles]}
+    # Its front is 0.6 tiles before its middle, and they are half a tile thick.
+    for (tiles, now), lost in met.items():
+        assert now == pytest.approx(0.5 + max(tiles - 1.1, 0.0) / (200 / 60), abs=0.11)
+        assert lost == cards["log"].spell_damage
+    assert [tiles for tiles, _ in met] == list(at)
+
+
+def test_one_can_step_out_of_the_way_of_the_log(quiet):
+    quick, late = standing(quiet, 9.0, 12.0), standing(quiet, 14.0, 7.0)
+    cast(quiet, "log", 9.0, 4.0)
+    run(quiet, 2.0)
+    quick.x, late.x = 14.0, 9.0         # one leaves, and one comes when it is over there
+    run(quiet, 3.0)
+    assert (quick.hp, late.hp) == (quick.stats.hp, late.stats.hp)
+
+
 # ------------------------------------------------------------------------- slow
 
 

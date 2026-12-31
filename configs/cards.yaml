@@ -238,7 +238,7 @@ log:
   cost: 2
   spell_damage: 240
   spell_radius: 1.95            # half the width of its lane
-  spell_delay: 0.0
+  spell_delay: 0.5
   tower_multiplier: 0.2
   own_ground: true              # lands where a troop could, rolls on from there
   roll_range: 10.1

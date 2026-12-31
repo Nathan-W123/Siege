@@ -230,9 +230,11 @@ def test_graveyard_takes_a_tower_that_shoots_at_something_else(cards, arena, bus
 @pytest.mark.parametrize("name", ["barbarian_barrel", "hero_barbarian_barrel"])
 def test_a_barbarian_gets_up_where_his_barrel_stops(quiet, cards, side, name):
     play(quiet, cards, side, name, 9.0, 8.0)
-    (_, barbarian), = arrivals(quiet, 5.0)
+    (when, barbarian), = arrivals(quiet, 5.0)
     assert barbarian.stats.name == "barbarians" and barbarian.side == side
-    assert (barbarian.x, seen_from(side, barbarian.y)) == (9.0, 8.0 + cards[name].roll_range)
+    assert (barbarian.x, seen_from(side, barbarian.y)) == pytest.approx(
+        (9.0, 8.0 + cards[name].roll_range))
+    assert when == pytest.approx(0.5 + 4.5 / (200 / 60), abs=0.06), "thrown, and then rolling"
 
 
 @BOTH_SIDES

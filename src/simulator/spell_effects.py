@@ -36,6 +36,8 @@ RAGE_LINGERS = 2.0          # seconds that it stays on one who leaves the zone
 # "attract_percentage" 360 of its speed in 1/1000 tile, every 0.05 s.
 TORNADO_PULL = 4.32
 TORNADO_DURATION = 1.05
+# Tiles a second at which The Log and the Barbarian Barrel roll.
+ROLL_SPEED = 200 / 60
 CLONE_HP = 1.0
 
 SPECIAL_EFFECTS = frozenset({"freeze", "rage", "tornado", "poison", "clone"})
@@ -111,30 +113,44 @@ def _health(body: "Unit | Tower") -> float:
 
 def resolve(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -> None:
     """One application of a spell that is due."""
-    name, enemy = spell.card_name, spell.side.other
+    name, own, enemy = spell.card_name, spell.side, spell.side.other
     if name == "clone":
-        apply_clone(spell, engine, engine.units_of(spell.side))
+        apply_clone(spell, engine, engine.units_of(own))
         return
     if name == "rage":
-        apply_rage(spell, engine, engine.units_of(spell.side) + engine.towers_of(spell.side))
-    units, towers = engine.units_of(enemy), engine.towers_of(enemy)
-    if name == "tornado":
-        apply_tornado(spell, engine, units)
+        apply_rage(spell, engine, engine.units_of(own) + engine.towers_of(own))
+    elif name == "tornado":
+        apply_tornado(spell, engine, engine.units_of(enemy))
+    enemies = engine.units_of(enemy) + engine.towers_of(enemy)
+    step = min(ROLL_SPEED * engine.arena.dt, spell.roll_range)
+    hit = _reached(spell, enemies, step)
     if damages_this_tick(spell):
-        if name == "lightning":
-            # Of those that it has not struck yet, the one with the most health.
-            left = [b for b in units + towers if b.id not in spell.struck]
-            struck = victims(spell, left)[:1]
-            spell.struck += tuple(b.id for b in struck)
-            units, towers = struck, []
-        hit = combat.resolve_spell(spell, units, towers, events)
-    else:
-        hit = [b for b in units + towers if spell.hits(b)]
+        combat.resolve_spell(spell, hit, events)
     if name == "freeze":
-        apply_freeze(spell, engine, units + towers)
+        apply_freeze(spell, engine, enemies)
     affect(hit, spell, engine)
+    if step > 0:
+        spell.y += mechanics._ahead(own) * step
+        spell.roll_range -= step
+        if spell.roll_range > 1e-6:
+            spell.resolve_at += engine.arena.dt
+            engine.spells.append(spell)
+            return
     mechanics.spawn_from_spell(spell, engine, events)
     reschedule(spell, engine)
+
+
+def _reached(spell: "PendingSpell", enemies: list["Unit | Tower"],
+             step: float) -> list["Unit | Tower"]:
+    """Whom this application hits. One that rolls takes everybody once, when it comes
+    to him, and Lightning at each strike the one with the most health that is left."""
+    if spell.card_name != "lightning" and not step:
+        return [b for b in enemies if spell.hits(b)]
+    hit = [b for b in enemies if b.id not in spell.struck and spell.hits(b, step)]
+    if spell.card_name == "lightning" and hit:
+        hit = [max(hit, key=_health)]
+    spell.struck += tuple(b.id for b in hit)
+    return hit
 
 
 def affect(hit: list["Unit | Tower"], spell: "PendingSpell", engine: "BattleEngine") -> None:

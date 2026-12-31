@@ -119,7 +119,7 @@ class CardStats:
     #   own_ground   The Log, Barbarian Barrel, Royal Delivery: may only land
     #                where a troop may be placed.
     #   roll_range   The Log, Barbarian Barrel: tiles they roll forward from
-    #                there. They hit what stands in the lane, never flyers.
+    #                there. They hit what they meet in their lane, never flyers.
     #   flight_speed Fireball, Rocket, Arrows, Goblin Barrel: tiles a second on
     #                the way from the king tower to where it lands.
     own_ground: bool = False

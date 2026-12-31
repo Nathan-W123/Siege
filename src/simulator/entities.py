@@ -10,6 +10,7 @@ from src.simulator.constants import CardType, Side, TargetType
 
 UNIT_RADIUS = 0.5
 TOWER_RADIUS = 1.0
+ROLL_DEPTH = 0.6    # half of what The Log covers from front to back
 
 
 @dataclass
@@ -102,7 +103,7 @@ class PendingSpell:
     card_name: str
     ticks_left: int = 0           # remaining applications (0 = one-shot spell)
     zone_until: float = 0.0       # rage: sim time the buff zone ends (0 = unset)
-    roll_range: float = 0.0       # tiles it rolls forward (0 = hits a circle)
+    roll_range: float = 0.0       # tiles it still rolls forward (0 = hits a circle)
     building_multiplier: float = 1.0
     ground_only: bool = False
     struck: tuple[int, ...] = ()  # ids of those that it will not hit again
@@ -113,8 +114,9 @@ class PendingSpell:
             return self.damage * self.tower_multiplier
         return self.damage * self.building_multiplier if body.is_building else self.damage
 
-    def hits(self, body: "Unit | Tower") -> bool:
-        """Whether `body` stands in what the spell covers."""
+    def hits(self, body: "Unit | Tower", stretch: float | None = None) -> bool:
+        """Whether `body` stands in what the spell covers. For one that rolls that is
+        all the way before it, or only the next `stretch` tiles."""
         reach = self.radius + body.radius
         dx, dy = body.x - self.x, body.y - self.y
         if self.ground_only and body.flying:
@@ -122,5 +124,6 @@ class PendingSpell:
         if self.roll_range <= 0:
             return math.hypot(dx, dy) <= reach
         ahead = dy if self.side == Side.BOTTOM else -dy
-        return (not body.flying and abs(dx) <= reach
-                and -body.radius <= ahead <= self.roll_range + body.radius)
+        depth = ROLL_DEPTH + body.radius
+        way = self.roll_range if stretch is None else stretch
+        return not body.flying and abs(dx) <= reach and -depth <= ahead <= way + depth

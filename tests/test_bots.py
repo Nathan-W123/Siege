@@ -62,6 +62,6 @@ def test_bots_send_the_log_from_their_own_ground(cards, arena, side):
     action = best_spell_action(engine, side, min_value=1.0)
     assert action is not None
     engine.play_card(side, action.slot, action.x, action.y)
-    engine.tick()
-    engine.tick()
+    for _ in range(20):
+        engine.tick()
     assert not engine.units_of(side.other)
