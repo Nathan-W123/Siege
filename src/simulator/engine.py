@@ -321,7 +321,8 @@ class BattleEngine:
             if tgt is None:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
-            if targeting.dist(u.x, u.y, tgt.x, tgt.y) > reach:
+            if (targeting.dist(u.x, u.y, tgt.x, tgt.y) > reach
+                    and u.rooted_until <= self.time + TIME_EPS):
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
                 nx, ny = movement.next_position(
                     u, wx, wy, dt, extra_speed=(mechanics.charge_speed(u)
@@ -354,7 +355,7 @@ class BattleEngine:
                                           towers=self.towers)
                 mechanics.on_attack(u)
                 u.cooldown = u.stats.hit_speed
-                mechanics.on_hit(u, hit, self.time)
+                mechanics.on_hit(u, tgt, hit, self)
                 if u.stats.one_shot:
                     combat.damage_unit(u, u.hp + u.shield_hp, events)
 

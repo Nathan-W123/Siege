@@ -94,11 +94,12 @@ FIELD_EXCLUSIONS: dict[str, frozenset[str]] = {
     # syncing would silently turn Electro Dragon single-target. This
     # simulator's 2.0 splash is a deliberate stand-in for the chain.
     "electro_dragon": frozenset({"splash_radius"}),
-    # Shotguns and piercing shots. Hunter fires 10 pellets of 0.07 radius
-    # each; Magic Archer's arrow pierces along a line. Neither is a blast,
-    # and copying the per-projectile body radius would imply one.
+    # Shots that fly through a lane: `splash_radius` holds half its width
+    # (upstream's `projectile_radius`), which `distil()` does not read. The
+    # reference has the Hunter's spread for him (70 degrees, as 0.07).
     "hunter": frozenset({"splash_radius"}),
     "magic_archer": frozenset({"splash_radius"}),
+    "bowler": frozenset({"splash_radius"}),
 }
 
 UNIT_FIELDS = SAFE_UNIT_FIELDS + REVIEW_UNIT_FIELDS

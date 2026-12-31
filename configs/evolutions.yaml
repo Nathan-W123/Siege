@@ -55,8 +55,7 @@ electro_dragon:
   splash_radius: 2.5
 
 executioner:
-  damage: 100
-  splash_radius: 2.5
+  damage: 106   # as its base
 
 firecracker:
   hp: 180
@@ -86,7 +85,7 @@ goblin_giant:
 
 hunter:
   hp: 520
-  damage: 240
+  damage: 53   # a pellet, as its base
   range: 4.5
 
 ice_spirit:

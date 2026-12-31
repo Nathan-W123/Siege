@@ -302,3 +302,129 @@ def test_a_shorter_slow_does_not_end_a_longer_one(cards, arena):
     mechanics.slow(victim, 0.0, 2.5, 0.35, 0.35)
     mechanics.slow(victim, 0.5, 1.0, 0.35, 0.35)
     assert victim.slowed_until == 2.5
+
+
+# ------------------------------------------------------------------- lanes
+
+
+@pytest.mark.parametrize("distance, pellets", [
+    (1.0, 10), (2.0, 10), (3.0, 7), (4.0, 5), (5.0, 3),
+])
+def test_a_hunter_hits_with_all_his_pellets_only_close_up(cards, arena, distance, pellets):
+    """Ten, 7 degrees apart, from a tile in front of him. 5 is as far as he shoots."""
+    engine = quiet(cards, arena)
+    victim = bag(engine, Side.BOTTOM, 9.0, 8.0 + distance)
+    strike(engine, spawn_unit(engine, cards["hunter"], Side.BOTTOM, 9.0, 8.0))
+    assert lost(victim) == pellets * cards["hunter"].damage
+
+
+def test_each_pellet_ends_at_the_first_body(cards, arena):
+    engine = quiet(cards, arena)
+    hunter = spawn_unit(engine, cards["hunter"], Side.BOTTOM, 9.0, 8.0)
+    front = bag(engine, Side.BOTTOM, 9.0, 9.5)
+    behind = bag(engine, Side.BOTTOM, 9.0, 10.6)
+    strike(engine, hunter)
+    assert (lost(front), lost(behind)) == (10 * 53.0, 0.0)
+
+    # Two of them fell him, and the others fly on: all but the outermost hit.
+    front.hp = 100.0
+    strike(engine, hunter)
+    assert front.hp <= 0
+    assert lost(behind) == 7 * 53.0
+
+
+def test_a_hunters_fan_catches_a_crowd(cards, arena):
+    engine = quiet(cards, arena)
+    crowd = [bag(engine, Side.BOTTOM, 9.0 + dx, 11.0) for dx in (-1.2, 0.0, 1.2)]
+    strike(engine, spawn_unit(engine, cards["hunter"], Side.BOTTOM, 9.0, 8.0))
+    assert all(lost(b) >= 53.0 for b in crowd)
+
+
+@BOTH_SIDES
+def test_a_boulder_rolls_on_through_all_that_stand_in_its_lane(cards, arena, side):
+    engine = quiet(cards, arena)
+
+    def at(x, y, **stats):
+        return bag(engine, side, *spot(engine, side, x, y), **stats)
+
+    tank, behind, edge = at(9.0, 6.8), at(9.0, 12.5), at(10.49, 11.0)
+    # It starts a tile in front of him, rolls 7.5 and is a tile wide to each side.
+    last, too_far = at(8.0, 14.9), at(9.0, 15.6)
+    beside, flyer, at_his_back = at(7.4, 11.0), at(9.0, 10.0, flying=True), at(9.0, 4.05)
+    bowler = spawn_unit(engine, cards["bowler"], side, *spot(engine, side, 9.0, 5.5))
+    strike(engine, bowler)
+    assert {lost(b) for b in (tank, behind, edge, last)} == {cards["bowler"].damage}
+    assert {lost(b) for b in (too_far, beside, flyer, at_his_back)} == {0.0}
+
+
+def test_a_magic_archer_reaches_the_tower_behind_a_troop(cards, arena):
+    """What he is played for: the arrow goes on for 11 tiles, over the river too."""
+    engine = make_engine(cards, arena)
+    tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
+    archer = spawn_unit(engine, cards["magic_archer"], Side.BOTTOM, tower.x, tower.y - 11.5)
+    knight = bag(engine, Side.BOTTOM, tower.x, tower.y - 6.0)
+    beside = bag(engine, Side.BOTTOM, tower.x + 0.8, tower.y - 5.0)
+    strike(engine, archer)
+    assert lost(knight) == lost(tower) == cards["magic_archer"].damage
+    assert lost(beside) == 0.0
+
+
+def test_the_axe_hits_again_on_its_way_back(cards, arena):
+    """Out and back takes 1.5 s, and the next throw comes 0.9 s later: the 2.4 s
+    between two attacks that the game shows for him."""
+    engine, damage = quiet(cards, arena), cards["executioner"].damage
+    axe_man = spawn_unit(engine, cards["executioner"], Side.BOTTOM, 9.0, 8.0)
+    stays, leaves = bag(engine, Side.BOTTOM, 9.0, 12.0), bag(engine, Side.BOTTOM, 9.5, 13.5)
+    strike(engine, axe_man)
+    assert (lost(stays), lost(leaves)) == (damage, damage)
+    run(engine, 1.0)
+    leaves.x = 13.0
+    run(engine, 0.6)
+    assert (lost(stays), lost(leaves)) == (2 * damage, damage)
+    while lost(stays) == 2 * damage:
+        assert engine.time < 3.0
+        thrown_at = engine.time
+        engine.tick()
+    assert thrown_at == pytest.approx(2.4, abs=0.11)
+
+
+def test_an_executioner_waits_for_his_axe(cards, arena):
+    engine = quiet(cards, arena)
+    axe_man = spawn_unit(engine, cards["executioner"], Side.BOTTOM, 9.0, 8.0)
+    victim = bag(engine, Side.BOTTOM, 9.0, 12.0)
+    strike(engine, axe_man)
+    victim.hp = 0.0
+    bag(engine, Side.BOTTOM, 9.0, 14.0)         # further than he throws
+    run(engine, 0.7)
+    mechanics.stun(axe_man, engine.time + 0.5)
+    assert axe_man.cooldown > 1.5, "a stun does not bring it back sooner"
+    run(engine, 0.7)
+    assert axe_man.y == 8.0
+    run(engine, 0.5)
+    assert axe_man.y > 8.0
+
+
+def test_a_valkyrie_hits_what_stands_behind_her(cards, arena):
+    engine = quiet(cards, arena)
+    valkyrie = spawn_unit(engine, cards["valkyrie"], Side.BOTTOM, 9.0, 10.0)
+    target, behind = bag(engine, Side.BOTTOM, 9.0, 11.2), bag(engine, Side.BOTTOM, 9.0, 7.6)
+    beyond = bag(engine, Side.BOTTOM, 9.0, 12.6)    # within 2 tiles of the target only
+    strike(engine, valkyrie)
+    assert [lost(b) for b in (target, behind, beyond)] == [126.0, 126.0, 0.0]
+
+
+@BOTH_SIDES
+def test_a_mortar_does_not_see_what_stands_right_beside_it(cards, arena, side):
+    engine = quiet(cards, arena)
+    mortar = spawn_unit(engine, cards["mortar"], side, *spot(engine, side, 9.0, 8.0))
+    near = bag(engine, side, *spot(engine, side, 9.0, 11.9))
+    far = bag(engine, side, *spot(engine, side, 9.0, 16.0))
+    strike(engine, mortar)
+    assert mortar.target_id == far.id
+    assert (lost(near), lost(far)) == (0.0, cards["mortar"].damage)
+
+    far.x, far.y = spot(engine, side, 11.0, 9.0)    # it runs in under the shells
+    mortar.cooldown = 0.0
+    run(engine, 1.0)
+    assert (lost(near), lost(far)) == (0.0, cards["mortar"].damage)
+    assert mortar.target_id not in (near.id, far.id)

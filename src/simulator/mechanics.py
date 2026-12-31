@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING
 
 from src.simulator import combat
 from src.simulator.constants import TIME_EPS, Side
-from src.simulator.entities import Tower, Unit
+from src.simulator.entities import Blow, Tower, Unit
 from src.simulator.targeting import dist
 
 if TYPE_CHECKING:
@@ -127,15 +127,24 @@ def attack_scale(unit: "Unit") -> float:
     return scale
 
 
-def on_hit(unit: "Unit", hit: list[Unit | Tower], now: float) -> None:
-    """What a hit does to everything it touched, besides its damage."""
-    stats = unit.stats
+def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
+           engine: "BattleEngine") -> None:
+    """What a hit does besides its damage, to everything it touched and to `unit`."""
+    stats, now = unit.stats, engine.time
     if stats.hit_stun > 0:
         for body in hit:
             stun(body, now + stats.hit_stun)
     if stats.hit_slow > 0:
         for body in hit:
             slow(body, now, stats.hit_slow, stats.slow_walk, stats.slow_hits)
+    if stats.lane_return > 0:
+        way = combat.way_to(unit, target)
+        unit.rooted_until = now + stats.lane_return
+        unit.cooldown += stats.lane_return
+        engine.blows.append(Blow(
+            at=unit.rooted_until, unit=unit, x=unit.x + stats.lane_start * way[0],
+            y=unit.y + stats.lane_start * way[1], way=way,
+            damage=stats.damage * unit.damage_multiplier))
 
 
 def on_attack(unit: "Unit") -> None:
@@ -144,16 +153,21 @@ def on_attack(unit: "Unit") -> None:
         break_charge(unit)
 
 
-# --------------------------------------------------------------- landing
+# ------------------------------------------------------- blows that fall later
 
 
 def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
-    """The blows that are due: what cards do to those around them when they land."""
+    """The blows that are due: axes on their way back, and what cards do to those
+    around them where they land."""
     due = [b for b in engine.blows if b.at <= engine.time + TIME_EPS]
     engine.blows = [b for b in engine.blows if b.at > engine.time + TIME_EPS]
     for blow in due:
         stats = blow.unit.stats
-        for body in combat.exposed(blow.unit, engine.units, engine.towers):
+        enemies = combat.exposed(blow.unit, engine.units, engine.towers)
+        if blow.way is not None:
+            combat.fly(stats, blow.x, blow.y, blow.way, blow.damage, enemies, events)
+            continue
+        for body in enemies:
             if dist(blow.x, blow.y, body.x, body.y) <= stats.land_radius + body.radius:
                 combat.deal(body, stats.land_damage, events, stats.land_tower_multiplier)
                 if stats.land_stun > 0:
@@ -175,7 +189,7 @@ def on_stun(body: Unit | Tower) -> None:
     if isinstance(body, Unit):
         break_charge(body)
         break_ramp(body)
-    body.cooldown = body.stats.hit_speed
+    body.cooldown = max(body.cooldown, body.stats.hit_speed)   # more: his axe is still out
     body.target_id = None
 
 

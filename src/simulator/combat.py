@@ -8,9 +8,11 @@ Events are dicts consumed by rewards/metrics:
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 
-from src.simulator.constants import TargetType
+from src.simulator.cards import CardStats
+from src.simulator.constants import Side, TargetType
 from src.simulator.entities import PendingSpell, Tower, Unit
 from src.simulator.targeting import dist, edge_dist
 
@@ -71,6 +73,50 @@ def _beam_targets(attacker: Unit, target: Unit | Tower,
     return hit + [target] * (beams - len(hit))
 
 
+def way_to(attacker: Unit, target: Unit | Tower) -> tuple[float, float]:
+    """The direction from one to the other, or ahead if they stand on one spot."""
+    dx, dy = target.x - attacker.x, target.y - attacker.y
+    d = math.hypot(dx, dy)
+    if d < 1e-9:
+        return 0.0, 1.0 if attacker.side == Side.BOTTOM else -1.0
+    return dx / d, dy / d
+
+
+def _fan(stats: CardStats, way: tuple[float, float], side: Side) -> list[tuple[float, float]]:
+    """The directions of the shots of one attack: the first one straight, the others in
+    turn to its two sides. For the two players they are mirror images."""
+    ways = []
+    for k in range(stats.shots):
+        angle = math.radians((k + 1) // 2 * stats.fan * (1 if k % 2 else -1))
+        c, s = math.cos(angle), math.sin(angle) * (1 if side == Side.BOTTOM else -1)
+        ways.append((way[0] * c - way[1] * s, way[0] * s + way[1] * c))
+    return ways
+
+
+def _met(body: Unit | Tower, x: float, y: float, way: tuple[float, float],
+         length: float, half_width: float) -> float | None:
+    """How far along its lane a shot from (x, y) meets `body`; None if it passes it by."""
+    dx, dy = body.x - x, body.y - y
+    along = dx * way[0] + dy * way[1]
+    nearest = min(max(along, 0.0), length)
+    beside = math.hypot(dx - nearest * way[0], dy - nearest * way[1])
+    return along if beside <= half_width + body.radius else None
+
+
+def fly(stats: CardStats, x: float, y: float, way: tuple[float, float], damage: float,
+        enemies: list[Unit | Tower], events: list[dict],
+        stops: bool = False) -> list[Unit | Tower]:
+    """One shot down its lane from (x, y). It hurts everything in its way, or if it
+    `stops` there only the first body that still stands. Returns what it hit."""
+    met = [(d, b) for b in enemies if b.hp > 0
+           and (d := _met(b, x, y, way, stats.lane, stats.splash_radius)) is not None]
+    if stops:
+        met = sorted(met, key=lambda m: m[0])[:1]
+    for _, body in met:
+        deal(body, damage, events, stats.tower_multiplier)
+    return [body for _, body in met]
+
+
 def apply_attack(
     attacker: Unit | Tower,
     target: Unit | Tower,
@@ -79,8 +125,9 @@ def apply_attack(
     damage_scale: float = 1.0,
     towers: Iterable[Tower] = (),
 ) -> list[Unit | Tower]:
-    """Deal one hit; splash attackers damage everything legal around the target, units
-    and towers alike. Returns everything it hit, and what it hit twice also twice.
+    """Deal one hit; splash attackers damage everything legal around the target or in
+    the way of their shot, units and towers alike. Returns everything it hit, and what
+    it hit twice also twice.
 
     `units` and `towers` are all that might stand there; the attacker's own side among
     them is spared.
@@ -97,9 +144,15 @@ def apply_attack(
         return [target]
     damage = stats.damage * damage_scale * attacker.damage_multiplier
     hit: list[Unit | Tower] = [target]
+    if stats.lane > 0:
+        way, enemies = way_to(attacker, target), exposed(attacker, units, towers)
+        x, y = attacker.x + stats.lane_start * way[0], attacker.y + stats.lane_start * way[1]
+        return [b for shot in _fan(stats, way, attacker.side)
+                for b in fly(stats, x, y, shot, damage, enemies, events, stats.shots > 1)]
     if stats.splash_radius > 0:
+        centre = attacker if stats.splash_around_self else target
         hit += [b for b in exposed(attacker, units, towers) if b is not target
-                and dist(target.x, target.y, b.x, b.y) <= stats.splash_radius + b.radius]
+                and dist(centre.x, centre.y, b.x, b.y) <= stats.splash_radius + b.radius]
     elif stats.targets_at_once > 1:
         hit = _beam_targets(attacker, target, exposed(attacker, units, towers))
     for body in hit:

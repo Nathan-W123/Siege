@@ -163,6 +163,7 @@ valkyrie:
   flying: false
   count: 1
   splash_radius: 2.0
+  splash_around_self: true
 
 hog_rider:
   type: troop
@@ -511,7 +512,10 @@ executioner:
   targets: both
   flying: false
   count: 1
-  splash_radius: 1
+  splash_radius: 1.0
+  lane: 7.5
+  lane_start: 0.6
+  lane_return: 1.5
 
 bowler:
   type: troop
@@ -525,7 +529,9 @@ bowler:
   targets: ground
   flying: false
   count: 1
-  splash_radius: 1.8
+  splash_radius: 1.0
+  lane: 7.5
+  lane_start: 1.0
 
 lumberjack:
   type: troop
@@ -661,7 +667,11 @@ hunter:
   targets: both
   flying: false
   count: 1
-  splash_radius: 0.0
+  splash_radius: 0.3
+  lane: 6.5
+  lane_start: 1.0
+  shots: 10
+  fan: 7.0
 
 ram_rider:
   type: troop
@@ -884,6 +894,7 @@ mortar:
   lifetime: 30.0
   deploy_time: 3.5   # siege: long wind-up before the first shell
   splash_radius: 2
+  min_range: 3.5
 
 x_bow:
   type: building
@@ -943,7 +954,9 @@ magic_archer:
   targets: both
   flying: false
   count: 1
-  splash_radius: 0.0
+  splash_radius: 0.25
+  lane: 11.0
+  lane_start: 0.8
 
 barbarian_barrel:
   type: spell

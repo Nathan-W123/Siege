@@ -355,11 +355,13 @@ hero_magic_archer:
   targets: both
   flying: false
   count: 1
-  splash_radius: 0.0
+  splash_radius: 0.25
   ability: damage_buff
   ability_charge: 20.0
   ability_duration: 4.0
   ability_damage: 1.8
+  lane: 11.0
+  lane_start: 0.8
 
 hero_mega_minion:
   type: troop

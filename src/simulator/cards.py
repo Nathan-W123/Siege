@@ -39,7 +39,7 @@ class CardStats:
     targets: TargetType = TargetType.GROUND
     flying: bool = False
     count: int = 1                # units spawned per deploy (swarms)
-    splash_radius: float = 0.0    # 0 = single target
+    splash_radius: float = 0.0    # 0 = single target; with a `lane`: half its width
     lifetime: float = 0.0         # seconds until its time is up; 0 = no limit
     # Seconds after placement before this card can target, move, or attack.
     # ~1s covers most of the roster; siege buildings (mortar, x_bow) and a few
@@ -56,8 +56,23 @@ class CardStats:
     #   targets_at_once  Electro Wizard: one attack is this many beams, for his target
     #                 and the nearest others in reach. With nobody else there,
     #                 all of them hit the one.
+    #   splash_around_self  Valkyrie: the circle is around her, not around her target.
+    #   lane          Bowler, Magic Archer: the shot flies this far and hurts all that
+    #                 it touches. It starts `lane_start` in front of the thrower.
+    #   lane_return   Executioner: seconds until the axe is back. It hurts them once
+    #                 more on its way, and he stands and waits for it.
+    #   shots, fan    Hunter: this many shots in one attack, `fan` degrees apart. Each
+    #                 of several ends at the first body that it meets.
+    #   min_range     Mortar: it does not see what stands nearer than this.
     tower_multiplier: float = 1.0
     targets_at_once: int = 1
+    splash_around_self: bool = False
+    lane: float = 0.0
+    lane_start: float = 0.0
+    lane_return: float = 0.0
+    shots: int = 1
+    fan: float = 0.0
+    min_range: float = 0.0
     # What a card does to the enemies around where it is played, `land_delay` seconds
     # after that: long before it can act itself. It reaches whom the card may attack.
     land_damage: float = 0.0
