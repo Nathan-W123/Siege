@@ -116,7 +116,8 @@ def test_a_tower_strikes_what_comes_into_its_range(cards, arena, kind, seconds):
 
 @pytest.mark.parametrize("name,jumps", [
     ("hog_rider", True), ("royal_hogs", True), ("royal_hogs_evo", True), ("ram_rider", True),
-    ("prince", True), ("dark_prince", True), ("giant", False), ("battle_ram", False)])
+    ("prince", True), ("dark_prince", True), ("royal_ghost", True), ("battle_healer", True),
+    ("giant", False), ("battle_ram", False)])
 def test_who_jumps_the_river_needs_no_bridge(cards, arena, name, jumps):
     eng = kings_only(make_engine(cards, arena))
     unit = spawn_unit(eng, cards[name], Side.BOTTOM, 9.0, 14.0)

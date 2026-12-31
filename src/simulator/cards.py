@@ -150,7 +150,7 @@ class CardStats:
     #   deploy_anywhere  Miner/Goblin Drill tunnel past placement rules.
     #   dig_speed     Tiles per second they dig, from their king tower.
     #   jumps_river   Hog Rider, Royal Hogs, Ram Rider and both Princes need
-    #                 no bridge.
+    #                 no bridge, nor do Royal Ghost and Battle Healer, who hover.
     #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
     #                 first hit.
     #   hit_stun      Ice Spirit: seconds that the units it hits stand still.

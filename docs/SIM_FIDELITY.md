@@ -169,8 +169,9 @@ well as the answer to it.
   stood still for 5 s or longer 4 times instead of 33.
 - Two troops that go only for buildings pass each other. Two Hog Riders that met on a bridge
   stood there until the match was over.
-- Hog Rider, Royal Hogs, Ram Rider and both Princes jump the river (`jumps_river`). They used to
-  walk to the nearest bridge, five tiles aside for a Hog Rider played in the middle.
+- Hog Rider, Royal Hogs, Ram Rider and both Princes jump the river (`jumps_river`), and Royal Ghost
+  and Battle Healer hover over it. They used to walk to the nearest bridge, five tiles aside for a
+  Hog Rider played in the middle.
 
 *Why it matters:* funnelling a push into one lane and sheltering support behind a tank are
 deliberate plays whose payoff depends on units flowing around each other.

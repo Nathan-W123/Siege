@@ -1379,6 +1379,7 @@ royal_ghost:
   load_time: 1.2
   radius: 0.6
   hides_after: 1.8
+  jumps_river: true
 
 royal_recruits:
   type: troop
@@ -1555,6 +1556,7 @@ battle_healer:
   count: 1
   splash_radius: 0.0
   load_time: 1.2
+  jumps_river: true
 
 skeleton_dragons:
   type: troop
