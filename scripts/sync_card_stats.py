@@ -96,6 +96,10 @@ FIELD_EXCLUSIONS: dict[str, frozenset[str]] = {
     # and copying the per-projectile body radius would imply one.
     "hunter": frozenset({"splash_radius"}),
     "magic_archer": frozenset({"splash_radius"}),
+    # Their damage sits two links away: on the first of the Princess's five arrows,
+    # and on the sparks that the Firecracker's rocket bursts into.
+    "princess": frozenset({"damage", "splash_radius"}),
+    "firecracker": frozenset({"damage", "splash_radius"}),
 }
 
 UNIT_FIELDS = SAFE_UNIT_FIELDS + REVIEW_UNIT_FIELDS
@@ -113,8 +117,8 @@ SCHEMA_MISMATCH = frozenset({
     # keeps it in the row of the container they drop.
     "goblin_barrel", "skeleton_barrel", "goblin_drill",
     # Upstream row covers only part of the card: Rascals' boy without the two
-    # girls; Princess and Firecracker keep their damage on their projectile.
-    "rascals", "princess", "firecracker",
+    # girls.
+    "rascals",
     # Upstream models these as spell projectiles; this simulator models them
     # as the little troops that carry them.
     "fire_spirits", "heal_spirit",
@@ -125,6 +129,15 @@ SCHEMA_MISMATCH = frozenset({
 # linked projectile or spawner row), never data. Refusing to write it turns a
 # whole class of silent mis-syncs into a visible warning.
 POSITIVE_FIELDS = frozenset({"hp", "damage", "spell_damage", "hit_speed", "count"})
+
+# Units that are no card of their own: what others leave when they fall.
+LEFT_BEHIND = {
+    "lava_pup": "LavaPups",
+    "golemite": "Golemite",
+    "goblin_brawler": "GoblinBrawler",
+    "elixir_golemite": "ElixirGolem2",
+    "elixir_blob": "ElixirGolem4",
+}
 
 # Spell cards whose stats live in the projectile table under a different name.
 PROJECTILE_SPELLS = {
@@ -208,6 +221,7 @@ def distil(raw: dict) -> dict:
     chars = {c["name"]: c for c in raw["characters"] if c.get("name")}
     projectiles = {p["name"]: p for p in raw["projectile"] if p.get("name")}
     troops = {t["key"].replace("-", "_"): t for t in raw["troop"] if t.get("key")}
+    troops |= {key: {"summon_character": name} for key, name in LEFT_BEHIND.items()}
     buildings = {b["key"].replace("-", "_"): b for b in raw["building"] if b.get("key")}
     spells = {s["key"].replace("-", "_"): s for s in raw["spell"] if s.get("key")}
 

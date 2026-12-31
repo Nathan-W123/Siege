@@ -56,7 +56,7 @@ archers:
 goblins:
   type: troop
   cost: 2
-  hp: 80
+  hp: 79
   damage: 47
   hit_speed: 1.1
   range: 0.5
@@ -455,7 +455,7 @@ bomber:
   hp: 130
   damage: 87
   hit_speed: 1.8
-  range: 5.0
+  range: 4.5
   sight_range: 5.5
   speed: 1.0
   targets: ground
@@ -531,7 +531,7 @@ bowler:
   hp: 1300
   damage: 180
   hit_speed: 2.5
-  range: 4.5
+  range: 4.0
   sight_range: 5.5
   speed: 0.75
   targets: ground
@@ -616,7 +616,7 @@ phoenix:
   hp: 870
   damage: 180
   hit_speed: 1
-  range: 3.5
+  range: 1.6
   sight_range: 5.5
   speed: 1.0
   targets: both
@@ -720,12 +720,12 @@ zappies:
 firecracker:
   type: troop
   cost: 3
-  hp: 150
+  hp: 119
   damage: 90
-  hit_speed: 2.5
+  hit_speed: 3.0
   range: 6.0
   sight_range: 8.5
-  speed: 1.0
+  speed: 1.5
   targets: both
   flying: false
   count: 1
@@ -735,7 +735,7 @@ mega_minion:
   type: troop
   cost: 3
   rarity: rare
-  hp: 400
+  hp: 395
   damage: 147
   hit_speed: 1.5
   range: 1.5
@@ -749,7 +749,7 @@ mega_minion:
 goblin_gang:
   type: troop
   cost: 3
-  hp: 80
+  hp: 79
   damage: 47
   hit_speed: 1.1
   range: 0.5
@@ -787,7 +787,7 @@ witch:
   hp: 524
   damage: 84
   hit_speed: 1.1
-  range: 5.0
+  range: 5.5
   sight_range: 5.5
   speed: 1.0
   targets: both
@@ -807,7 +807,7 @@ lava_hound:
   hp: 3150
   damage: 45
   hit_speed: 1.3
-  range: 2.0
+  range: 3.5
   sight_range: 5.5
   speed: 0.75
   targets: buildings_only
@@ -815,7 +815,8 @@ lava_hound:
   count: 1
   splash_radius: 0.0
   death_spawn: lava_pup
-  death_spawn_count: 3
+  death_spawn_count: 6
+  spawn_radius: 2.5
 
 minion_horde:
   type: troop
@@ -870,6 +871,7 @@ golem:
   death_damage: 140.0
   death_damage_radius: 2.0
   deploy_time: 3.0
+  spawn_radius: 1.5
 
 tombstone:
   type: building
@@ -909,7 +911,7 @@ mortar:
   hp: 535
   damage: 104
   hit_speed: 5.0
-  range: 11.0
+  range: 11.5
   sight_range: 11.5
   targets: ground
   lifetime: 30.0
@@ -972,7 +974,7 @@ magic_archer:
   hp: 440
   damage: 111
   hit_speed: 1.1
-  range: 6.5
+  range: 7.0
   sight_range: 7.5
   speed: 1.0
   targets: both
@@ -1037,7 +1039,7 @@ electro_dragon:
   type: troop
   cost: 5
   rarity: epic
-  hp: 600
+  hp: 594
   damage: 120
   hit_speed: 2.1
   range: 3.5
@@ -1219,7 +1221,7 @@ spear_goblins:
   hp: 52
   damage: 32
   hit_speed: 1.7
-  range: 5.0
+  range: 5.5
   sight_range: 5.5
   speed: 2
   targets: both
@@ -1353,7 +1355,7 @@ flying_machine:
   hp: 290
   damage: 81
   hit_speed: 1.1
-  range: 5.5
+  range: 6.0
   sight_range: 6.0
   speed: 1.5
   targets: both
@@ -1555,16 +1557,16 @@ princess:
   type: troop
   cost: 3
   rarity: legendary
-  hp: 108
-  damage: 70
+  hp: 216
+  damage: 140
   hit_speed: 3.0
-  range: 4.5
+  range: 9.0
   sight_range: 9.5
   speed: 1.0
   targets: both
   flying: false
   count: 1
-  splash_radius: 0.0
+  splash_radius: 2.0
 
 sparky:
   type: troop
@@ -1573,7 +1575,7 @@ sparky:
   hp: 1200
   damage: 1100
   hit_speed: 4.0
-  range: 4.5
+  range: 5.0
   sight_range: 5.0
   speed: 0.75
   targets: ground
@@ -1632,12 +1634,12 @@ lava_pup:
   type: troop
   cost: 1
   rarity: legendary
-  hp: 130
-  damage: 45
-  hit_speed: 1.0
+  hp: 179
+  damage: 75
+  hit_speed: 1.7
   range: 1.6
   sight_range: 5.5
-  speed: 1.5
+  speed: 1.0
   targets: both
   flying: true
   count: 1
@@ -1647,14 +1649,14 @@ golemite:
   type: troop
   cost: 1
   rarity: epic
-  hp: 600
-  damage: 40
-  hit_speed: 1.9
+  hp: 650
+  damage: 31
+  hit_speed: 2.5
   range: 1.0
   sight_range: 7.0
   sight_ahead: 5.0
   sight_aside: 5.0
-  speed: 0.6
+  speed: 0.75
   targets: buildings_only
   flying: false
   count: 1

@@ -218,6 +218,18 @@ def test_cards_yaml_has_no_outstanding_auto_syncable_drift():
     """The sync contract: every field the tool can resolve unambiguously is
     already applied. Regressions here mean someone hand-edited a stat that
     the real table disagrees with."""
-    rows = sync.diff(sync.load_reference())
+    rows = sync.diff(sync.load_reference(), tolerance=0.0)
     outstanding = {r["card"]: r["fields"] for r in rows if r["fields"]}
     assert not outstanding, f"run `python -m scripts.sync_card_stats --apply`: {outstanding}"
+
+
+def test_ranged_units_shoot_as_far_as_in_the_table():
+    """Ranges are not synced, as a fighter's is measured differently (REVIEW_UNIT_FIELDS),
+    but from two tiles on they are the table's."""
+    from src.simulator.cards import read_cards
+
+    cards, table = read_cards(), sync.load_reference()["cards"]
+    far = {n: c.range for n, c in cards.items() if n in table and n not in sync.SCHEMA_MISMATCH
+           and max(c.range, table[n].get("range", 0.0)) >= 2.0}
+    assert len(far) > 25
+    assert far == {n: table[n]["range"] for n in far}
