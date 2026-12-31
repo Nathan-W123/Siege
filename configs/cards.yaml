@@ -863,8 +863,7 @@ inferno_tower:
   targets: both
   lifetime: 30.0
   deploy_time: 1.0
-  ramp_up_time: 3.0             # seconds on one target to reach full beam
-  ramp_up_multiplier: 6.0       # ...and 6x damage once it gets there
+  ramp_stages: [[2.0, 3.75], [4.0, 20.0]]   # 20, then 75, then 400 a hit
 
 mortar:
   type: building
@@ -1092,8 +1091,7 @@ inferno_dragon:
   flying: true
   count: 1
   splash_radius: 0.0
-  ramp_up_time: 3.0
-  ramp_up_multiplier: 6.0
+  ramp_stages: [[2.0, 3.3333], [4.0, 11.6667]]   # 30, 100, 350
 
 mega_knight:
   type: troop

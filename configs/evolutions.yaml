@@ -96,7 +96,7 @@ ice_spirit:
 
 inferno_dragon:
   hp: 650
-  damage: 70
+  damage: 30   # as its base: the stages multiply it
   range: 4.0
 
 knight:

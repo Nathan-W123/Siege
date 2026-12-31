@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from src.simulator import mechanics
 from src.simulator.constants import Side
 from tests.conftest import dummy_stats, force_hand, make_engine, spawn_unit
 
@@ -176,3 +177,66 @@ def test_the_electro_wizard_clears_a_swarm_where_he_is_put(cards, arena):
     engine.tick()
     assert engine.units == [giant, wizard]
     assert giant.frozen_until == pytest.approx(cards["electro_wizard"].land_stun)
+
+
+# ------------------------------------------------------------------ stages
+
+
+def beam(engine, attacker, victim, seconds):
+    """(seconds since the first hit, damage) of every hit of `attacker` on `victim`."""
+    hits, before = [], victim.hp
+    first = None
+    for _ in range(round(seconds / engine.arena.dt)):
+        engine.tick()
+        if victim.hp < before:
+            first = engine.time if first is None else first
+            hits.append((round(engine.time - first, 1), before - victim.hp))
+            before = victim.hp
+    return hits
+
+
+@pytest.mark.parametrize("name, stages, each", [
+    ("inferno_tower", (20, 75, 400), 2.0),
+    ("inferno_dragon", (30, 100, 350), 2.0),
+    ("mighty_miner", (40, 200, 400), 2.25),
+])
+def test_a_beam_grows_in_three_stages(cards, arena, name, stages, each):
+    engine = quiet(cards, arena)
+    victim = bag(engine, Side.BOTTOM, 9.0, 11.0)
+    attacker = spawn_unit(engine, cards[name], Side.BOTTOM, 9.0, 9.5)
+    attacker.cooldown = 0.0
+    hits = beam(engine, attacker, victim, 7.0)
+    assert len(hits) > 14, "a hit every 0.4 s"
+    for when, damage in hits:
+        assert damage == pytest.approx(stages[min(int(when / each + 1e-6), 2)], abs=0.02)
+
+
+def test_the_beam_starts_again_with_a_new_target_a_stun_and_on_the_way(cards, arena):
+    engine = quiet(cards, arena)
+    dragon = spawn_unit(engine, cards["inferno_dragon"], Side.BOTTOM, 9.0, 4.0)
+    first = bag(engine, Side.BOTTOM, 9.0, 13.5)     # 5 tiles to walk until he reaches it
+    for _ in range(80):
+        if lost(first):
+            break
+        assert dragon.ramp_time == 0.0
+        engine.tick()
+    run(engine, 5.0)
+    assert mechanics.ramp_multiplier(dragon) == pytest.approx(350 / 30, abs=0.001)
+
+    second = bag(engine, Side.BOTTOM, 8.0, 12.0)
+    first.hp = 0.0
+    assert beam(engine, dragon, second, 1.0)[0][1] == cards["inferno_dragon"].damage
+    run(engine, 5.0)
+    mechanics.stun(dragon, engine.time + 0.5)
+    assert beam(engine, dragon, second, 1.5)[0][1] == cards["inferno_dragon"].damage
+
+
+def test_an_inferno_tower_melts_a_golem_in_seven_seconds(cards, arena):
+    engine = quiet(cards, arena)
+    golem = spawn_unit(engine, cards["golem"], Side.TOP, 9.0, 12.0)
+    tower = spawn_unit(engine, cards["inferno_tower"], Side.BOTTOM, 9.0, 9.0)
+    tower.cooldown = 0.0
+    while golem in engine.units:
+        assert engine.time < 8.0
+        engine.tick()
+    assert engine.time > 5.0

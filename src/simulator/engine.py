@@ -342,7 +342,9 @@ class BattleEngine:
                 continue
             u.cooldown = max(0.0, u.cooldown - dt * mechanics.hit_pace(u, self.time))
             tgt = self._by_id.get(u.target_id) if u.target_id else None
-            mechanics.advance_ramp(u, u.target_id if tgt is not None else None, dt)
+            if u.stats.ramp_stages:
+                in_reach = targeting.unit_keeps_lock(u, tgt)
+                mechanics.advance_ramp(u, u.target_id if in_reach else None, dt)
             if tgt is None or getattr(tgt, "hp", 0) <= 0 or u.cooldown > TIME_EPS:
                 continue
             reach = u.stats.range + u.radius + tgt.radius

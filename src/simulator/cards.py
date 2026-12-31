@@ -71,8 +71,9 @@ class CardStats:
     #                 Bandit/Royal Ghost dash: move `charge_distance` tiles
     #                 unimpeded, then hit harder and move faster until the
     #                 charge is spent or broken.
-    #   ramp_up_*     Inferno Tower/Dragon: damage grows while locked on one
-    #                 target and resets on retarget or stun.
+    #   ramp_stages   Inferno Tower/Dragon, Mighty Miner: (seconds on one target,
+    #                 times the first damage) for every later stage of the beam.
+    #                 It starts again on retarget or stun.
     #   death_*       Lava Hound pups, Golem golemites, Balloon/Giant
     #                 Skeleton death damage. A building also leaves them
     #                 when its time is up (Tombstone, Goblin Cage).
@@ -83,8 +84,7 @@ class CardStats:
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 1.6
-    ramp_up_time: float = 0.0
-    ramp_up_multiplier: float = 1.0
+    ramp_stages: tuple[tuple[float, float], ...] = ()
     death_spawn: str = ""
     death_spawn_count: int = 0
     death_damage: float = 0.0
@@ -160,6 +160,8 @@ def _parse_card(name: str, spec: dict) -> CardStats:
     spec["type"] = CardType(spec["type"])
     if "targets" in spec:
         spec["targets"] = TargetType(spec["targets"])
+    if "ramp_stages" in spec:
+        spec["ramp_stages"] = tuple(tuple(stage) for stage in spec["ramp_stages"])
     return CardStats(name=name, **spec)
 
 

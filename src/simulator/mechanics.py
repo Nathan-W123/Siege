@@ -10,8 +10,9 @@ next hit far harder. Without it, "throw a Skeleton in front of the Prince" —
 one of the cheapest positive trades in the game — is worth nothing, and the
 policy has no reason to learn it.
 
-**Ramp-up** (Inferno Tower, Inferno Dragon). Damage grows while locked on a
-single target and resets on retarget or stun. Without it, Inferno is just a
+**Ramp-up** (Inferno Tower, Inferno Dragon, Mighty Miner). Damage grows in
+stages while locked on a single target and resets on retarget or stun. Without
+it, Inferno is just a
 mediocre single-target tower and the entire "swarm/zap the inferno" and
 "never tank with a Golem into an unzapped Inferno" layer of play disappears.
 
@@ -87,11 +88,11 @@ def charge_speed(unit: "Unit") -> float:
 
 
 def has_ramp(unit: "Unit") -> bool:
-    return unit.stats.ramp_up_time > 0 and unit.stats.ramp_up_multiplier > 1.0
+    return bool(unit.stats.ramp_stages)
 
 
 def advance_ramp(unit: "Unit", target_id: int | None, dt: float) -> None:
-    """Grow the ramp while locked on one target; reset when it changes."""
+    """Count the time on one target, `None` for none in reach; reset when it changes."""
     if not has_ramp(unit):
         return
     if target_id is None or target_id != unit.ramp_target_id:
@@ -107,10 +108,12 @@ def break_ramp(unit: "Unit") -> None:
 
 
 def ramp_multiplier(unit: "Unit") -> float:
-    if not has_ramp(unit):
-        return 1.0
-    progress = min(1.0, unit.ramp_time / unit.stats.ramp_up_time)
-    return 1.0 + progress * (unit.stats.ramp_up_multiplier - 1.0)
+    """The factor of the last stage that the beam has got to."""
+    factor = 1.0
+    for since, stage in unit.stats.ramp_stages:
+        if unit.ramp_time >= since - TIME_EPS:
+            factor = stage
+    return factor
 
 
 # ---------------------------------------------------------------- attack

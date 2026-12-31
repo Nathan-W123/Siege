@@ -78,8 +78,8 @@ mighty_miner:
   cost: 4
   is_hero: true
   hp: 1000
-  damage: 100
-  hit_speed: 1.4
+  damage: 40
+  hit_speed: 0.4
   range: 0.8
   sight_range: 5.5
   speed: 1.5
@@ -91,6 +91,7 @@ mighty_miner:
   ability_charge: 18.0
   ability_damage: 180
   ability_radius: 1.5
+  ramp_stages: [[2.25, 5.0], [4.5, 10.0]]   # 40, 200, 400
 
 monk:
   type: troop
