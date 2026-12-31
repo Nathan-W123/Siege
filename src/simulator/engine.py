@@ -163,8 +163,7 @@ class BattleEngine:
             self.spells.append(self.cast(side, card, x, y))
             return events
         spawned = self.spawn_units(card, side, x, y, card.count)
-        if card.land_radius > 0:
-            self.blows.append(Blow(self.time + card.land_delay, spawned[0], x, y))
+        mechanics.land(spawned[0], self)
         if card.second_unit:
             behind = y - 1.0 if side == Side.BOTTOM else y + 1.0
             spawned += self.spawn_units(self.cards[card.second_unit], side, x, behind,
