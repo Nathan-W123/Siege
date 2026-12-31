@@ -97,7 +97,7 @@ def test_loads_the_shipped_config():
 
 
 def test_all_cards_follow_one_ladder_from_their_first_level_on(table):
-    """What lets one list of factors stand for the 200 lists of the game's table."""
+    """What lets one list of factors stand for all the lists of the game's table."""
     checked = 0
     for name, row in table.items():
         first = FIRST_LEVEL[row["rarity"]]
@@ -133,12 +133,12 @@ def test_commons_keep_their_first_numbers(cards):
 
 
 def test_breakpoints_across_rarities(cards):
-    """The Log takes 43% of a Barbarian and 40% of a Musketeer; it took both to a sliver."""
+    """The Log takes 43% of a Barbarian and 40% of a Musketeer; it took 92% and 71%."""
     log = cards["log"].spell_damage
     assert log / cards["barbarians"].hp == pytest.approx(0.43, abs=0.01)
     assert log / cards["musketeer"].hp == pytest.approx(0.40, abs=0.01)
     assert cards["fireball"].spell_damage < cards["musketeer"].hp
-    assert cards["zap"].spell_damage >= cards["goblins"].hp * 0.9
+    assert cards["zap"].spell_damage < cards["goblins"].hp < log
 
 
 def test_a_skeleton_is_the_same_whichever_card_brings_it(cards):

@@ -49,8 +49,8 @@ def test_an_evolution_has_the_numbers_of_its_card_unless_a_source_says_otherwise
     for evo in evolutions:
         card = cards[evo.evolution_of]
         assert card.hp <= evo.hp <= 1.1 * card.hp, evo.name
-        assert (evo.damage, evo.spell_damage, evo.speed, evo.count, evo.splash_radius) == \
-               (card.damage, card.spell_damage, card.speed, card.count, card.splash_radius), evo.name
+        for field in ("damage", "spell_damage", "speed", "count", "splash_radius"):
+            assert getattr(evo, field) == getattr(card, field), (evo.name, field)
 
 
 def test_deck_validation_one_hero(cards):
