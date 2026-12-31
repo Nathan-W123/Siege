@@ -68,7 +68,7 @@ cards:
   skeletons:
     hit_speed: {table: 1.0, today: 1.1, changed: [2025-10]}
     load_time: {table: 0.5, today: 0.6, changed: [2025-10]}
-    summon_radius: {table: 0.7, today: 0.5, changed: [2026-10]}
+    summon_radius: {table: 0.7, today: 0.5, changed: [2026-10], note: "closer together on 6 October, without a number; 0.4 to 0.5 on 19 October"}
   skeleton_army:
     hit_speed: {table: 1.0, today: 1.1, changed: [2025-10]}
     load_time: {table: 0.5, today: 0.6, changed: [2025-10]}
@@ -198,6 +198,22 @@ cards:
     spawn_interval: {table: 9.0, today: 15.0, changed: [2024-05, 2025-11, 2026-10]}
     spawn_first: {table: 9.0, today: 15.0, changed: [2024-05, 2025-11, 2026-10]}
     lifetime: {table: 65, today: 110, changed: [2024-05, 2025-11, 2026-10]}
+  furnace:
+    # Until August 2025 it was a building. The page of the rework, release-notes/new-season-fired-up/,
+    # has no numbers. Its damage is from two other sites that fit each other and the health that
+    # Supercell names: 260 at level 15 with a hit every 1.8 s
+    # (mumuplayer.com/blog/clash-royale-reworked-furnace-guide.html), 99 a second at level 11
+    # (hindi3.sportskeeda.com/mobile-games/furnace-clash-royale-rework-explored).
+    type: {table: building, today: troop, changed: [2025-08]}
+    hp: {table: 400, today: 343, level_11: 727, changed: [2025-08]}
+    damage: {table: 0, today: 84.5, level_11: 179, changed: [2025-08]}
+    hit_speed: {table: 6.0, today: 1.7, changed: [2025-08, 2026-01], note: the table's 6 s are those between two Fire Spirits}
+    range: {table: 0, today: 5.5, changed: [2025-08, 2026-06]}
+    speed: {table: 0, today: 1.0, changed: [2025-08, 2025-10]}
+    targets: {table: ground, today: both, changed: [2025-08]}
+    radius: {table: 1.0, today: null, changed: [2025-08], note: no page says how wide it is now}
+    lifetime: {table: 28, today: null, changed: [2025-08]}
+    spawn_interval: {table: 5.0, today: 6.0, changed: [2025-08, 2026-12]}
   fireball:
     tower_multiplier: {table: 0.3, today: 0.231, changed: [2026-06, 2026-09], note: 159 of 689}
   rocket:

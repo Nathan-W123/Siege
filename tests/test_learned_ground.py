@@ -4,8 +4,7 @@ from __future__ import annotations
 import pytest
 
 from src.live.learned.frame import frame_to_tile, tile_to_frame
-from src.live.learned.ground import (LIFT, SHARE, TWO_WIDE, WALKING,
-                                     ground_point, tile_of)
+from src.live.learned.ground import LIFT, SHARE, TWO_WIDE, ground_point, tile_of
 
 
 def _box(tile, height, below, width=50.0):
@@ -120,6 +119,6 @@ def test_every_card_gets_a_spot_on_the_board(cards):
 
 
 def test_the_exceptions_name_real_cards(cards):
-    assert set(LIFT) | set(SHARE) | TWO_WIDE | WALKING <= set(cards)
+    assert set(LIFT) | set(SHARE) | TWO_WIDE <= set(cards)
     assert all(cards[card].flying for card in LIFT)
     assert not any(cards[card].flying for card in SHARE)

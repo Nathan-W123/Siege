@@ -81,8 +81,6 @@ def until_gone(engine, unit, limit=30.0):
 # When they come, in seconds after the card stands there, and how many.
 WAVES = {
     "tombstone": ("skeletons", {1: 2, 5: 2, 9: 2, 13: 2, 17: 2, 21: 2, 25: 2, 29: 2, 30: 4}),
-    "furnace": ("fire_spirits", {1: 1, 6: 1, 11: 1, 16: 1, 21: 1, 26: 1, 28: 1}),
-    "furnace_evo": ("fire_spirits", {1: 1, 6: 1, 11: 1, 16: 1, 21: 1, 26: 1, 28: 1}),
     "goblin_hut": ("spear_goblins", {1: 3, 12: 3, 23: 3, 29: 1}),
     "barbarian_hut": ("barbarians", {1: 3, 16: 3, 30: 1}),
     "goblin_cage": ("goblin_brawler", {20: 1}),
@@ -123,6 +121,8 @@ def test_units_leave_a_building_through_its_front(quiet, cards, side):
 @pytest.mark.parametrize("name, unit, waves, places", [
     ("witch", "skeletons", {2: 4, 9: 4, 16: 4}, [(9, 10), (11, 8), (9, 6), (7, 8)]),
     ("night_witch", "bats", {2: 2, 7: 2, 12: 2, 17: 2}, [(10.5, 8), (7.5, 8)]),
+    ("furnace", "fire_spirits", {1: 1, 7: 1, 13: 1}, [(9, 9)]),
+    ("furnace_evo", "fire_spirits", {1: 1, 7: 1, 13: 1}, [(9, 9)]),
 ])
 def test_a_witch_calls_hers_around_her(quiet, cards, side, name, unit, waves, places):
     witch = spawn_unit(quiet, cards[name], side, 9.0, seen_from(side, 8.0))
@@ -133,7 +133,7 @@ def test_a_witch_calls_hers_around_her(quiet, cards, side, name, unit, waves, pl
         came += arrivals(quiet, quiet.time + 0.1)
     assert Counter(t for t, _ in came) == waves
     assert {(u.stats.name, u.side) for _, u in came} == {(unit, side)}
-    first = [(u.x, seen_from(side, u.y)) for t, u in came if t == 2]
+    first = [(u.x, seen_from(side, u.y)) for t, u in came if t == min(waves)]
     assert first == [pytest.approx(p, abs=0.2) for p in places]
 
 
@@ -420,7 +420,7 @@ def test_a_short_stun_does_not_end_a_long_freeze(quiet, cards):
 
 
 @pytest.mark.parametrize("name, hp, hit, cost", [
-    ("tombstone", 250, None, 3), ("furnace", 400, None, 4), ("goblin_hut", 400, None, 5),
+    ("tombstone", 250, None, 3), ("furnace", 343, 84.5, 4), ("goblin_hut", 400, None, 5),
     ("barbarian_hut", 550, None, 6), ("goblin_cage", 368, None, 4),
     ("goblin_drill", 819, None, 4), ("skeleton_barrel", 208, 64, 3),
     ("goblin_brawler", 529, 159, 4), ("fire_spirits", 84, 84, 1), ("heal_spirit", 101.5, 52, 1),
@@ -500,7 +500,7 @@ def test_bats_may_be_left_over_the_river(quiet, cards):
     ("skeleton_army", 3 / 15), ("goblin_gang", 3 / 6), ("miner", 3),    # cards themselves
     ("goblin_barrel", 3 / 3), ("goblin_barrel_evo", 3 / 4), ("graveyard", 5 / 12),
     ("barbarian_barrel", 5 / 5), ("royal_delivery", 7 / 6),     # its damage has a price too
-    ("tombstone", 0), ("goblin_hut", 0), ("furnace", 0)])       # paid with the building
+    ("tombstone", 0), ("goblin_hut", 0)])       # paid with the building
 def test_a_brought_unit_counts_for_what_was_paid_for_it(quiet, cards, name, each):
     play(quiet, cards, Side.BOTTOM, name, 9.0, 12.0)
     standing = {u.id for u in quiet.units if u.is_building}

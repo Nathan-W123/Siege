@@ -44,9 +44,6 @@ BALLOON_DROP = 143.0
 # tiles wide on a corner between tiles.
 TWO_WIDE = frozenset({"tesla", "goblin_drill"})
 
-# Buildings in the card table that walk around in the game by now.
-WALKING = frozenset({"furnace"})
-
 
 def ground_point(box: tuple[float, float, float, float], card: str,
                  cards: Mapping[str, CardStats]) -> tuple[float, float]:
@@ -87,7 +84,7 @@ def plain_name(card: str) -> str:
 
 
 def stands_still(stats: CardStats) -> bool:
-    return stats.type is CardType.BUILDING and plain_name(stats.name) not in WALKING
+    return stats.type is CardType.BUILDING
 
 
 def _on_grid(x: float, y: float, on_corner: bool) -> tuple[float, float]:

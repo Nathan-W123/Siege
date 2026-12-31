@@ -102,17 +102,17 @@ too.
 The table knows Supercell's changes of August 2023 and none of October 2023: its Tesla hits every
 1.1 s already, its Bomb Tower still every 1.6 s. Numbers have changed in almost every month since.
 `configs/balance_changes.yaml` holds what is different today, after the changes of 16 December
-2026: 232 numbers of 99 cards and six of rules, each with its months and their pages. The largest,
+2026: 240 numbers of 100 cards and six of rules, each with its months and their pages. The largest,
 at level 11:
 
 | Card | What | Table | Today | Last changed |
 |---|---|---|---|---|
+| Furnace | what it is | a building for 28 s | a troop: 727 health, 179 damage every 1.7 s | December 2026 |
 | Battle Healer | damage, every | 148, 1.5 s | 268, 2 s | August 2026 |
 | Golemite | damage | 49 | 84 | August 2025 |
 | X-Bow | damage, every | 41, 0.3 s | 61, 0.4 s | October 2026 |
 | Electro Giant | what he gives back to a tower | 128 | 38 | May 2026 |
 | Giant Skeleton | his bomb, the same on a tower | 534, 1068 | 688, 688 | May 2026 |
-| Phoenix | hatched: health, damage | 842, 174 | 1052, 217 | November 2025 |
 | Minions | reach, a hit every | 1.6 tiles, 1 s | 2.5 tiles, 1.2 s | February 2026 |
 | Wall Breakers | damage | 392 | 302 | October 2026 |
 | Fireball, Arrows, The Log | damage to a tower | 207, 111, 58 | 159, 75, 35 | September 2026 |
@@ -122,10 +122,11 @@ at level 11:
 
 A change counts when its "before" is the number of the table or of the month before. For February,
 April, September and December 2024 no page could be found, and that of March 2024 is another
-site's. Four steps are on no page that we could read, only the numbers after them: X-Bow 41 to 43
-damage, Dart Goblin 135 to 133, Electro Giant 128 to 50 on towers, and the Three Musketeers of
-November 2025. Where a page has only a percentage (Snowball, Lava Hound, Goblin Drill, the Guards'
-shield), the number is worked out.
+site's. The Furnace's damage is not from Supercell either; two other sites agree on it. Four steps
+are on no page that we could read, only the numbers after them: X-Bow 41 to 43 damage, Dart Goblin
+135 to 133, Electro Giant 128 to 50 on towers, and the Three Musketeers of November 2025. Where a
+page has only a percentage (Snowball, Lava Hound, Goblin Drill, the Guards' shield), the number is
+worked out.
 
 Pages name the first hit only when it changes. Where only `hit_speed` did, `load_time` has moved
 with it, and the first hit comes when it came before.
@@ -411,7 +412,7 @@ they are played for:
 | Card | What it brings |
 |---|---|
 | Tombstone | 2 Skeletons every 4 s for 30 s, 4 at its end |
-| Furnace | 1 Fire Spirit every 5 s for 28 s, 1 at its end |
+| Furnace, now a troop | 1 Fire Spirit every 6 s, 1 when it falls |
 | Goblin Hut | 3 Spear Goblins every 11 s for 29 s, 1 at its end |
 | Barbarian Hut | 3 Barbarians every 15 s for 30 s, 1 at its end |
 | Goblin Cage | a Goblin Brawler at its end, after 20 s at the latest |
@@ -467,11 +468,12 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 
 **Not in the simulator**
 
-- **Cards that Supercell has rebuilt since the table** are still the old ones. The Furnace is a
-  troop today that lets a Fire Spirit out every 6 s; its damage is on no page that we could read.
-  The Goblin Hut has 1,180 health and lets one Spear Goblin out every 2.4 s, but only while enemies
-  are near. The Three Musketeers have their new health, but not their second weapon. Abilities work
-  once since August 2026 and charge again here.
+- **What Supercell has rebuilt since the table** is here only in part. The Furnace walks and shoots.
+  No page says when its first shot comes, how wide it is, or whether it still leaves a Fire Spirit
+  when it falls; here it does, as the building did. The Goblin Hut is the old one: today it has
+  1,180 health and lets one Spear Goblin out every 2.4 s, but only while enemies are near. The Three
+  Musketeers have their new health, but not their second weapon. Abilities work once since August
+  2026 and charge again here.
 - The Cannon Cart has the half of its health that it drives with, and leaves no cannon with the
   other. Vines hit all in their circle once, not the three with the most health, and hold nobody.
   Mother Witch and Goblin Curse turn nobody into a pig or a goblin. The Skeleton King collects no
@@ -525,9 +527,9 @@ spell at where somebody stands when they play it; those that walk may be gone wh
 `scripts/sync_card_stats.py` compares `configs/cards.yaml` and `heroes.yaml` with a distilled copy
 of the table (`configs/reference_card_stats.json`, renewed with `--refresh`) on which it lays
 Supercell's changes since (`configs/balance_changes.yaml`), and can rewrite them with `--apply`. It
-leaves alone what it cannot compare: spells with an effect of their own, and
-cards whose row describes something else than ours (huts, Rascals, Skeleton Barrel). The tests hold
-these numbers.
+leaves alone what it cannot compare: spells with an effect of their own, and cards whose row
+describes something else than ours (huts, Furnace, Rascals, Skeleton Barrel). The tests hold these
+numbers.
 
 **When Supercell changes numbers again:** put each into `balance_changes.yaml`, with the month and
 its page, and into the card file. `tests/test_balance_changes.py` says what the simulator does not
@@ -549,8 +551,8 @@ Earlier changes of the rules: 31 July 2026 (211 numbers taken from the table), 3
 1. **Real-match error analysis.** Once live play runs a `human`-tier policy end to end, log where
    the simulator expected something else than what happened. That should decide the next round of
    this list.
-2. **Furnace and Goblin Hut** as they are today, when their missing numbers can be read somewhere,
-   and Supercell's changes of every new month.
+2. **The Goblin Hut** as it is today, when its reach and its lifetime can be read somewhere, and
+   Supercell's changes of every new month.
 3. **Flight time of shots**, then the simplified abilities, as far as matches show that they
    matter.
 

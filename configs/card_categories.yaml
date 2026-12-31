@@ -59,8 +59,6 @@ categories:
     - mortar
     - mortar_evo
     - x_bow
-    - furnace
-    - furnace_evo
     - goblin_hut
     - goblin_cage
     - goblin_cage_evo
@@ -107,6 +105,8 @@ categories:
     - witch
     - witch_evo
     - night_witch
+    - furnace
+    - furnace_evo
     - magic_archer
     - hero_magic_archer
     - dart_goblin

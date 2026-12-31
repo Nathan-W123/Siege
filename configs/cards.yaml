@@ -1100,23 +1100,23 @@ x_bow:
   load_time: 0
   radius: 0.6
 
-furnace:
-  type: building
+furnace:                 # it walks since August 2025
+  type: troop
   cost: 4
   rarity: rare
-  hp: 400
-  damage: 1
-  hit_speed: 1.0
-  range: 0.0
+  hp: 343
+  damage: 84.5
+  hit_speed: 1.7
+  range: 5.5
   sight_range: 5.5
-  targets: ground
-  lifetime: 28.0
+  speed: 1.0
+  targets: both
   spawn: fire_spirits
   spawn_count: 1
-  spawn_interval: 5.0
+  spawn_interval: 6.0
+  spawn_radius: 1.0      # just ahead of it; no page says how far
   death_spawn: fire_spirits
   death_spawn_count: 1
-  radius: 1.0
 
 goblin_hut:
   type: building

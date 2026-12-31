@@ -125,7 +125,9 @@ SPELL_FIELDS = SAFE_SPELL_FIELDS + REVIEW_SPELL_FIELDS
 SCHEMA_MISMATCH = frozenset({
     # Spawner buildings: upstream models the attack as summoning (hit_speed
     # 10s, sight 0), where this simulator gives them a nominal attack.
-    "tombstone", "goblin_hut", "furnace", "barbarian_hut", "goblin_cage",
+    "tombstone", "goblin_hut", "barbarian_hut", "goblin_cage",
+    # A troop by now; upstream still has the building that it was.
+    "furnace",
     # Cards that only bring units: upstream has no damage in their own row, or
     # keeps it in the row of the container they drop.
     "goblin_barrel", "skeleton_barrel", "goblin_drill",
