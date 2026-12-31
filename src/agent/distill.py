@@ -386,7 +386,8 @@ def distill_stage(
         return CRBattleEnv(cards, arena, deck, list(deck), reward_fn=reward_fn,
                            lanes=stage.single_lane or "both",
                            regulation=stage.match_time, setup_fn=setup_fn,
-                           tier=tier, obs_noise=noise, card_names=card_names)
+                           tier=tier, obs_noise=noise, card_names=card_names,
+                           with_units=student.config.use_set_encoder)
 
     envs = SyncVecEnv([env_fn for _ in range(n_envs)])
     obs, masks = envs.reset(seed=seed)

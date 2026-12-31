@@ -301,7 +301,7 @@ def one_rollout(cards, arena, monkeypatch, tmp_path):
     from src.training.config import load_training_config
     from src.training.curriculum import load_curriculum
 
-    def run(card_names, league=None, **noise):
+    def run(card_names, league=None, student=None, **noise):
         config = load_training_config()
         config.raw["obs_noise"] = noise
         config.raw["league"].update(league or {})
@@ -311,13 +311,14 @@ def one_rollout(cards, arena, monkeypatch, tmp_path):
 
         def capture(student, teacher, optimizer, buffer, teacher_obs, *args):
             seen.update(student=buffer.obs["spatial"].copy(), cards=buffer.obs["cards"].copy(),
+                        units=buffer.obs["units"].copy() if "units" in buffer.obs else None,
                         teacher=teacher_obs.spatial.copy() if noise else None)
             return {"distill_kl": 0.0, "kl_masked_frac": 0.0, "entropy": 0.0}
 
         monkeypatch.setattr(distill, "distill_update", capture)
         monkeypatch.chdir(tmp_path)          # it writes its opponent pool to the cwd
         seen["end"] = distill.distill_stage(
-            student_from_teacher(teacher), teacher, None, stage, card_names=card_names,
+            student or student_from_teacher(teacher), teacher, None, stage, card_names=card_names,
             catalog=DeckCatalog(), arena=arena, cards=cards, training_cfg=config,
             ppo_cfg=PPOConfig(n_steps=60), distill_cfg=DistillConfig(),
             run_dir=tmp_path / "runs" / "t", global_step=1000, step_budget=60,
@@ -336,6 +337,16 @@ def test_with_noise_on_the_teacher_is_asked_about_the_real_arena(cards, one_roll
     assert not seen["student"][:, :, troops].any(), "every unit is missed"
     assert seen["teacher"][:, :, troops].any(), "and the teacher still sees them"
     assert (tmp_path / "checkpoints" / "t" / "pool").exists()
+
+
+def test_a_student_that_reads_units_one_by_one_gets_them(cards, one_rollout):
+    """As the one of configs/training_human.yaml, the default of this program, does."""
+    from src.training.config import load_training_config
+
+    network = load_training_config(CONFIG).raw["network"]
+    assert network["use_set_encoder"]
+    seen = one_rollout(list(cards), student=make_network(len(cards), network))
+    assert seen["end"] == 1060 and seen["units"].any()
 
 
 def test_cards_keep_the_numbers_the_checkpoint_gave_them(cards, one_rollout):
