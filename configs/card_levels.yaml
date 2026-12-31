@@ -1,40 +1,52 @@
-# Card levels the simulator trains at.
+# Card levels for training. This file is only read when the training command has
+# `--card-levels configs/card_levels.yaml`. Without it every card is at level 1.
 #
-# WHY THIS MATTERS
+# DO YOU NEED IT?
 #
-# If all cards and towers move by the same factor, the level is irrelevant:
-# breakpoints are ratios, and multiplying both sides changes nothing. MIXED LEVELS
-# do matter. A level-13 Hog Rider next to a level-11 Musketeer does not behave
-# like an all-level-11 deck: every "does this spell kill that troop" threshold in
-# the deck shifts, and a policy trained at uniform levels has learned thresholds
-# you do not actually own.
+# Only the differences between levels change who wins: one level is about 10%
+# more health and damage for every card, whatever its rarity, from 1 to 2 just as
+# from 13 to 14.
 #
-# A level is the number the game shows on the card, whatever its rarity.
+#   * All your cards and your King Tower have about the same level: no. Leave
+#     the option out and ignore this file.
+#   * Their levels differ: yes. Enter them COUNTED FROM YOUR LOWEST: the lowest
+#     card or tower is 1, one level higher is 2, and so on.
 #
-# SET THESE TO YOUR REAL COLLECTION. The point is for the simulated
-# breakpoints to match the ones you have equipped in-game. Guessing high
-# teaches the policy trades it cannot actually make.
+# Do not enter the levels the game shows. checkpoints/human_live.pt learned the
+# health numbers of level 1, and when it suddenly sees those of level 11 it
+# plays badly.
 #
-# Levels are baked into the checkpoint, so the live bridge can verify that
-# the policy it is running was trained against the cards you own.
+# Example: your Hog Rider is at 13, your Fireball at 16, your other cards and
+# your King Tower at 14:
+#
+#   card_levels:
+#     default: 2
+#     tower: 2
+#     overrides:
+#       hog_rider: 1
+#       fireball: 4
+#
+# The levels hold for both players. They are stored in the checkpoint, where live
+# play finds them. Training does not: give the option again when you train on.
 #
 # Scaling uses the game's own ladder, which all cards share (`GROWTH` in
 # src/simulator/cards.py). Only health and damage scale; hit speed, range,
 # sight range, speed and spawn count are level-invariant, as in the real game.
 
 card_levels:
-  # Level used for any card without an explicit override below. 1-15.
+  # The level of every card not listed under `overrides`, the opponent's
+  # included. 1-15. The 11 here and below is only a placeholder.
   default: 11
 
-  # Your King Tower level, which sets both tower HP and tower damage.
-  # Keep this honest too: the tower-to-troop HP ratio is what decides how
-  # many hits a win condition needs to connect.
+  # The King Tower's level, which sets the health and damage of all towers:
+  # it decides how many hits a win condition needs.
   tower: 11
 
-  # Per-card overrides for anything off your default. Evolutions inherit
-  # their base card's level automatically (hog_rider covers hog_rider_evo),
-  # which is how upgrading works in the real game.
+  # The cards at another level than `default`, named as in configs/cards.yaml.
+  # Evolutions inherit their base card's level automatically (hog_rider covers
+  # hog_rider_evo), which is how upgrading works in the real game.
   overrides: {}
-  #   hog_rider: 13
-  #   fireball: 12
-  #   skeletons: 14
+  #   hog_rider: 1
+  #   fireball: 4
+  # What a card brings goes by its own name: the Goblins of a goblin_barrel have the
+  # level of `goblins`.

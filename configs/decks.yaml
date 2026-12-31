@@ -2,10 +2,11 @@
 # Rules: max 1 hero, max 1 evolution; never include both base and _evo card.
 training_mirror: [knight, archers, goblins, giant, musketeer, minions, fireball, cannon]
 
-# The eight cards you actually have equipped in-game. This is the deck the
-# `my_deck` curriculum stage trains on and the one the live bridge plays, so
-# it must match your in-game loadout exactly — same cards, and levels set in
-# configs/card_levels.yaml. Edit this, not the archetype decks below.
+# The eight cards you actually have equipped in-game: the deck that the
+# `my_deck` curriculum stage trains on. Edit this, not the archetype decks
+# below. Live play does not read this file: list the same eight cards at `deck`
+# in configs/live_play.yaml. Card levels only matter when yours differ from each
+# other; configs/card_levels.yaml says what to do then.
 my_deck: [knight, archers, goblins, giant, musketeer, minions, fireball, cannon]
 stage0: [knight, archers, goblins, giant, musketeer, fireball]
 rusher: [hog_rider, giant, goblins, skeletons_evo, minions, zap, mini_pekka, golden_knight]

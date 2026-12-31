@@ -54,8 +54,9 @@ stages:
   # than generalizing over seventy, but fixing *both* sides would overfit to
   # a single matchup and teach nothing about the field.
   #
-  # Edit `my_deck` in configs/decks.yaml to match your in-game loadout, and
-  # set configs/card_levels.yaml to your real card levels, before running it.
+  # Edit `my_deck` in configs/decks.yaml to match your in-game loadout before
+  # running it. Every card is at level 1 unless the command has
+  # `--card-levels configs/card_levels.yaml`; that file says when you need it.
   - name: my_deck
     deck: my_deck
     opponent_deck_pool: ladder_top50

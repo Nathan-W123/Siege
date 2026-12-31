@@ -116,6 +116,9 @@ benchmark numbers stop being comparable):
 elixir, and own hand come from the deterministic hand-cycle tracker and the
 player's own UI, which are near-perfectly observable. Randomizing them
 models noise that does not exist and will make the policy needlessly timid.
+(Since: live play finds both sides' units with the same detector, so
+`own_units: true` in `configs/training_human.yaml` applies these errors to our own
+units too. Own hand, own elixir and the towers stay exact.)
 
 **Calibrate, do not guess.** Once #34 produces real detections, fit
 `p_miss`/jitter to measured error on recorded frames. Guessed noise that is
@@ -126,6 +129,8 @@ no randomization.
 
 **Goal.** Map screen pixels to arena tiles. CR renders the arena in
 perspective, so an affine scale is not enough — you need a full homography.
+(Measured since, on 102 recorded arenas: there is no perspective, only scale and
+shift. See `src/live/learned/frame.py`.)
 
 **Implementation.**
 - Calibration from ≥4 known correspondences; the six tower centres plus the
