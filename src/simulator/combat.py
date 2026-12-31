@@ -49,8 +49,8 @@ def apply_attack(
     `damage_scale` carries the per-hit multipliers that live outside the
     attacker's persistent state — charge and inferno ramp (see
     `src.simulator.mechanics`) — so those mechanics don't have to smuggle
-    themselves through `damage_multiplier`, which belongs to Rage and hero
-    buffs and has a different lifetime.
+    themselves through `damage_multiplier`, which belongs to hero buffs and
+    has a different lifetime.
     """
     dmg = attacker.stats.damage * damage_scale
     if isinstance(attacker, Unit):

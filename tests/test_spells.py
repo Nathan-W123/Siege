@@ -35,8 +35,8 @@ def cast(engine, name, x, y, side=Side.BOTTOM):
 
 
 def standing(engine, x, y, side=Side.TOP, **stats):
-    """Somebody who only stands there, for the opponent of `side.other`."""
-    return spawn_unit(engine, dummy_stats(**stats), side, x, seen_from(side.other, y))
+    """Somebody who only stands there."""
+    return spawn_unit(engine, dummy_stats(**stats), side, x, y)
 
 
 def run(engine, seconds):
@@ -63,7 +63,8 @@ def tower_of(engine, side, kind="princess_left"):
 
 # How often a spell hurts one that stays in it, and its share on towers.
 HITS = {"arrows": (3, 0.3), "earthquake": (3, 0.65), "poison": (8, 0.3), "tornado": (2, 0.17),
-        "lightning": (1, 0.3), "freeze": (1, 0.3), "zap": (1, 0.3), "giant_snowball": (1, 0.3)}
+        "lightning": (1, 0.3), "freeze": (1, 0.3), "zap": (1, 0.3), "giant_snowball": (1, 0.3),
+        "rage": (1, 0.3)}
 
 
 @pytest.mark.parametrize("name", HITS)
@@ -137,6 +138,65 @@ def test_a_spell_slows_whom_it_hits(quiet, name, seconds, walk, hits):
     assert mechanics.walk_pace(victim, quiet.time) == 1.0
 
 
+# ------------------------------------------------------------------------- Rage
+
+
+def test_in_a_rage_one_walks_and_hits_faster_but_not_harder(quiet, cards):
+    calm, raged = (spawn_unit(quiet, cards["knight"], Side.BOTTOM, x, 8.0) for x in (3.5, 14.5))
+    raged.raged_until = 60.0
+    run(quiet, 5.0)
+    assert raged.y - 8.0 == pytest.approx(1.35 * (calm.y - 8.0))
+
+    victims = [standing(quiet, knight.x, knight.y + 1.5) for knight in (calm, raged)]
+    run(quiet, 24.0)
+    hits, more_hits = ((v.stats.hp - v.hp) / cards["knight"].damage for v in victims)
+    assert more_hits == pytest.approx(1.35 * hits, abs=1.0)
+    assert more_hits == round(more_hits), "each of them as hard as ever"
+
+
+@BOTH_SIDES
+def test_a_rage_works_on_all_of_ones_own(quiet, cards, side):
+    """Buildings let their units out sooner in it, and towers shoot faster."""
+    hut = quiet.spawn_units(cards["tombstone"], side, 5.5, seen_from(side, 7.0))[0]
+    tower = tower_of(quiet, side)
+    cast(quiet, "rage", 4.5, 7.0, side)
+    waves = []
+    while quiet.time < 6.0:
+        if any(e["type"] == "wave" for e in quiet.tick()):
+            waves.append(round(quiet.time, 1))
+            assert mechanics.hit_pace(hut, quiet.time) == 1.35 or len(waves) == 1
+        assert (mechanics.hit_pace(tower, quiet.time) == 1.35) == (quiet.time > 0.55)
+    first, second = waves
+    assert second - first == pytest.approx(cards["tombstone"].spawn_interval / 1.35, abs=0.11)
+
+
+def test_a_rage_stays_for_two_seconds_on_who_leaves_it(quiet, cards):
+    runner = standing(quiet, 9.0, 10.0, Side.BOTTOM)
+    cast(quiet, "rage", 9.0, 10.0)
+    run(quiet, 1.0)
+    runner.y, left = 20.0, quiet.time
+    while mechanics.walk_pace(runner, quiet.time) > 1.0:
+        assert quiet.time < 5.0
+        quiet.tick()
+    assert quiet.time - left == pytest.approx(2.0, abs=0.31)
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("name", ["lumberjack", "lumberjack_evo"])
+def test_a_lumberjack_leaves_a_rage_where_he_falls(quiet, cards, side, name):
+    friend = standing(quiet, 9.0, seen_from(side, 12.0), side)
+    foe = standing(quiet, 9.0, seen_from(side, 14.0), side.other)
+    spawn_unit(quiet, cards[name], side, 9.0, seen_from(side, 13.0)).hp = 0.0
+    run(quiet, 0.5)
+    assert mechanics.hit_pace(friend, quiet.time) == 1.0, "the bottle still falls"
+    run(quiet, 0.2)
+    assert mechanics.hit_pace(friend, quiet.time) == 1.35
+    assert mechanics.hit_pace(foe, quiet.time) == 1.0
+    assert foe.stats.hp - foe.hp == pytest.approx(cards["rage"].spell_damage)
+    run(quiet, 6.5)
+    assert mechanics.hit_pace(friend, quiet.time) == 1.0
+
+
 # ---------------------------------------------------------------------- Tornado
 
 
@@ -144,7 +204,7 @@ def test_a_spell_slows_whom_it_hits(quiet, name, seconds, walk, hits):
 @pytest.mark.parametrize("speed, way", [(1.0, 4.5), (0.75, 3.4), (2.0, 5.0)])
 def test_a_tornado_drags_the_quick_further_than_the_slow(quiet, side, speed, way):
     """In all, and at most into its middle: "attract_percentage" 360 of the unit's speed."""
-    victim = standing(quiet, 9.0, 14.0, side.other, speed=speed)
+    victim = standing(quiet, 9.0, seen_from(side, 14.0), side.other, speed=speed)
     victim.frozen_until = 99.0         # it does not walk itself
     cast(quiet, "tornado", 9.0, 9.0, side)
     ways = []

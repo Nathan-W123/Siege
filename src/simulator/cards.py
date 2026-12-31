@@ -65,6 +65,10 @@ class CardStats:
     #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
     #                 first hit.
     #   hit_stun      Ice Spirit: seconds that the units it hits stand still.
+    #   slow_*        Poison, Earthquake, Snowball: the shares of walking and
+    #                 hitting that their slow takes. `hit_slow` is the seconds it
+    #                 lasts after a hit.
+    #   death_spell   Lumberjack: the spell that is cast where he falls.
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 1.6
@@ -77,6 +81,10 @@ class CardStats:
     deploy_anywhere: bool = False
     one_shot: bool = False
     hit_stun: float = 0.0
+    slow_walk: float = 0.0
+    slow_hits: float = 0.0
+    hit_slow: float = 0.0
+    death_spell: str = ""
     # Cards that bring other units. Names are keys of cards.yaml.
     #   spawn         the unit. A troop or building lets `spawn_count` of them
     #                 out every `spawn_interval` seconds, for the first time
@@ -116,13 +124,8 @@ class CardStats:
     #   building_multiplier  Earthquake: its damage to buildings, as
     #                      tower_multiplier is to towers.
     #   ground_only        Earthquake: does nothing to flyers.
-    #   slow_*             Poison, Earthquake, Snowball: the share that they take
-    #                      off how fast one walks and hits, and for how long.
     building_multiplier: float = 1.0
     ground_only: bool = False
-    slow_walk: float = 0.0
-    slow_hits: float = 0.0
-    slow_time: float = 0.0
     # Hero / evolution metadata
     is_hero: bool = False
     is_evolution: bool = False
@@ -206,6 +209,8 @@ def _load_cards_cached(base_path: Path) -> dict[str, CardStats]:
             unit = getattr(card, field)
             if unit and (unit not in cards or not cards[unit].hp):
                 raise ValueError(f"{card.name}: {field} is {unit!r}, which is not a unit")
+        if card.death_spell and card.death_spell not in cards:
+            raise ValueError(f"{card.name}: there is no death_spell {card.death_spell!r}")
 
     return cards
 

@@ -37,15 +37,14 @@ def next_position(unit: Unit, wx: float, wy: float, dt: float,
                   extra_speed: float = 1.0) -> tuple[float, float]:
     """Where `unit` would end up walking toward (wx, wy) this tick, ignoring collision.
 
-    `extra_speed` carries transient multipliers that aren't part of the
-    unit's persistent state — a Prince's charge (see `mechanics.charge_speed`)
-    — separately from `speed_multiplier`, which belongs to Rage.
+    `extra_speed` carries transient multipliers: a Prince's charge (see
+    `mechanics.charge_speed`), a slow or a Rage (`mechanics.walk_pace`).
     """
     dx, dy = wx - unit.x, wy - unit.y
     d = math.hypot(dx, dy)
     if d < 1e-9:
         return unit.x, unit.y
-    move = min(unit.stats.speed * unit.speed_multiplier * extra_speed * dt, d)
+    move = min(unit.stats.speed * extra_speed * dt, d)
     return unit.x + dx / d * move, unit.y + dy / d * move
 
 

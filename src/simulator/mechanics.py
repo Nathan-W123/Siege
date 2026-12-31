@@ -47,6 +47,8 @@ if TYPE_CHECKING:
     from src.simulator.engine import BattleEngine
     from src.simulator.entities import PendingSpell
 
+# In a Rage everything goes at 135%: walking, hitting and calling others.
+RAGE_PACE = 1.35
 # How far in front of a building's middle its units come out: a building is
 # three tiles deep, and a unit half a tile in radius.
 DOOR = 1.5
@@ -162,7 +164,7 @@ def stun(body: Unit | Tower, until: float) -> None:
     on_stun(body)
 
 
-# -------------------------------------------------------------------- slow
+# ----------------------------------------------------------- slow and Rage
 
 
 def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: float) -> None:
@@ -177,11 +179,15 @@ def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: floa
 
 
 def walk_pace(unit: Unit, now: float) -> float:
-    return 1.0 - unit.slow_walk if now < unit.slowed_until - TIME_EPS else 1.0
+    """How fast it walks beside its usual speed. A Rage quickens what a slow leaves."""
+    pace = 1.0 - unit.slow_walk if now < unit.slowed_until - TIME_EPS else 1.0
+    return pace * RAGE_PACE if now < unit.raged_until - TIME_EPS else pace
 
 
 def hit_pace(body: Unit | Tower, now: float) -> float:
-    return 1.0 - body.slow_hits if now < body.slowed_until - TIME_EPS else 1.0
+    """The same for its hits, and for the units that it lets out."""
+    pace = 1.0 - body.slow_hits if now < body.slowed_until - TIME_EPS else 1.0
+    return pace * RAGE_PACE if now < body.raged_until - TIME_EPS else pace
 
 
 # ------------------------------------------------------ bringing other units
@@ -202,7 +208,8 @@ def _around(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
 def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[dict]) -> None:
     """Let out the next wave of a standing card when it is due.
 
-    Called only while the card can act, so a freeze delays the wave. A whole
+    Called only while the card can act, so a freeze delays the wave, as a slow
+    does and a Rage hastens it. A whole
     wave comes out at once; the half seconds between its units are part of
     `spawn_interval`.
     """
@@ -210,7 +217,7 @@ def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[d
     if stats.spawn_interval <= 0:
         return
     unit.next_wave = (stats.spawn_first if unit.next_wave is None
-                      else unit.next_wave - dt)
+                      else unit.next_wave - dt * hit_pace(unit, engine.time))
     if unit.next_wave > TIME_EPS:
         return
     unit.next_wave += stats.spawn_interval
@@ -262,8 +269,8 @@ def give_elixir(engine: "BattleEngine", side: Side, amount: float, events: list[
 
 
 def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> None:
-    """Death spawns, death damage and death elixir, also for a building whose
-    time is up.
+    """Death spawns, death damage, a last spell and death elixir, also for a building
+    whose time is up.
 
     Death damage hits *enemies of the dying unit* — a Balloon's payload and a
     Giant Skeleton's bomb are offensive, so they must not clip the owner's own
@@ -280,6 +287,10 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
                            places=places, ready_in=stats.spawn_ready)
         events.append({"type": "death_spawn", "side": unit.side,
                        "card": stats.name, "spawned": stats.death_spawn})
+
+    if stats.death_spell:
+        engine.spells.append(engine.cast(unit.side, engine.cards[stats.death_spell],
+                                         unit.x, unit.y))
 
     if stats.death_damage > 0 and stats.death_damage_radius > 0:
         radius = stats.death_damage_radius

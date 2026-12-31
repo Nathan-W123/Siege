@@ -27,14 +27,14 @@ class Unit:
     radius: float = UNIT_RADIUS
     ability_charge: float = 0.0   # 0–1 progress toward next hero ability
     damage_multiplier: float = 1.0
-    buff_until: float = 0.0       # sim time when damage/speed buff expires
+    buff_until: float = 0.0       # sim time when the damage buff expires
     shield_hp: float = 0.0        # temporary HP buffer from shield ability
     shield_until: float = 0.0     # sim time when shield expires
-    speed_multiplier: float = 1.0
     frozen_until: float = 0.0     # sim time when a freeze/stun effect expires
     slow_walk: float = 0.0        # share of its walking speed that a slow takes
     slow_hits: float = 0.0        # the same for how fast it hits
     slowed_until: float = 0.0     # sim time when the slow ends
+    raged_until: float = 0.0      # sim time when a Rage lets go of it
     deployed_at: float = 0.0      # sim time this unit was spawned
     # Charge/ramp state (#36). Both are "wind-ups" that a stun resets, which
     # is the mechanic behind zapping a Sparky or an Inferno Tower.
@@ -77,10 +77,11 @@ class Tower:
     cooldown: float = 0.0
     target_id: int | None = None
     activated: bool = False       # king starts False until triggered; always set explicitly at construction
-    frozen_until: float = 0.0     # stuns, freezes and slows work on towers as on units
+    frozen_until: float = 0.0     # stuns, freezes, slows and Rage work on towers as on units
     slow_walk: float = 0.0
     slow_hits: float = 0.0
     slowed_until: float = 0.0
+    raged_until: float = 0.0
     radius: float = TOWER_RADIUS
     flying: ClassVar[bool] = False
 

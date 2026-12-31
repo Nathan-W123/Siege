@@ -31,8 +31,7 @@ if TYPE_CHECKING:
 
 FREEZE_DURATION = 4.0
 RAGE_DURATION = 6.0
-RAGE_SPEED_MULTIPLIER = 1.35
-RAGE_DAMAGE_MULTIPLIER = 1.35
+RAGE_LINGERS = 2.0          # seconds that it stays on one who leaves the zone
 # Tornado drags every troop with 4.32 times the speed at which it walks itself:
 # "attract_percentage" 360 of its speed in 1/1000 tile, every 0.05 s.
 TORNADO_PULL = 4.32
@@ -59,6 +58,7 @@ class Ticks(NamedTuple):
 #              tornado-into-king-tower activation a real play.
 #   rage       re-applies so units entering the zone later are caught too,
 #              instead of only whoever happened to be standing there at cast.
+#              Its damage to enemies falls once, when the bottle breaks.
 #   graveyard  lets one Skeleton out each time (`mechanics.spawn_from_spell`):
 #              the public card table has them 0.5 s apart, from 2.2 s
 #              (`spell_delay`) until the spell ends after 9.5 s.
@@ -68,7 +68,7 @@ PERSISTENT_TICKS: dict[str, Ticks] = {
     "poison": Ticks(17, 0.5, tuple(range(2, 17, 2))),
     "earthquake": Ticks(7, 0.5, (2, 4, 6)),
     "tornado": Ticks(11, 0.1, (5, 10)),
-    "rage": Ticks(12, RAGE_DURATION / 12),
+    "rage": Ticks(20, 0.3, (0,)),
     "graveyard": Ticks(15, 0.5),
 }
 
@@ -116,10 +116,7 @@ def resolve(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -
         apply_clone(spell, engine, engine.units_of(spell.side))
         return
     if name == "rage":
-        # Self-buff: targets the caster's own units, deals no damage.
-        apply_rage(spell, engine, engine.units_of(spell.side))
-        reschedule(spell, engine)
-        return
+        apply_rage(spell, engine, engine.units_of(spell.side) + engine.towers_of(spell.side))
     units, towers = engine.units_of(enemy), engine.towers_of(enemy)
     if name == "tornado":
         apply_tornado(spell, engine, units)
@@ -149,8 +146,8 @@ def affect(hit: list["Unit | Tower"], spell: "PendingSpell", engine: "BattleEngi
         if card.stun_duration > 0:
             # Resets charge, inferno ramp and the attack wind-up (mechanics.on_stun).
             mechanics.stun(b, engine.time + card.stun_duration)
-        if card.slow_time > 0:
-            mechanics.slow(b, engine.time, card.slow_time, card.slow_walk, card.slow_hits)
+        if card.hit_slow > 0:
+            mechanics.slow(b, engine.time, card.hit_slow, card.slow_walk, card.slow_hits)
 
 
 def reschedule(spell: "PendingSpell", engine: "BattleEngine") -> None:
@@ -169,19 +166,17 @@ def apply_freeze(spell: "PendingSpell", engine: "BattleEngine",
     mechanics.apply_stun(engine, enemies, spell.x, spell.y, spell.radius, FREEZE_DURATION)
 
 
-def apply_rage(spell: "PendingSpell", engine: "BattleEngine", friendly_units: list["Unit"]) -> None:
-    """Buff allied units in the zone: faster movement and harder hits.
+def apply_rage(spell: "PendingSpell", engine: "BattleEngine",
+               friends: list["Unit | Tower"]) -> None:
+    """Quicken own troops, buildings and towers in the zone (`mechanics.RAGE_PACE`).
 
-    The buff expires when the *zone* does, not `RAGE_DURATION` after whenever
-    this particular tick happened — otherwise each re-application would push
-    the expiry out and a 6-second rage would last twelve.
+    Who leaves it keeps that for a while, but hardly longer than the zone lasts.
     """
-    until = spell.zone_until or (engine.time + RAGE_DURATION)
-    for u in friendly_units:
-        if u.hp > 0 and dist(spell.x, spell.y, u.x, u.y) <= spell.radius + u.radius:
-            u.speed_multiplier = RAGE_SPEED_MULTIPLIER
-            u.damage_multiplier = RAGE_DAMAGE_MULTIPLIER
-            u.buff_until = until
+    zone_ends = spell.zone_until or engine.time + RAGE_DURATION
+    until = min(engine.time + RAGE_LINGERS, zone_ends + tick_interval("rage"))
+    for b in friends:
+        if spell.hits(b):
+            b.raged_until = max(b.raged_until, until)
 
 
 def apply_tornado(spell: "PendingSpell", engine: "BattleEngine", enemy_units: list["Unit"]) -> None:

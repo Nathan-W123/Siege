@@ -346,13 +346,13 @@ def test_rage_zone_catches_units_that_arrive_later(cards, arena):
     bottom.elixir = 10.0
 
     eng.play_card(Side.BOTTOM, slot_of(bottom, "rage"), 9.0, 10.0)
-    eng.tick()
-    latecomer = spawn_unit(eng, cards["knight"], Side.BOTTOM, 9.0, 10.0)
-    assert latecomer.speed_multiplier == pytest.approx(1.0)
-    for _ in range(int(spell_effects.tick_interval("rage") / arena.dt) + 2):
+    while eng.time <= cards["rage"].spell_delay:
         eng.tick()
-    assert latecomer.speed_multiplier == pytest.approx(
-        spell_effects.RAGE_SPEED_MULTIPLIER)
+    latecomer = spawn_unit(eng, dummy_stats(), Side.BOTTOM, 9.0, 10.0)
+    assert mechanics.walk_pace(latecomer, eng.time) == 1.0
+    for _ in range(int(spell_effects.tick_interval("rage") / arena.dt) + 1):
+        eng.tick()
+    assert mechanics.walk_pace(latecomer, eng.time) == mechanics.RAGE_PACE
 
 
 def test_rage_does_not_outlast_its_duration(cards, arena):
@@ -361,12 +361,15 @@ def test_rage_does_not_outlast_its_duration(cards, arena):
     bottom = eng.players[Side.BOTTOM]
     force_hand(bottom, cards, ["rage", "knight", "archers", "goblins"])
     bottom.elixir = 10.0
-    ally = spawn_unit(eng, cards["knight"], Side.BOTTOM, 9.0, 10.0)
+    ally = spawn_unit(eng, dummy_stats(), Side.BOTTOM, 9.0, 10.0)
 
     eng.play_card(Side.BOTTOM, slot_of(bottom, "rage"), 9.0, 10.0)
-    for _ in range(int((spell_effects.RAGE_DURATION + 1.0) / arena.dt)):
+    lasts = cards["rage"].spell_delay + spell_effects.RAGE_DURATION
+    paces = {}
+    while eng.time < lasts + 1.0:
         eng.tick()
-    assert ally.speed_multiplier == pytest.approx(1.0)
+        paces[round(eng.time, 1)] = mechanics.walk_pace(ally, eng.time)
+    assert paces[lasts] == mechanics.RAGE_PACE and paces[lasts + 0.5] == 1.0
 
 
 # ---------------------------------------------------------------- steering
