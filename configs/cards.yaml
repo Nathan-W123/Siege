@@ -1,11 +1,14 @@
 # Full roster as of 2026-07-09 — 108 cards (plus heroes.yaml + evolutions).
 # All card stats. Single source of truth for balance — tune here, not in code.
-# Scale: level-1 (base) Clash Royale values — the same table configs/arena.yaml's
-#   towers come from. Troops all scale on one per-level curve, so level-1 values
-#   preserve every real breakpoint; there is nothing to rescale.
+# Scale: every card has the health and damage of its own first level, as the public
+#   table does. These numbers do not belong side by side: a Common begins at level 1,
+#   a Rare at 3, an Epic at 6, a Legendary at 9, a Champion at 11. `rarity` says which
+#   (default: common), and `load_cards()` brings all of them to one level.
 #   NOTE: only part of this file is actually sourced. Run
 #   `python -m scripts.sync_card_stats` for the per-card diff against the real
 #   table (configs/reference_card_stats.json), and see docs/SIM_FIDELITY.md.
+#   Cards that the table lacks (goblin_machine, suspicious_bush, goblin_curse, vines,
+#   void, ronin) hold estimates on the scale of a Common, so they have no rarity.
 # Sections: Common → Rare → Epic → Legendary (log alias: the_log in load_cards).
 # speed in tiles/sec, range/radius in tiles, hit_speed/delays in seconds.
 # targets: ground | air | both | buildings_only
@@ -81,6 +84,7 @@ skeletons:
 giant:
   type: troop
   cost: 5
+  rarity: rare
   hp: 1930
   damage: 120
   hit_speed: 1.5
@@ -97,6 +101,7 @@ giant:
 musketeer:
   type: troop
   cost: 4
+  rarity: rare
   hp: 340
   damage: 103
   hit_speed: 1
@@ -125,6 +130,7 @@ minions:
 baby_dragon:
   type: troop
   cost: 4
+  rarity: epic
   hp: 720
   damage: 100
   hit_speed: 1.5
@@ -139,6 +145,7 @@ baby_dragon:
 mini_pekka:
   type: troop
   cost: 4
+  rarity: rare
   hp: 642
   damage: 340
   hit_speed: 1.6
@@ -153,6 +160,7 @@ mini_pekka:
 valkyrie:
   type: troop
   cost: 4
+  rarity: rare
   hp: 900
   damage: 126
   hit_speed: 1.5
@@ -167,6 +175,7 @@ valkyrie:
 hog_rider:
   type: troop
   cost: 4
+  rarity: rare
   hp: 800
   damage: 150
   hit_speed: 1.6
@@ -183,6 +192,7 @@ hog_rider:
 fireball:
   type: spell
   cost: 4
+  rarity: rare
   spell_damage: 325
   spell_radius: 2.5
   spell_delay: 1.0
@@ -232,6 +242,7 @@ tesla:
 log:
   type: spell
   cost: 2
+  rarity: legendary
   spell_damage: 240
   spell_radius: 1.95            # half the width of its lane
   spell_delay: 0.0
@@ -258,6 +269,7 @@ ice_spirit:
 ice_golem:
   type: troop
   cost: 2
+  rarity: rare
   hp: 565
   damage: 40
   hit_speed: 2.5
@@ -276,6 +288,7 @@ ice_golem:
 balloon:
   type: troop
   cost: 5
+  rarity: epic
   hp: 1050
   damage: 400
   hit_speed: 2
@@ -293,6 +306,7 @@ balloon:
 miner:
   type: troop
   cost: 3
+  rarity: legendary
   hp: 1000
   damage: 160
   hit_speed: 1.2
@@ -308,6 +322,7 @@ miner:
 wall_breakers:
   type: troop
   cost: 2
+  rarity: epic
   hp: 207
   damage: 245
   hit_speed: 1.2
@@ -323,6 +338,7 @@ wall_breakers:
 royal_hogs:
   type: troop
   cost: 5
+  rarity: rare
   hp: 395
   damage: 35
   hit_speed: 1.2
@@ -355,6 +371,7 @@ royal_giant:
 graveyard:
   type: spell
   cost: 5
+  rarity: legendary
   spell_damage: 0
   spell_radius: 4.0
   spell_delay: 2.2
@@ -366,6 +383,7 @@ graveyard:
 poison:
   type: spell
   cost: 4
+  rarity: epic
   spell_damage: 40
   spell_radius: 3.5
   spell_delay: 0.0
@@ -374,6 +392,7 @@ poison:
 earthquake:
   type: spell
   cost: 3
+  rarity: rare
   spell_damage: 120
   spell_radius: 3.5
   spell_delay: 0.0
@@ -382,6 +401,7 @@ earthquake:
 rocket:
   type: spell
   cost: 6
+  rarity: rare
   spell_damage: 700
   spell_radius: 2.0
   spell_delay: 1.0
@@ -390,6 +410,7 @@ rocket:
 tornado:
   type: spell
   cost: 3
+  rarity: epic
   spell_damage: 40
   spell_radius: 5.5
   spell_delay: 0.0
@@ -398,6 +419,7 @@ tornado:
 lightning:
   type: spell
   cost: 6
+  rarity: epic
   spell_damage: 660
   spell_radius: 3.5
   spell_delay: 0.0
@@ -407,6 +429,7 @@ lightning:
 freeze:
   type: spell
   cost: 4
+  rarity: epic
   spell_damage: 1
   spell_radius: 3.0
   spell_delay: 0.0
@@ -443,6 +466,7 @@ bomber:
 ice_wizard:
   type: troop
   cost: 3
+  rarity: legendary
   hp: 569
   damage: 75
   hit_speed: 1.7
@@ -457,6 +481,7 @@ ice_wizard:
 electro_wizard:
   type: troop
   cost: 4
+  rarity: legendary
   hp: 590
   damage: 91
   hit_speed: 1.8
@@ -472,6 +497,7 @@ electro_wizard:
 wizard:
   type: troop
   cost: 5
+  rarity: rare
   hp: 340
   damage: 133
   hit_speed: 1.4
@@ -486,6 +512,7 @@ wizard:
 executioner:
   type: troop
   cost: 5
+  rarity: epic
   hp: 800
   damage: 106
   hit_speed: 0.9
@@ -500,6 +527,7 @@ executioner:
 bowler:
   type: troop
   cost: 5
+  rarity: epic
   hp: 1300
   damage: 180
   hit_speed: 2.5
@@ -514,6 +542,7 @@ bowler:
 lumberjack:
   type: troop
   cost: 4
+  rarity: legendary
   hp: 1060
   damage: 200
   hit_speed: 0.8
@@ -528,6 +557,7 @@ lumberjack:
 bandit:
   type: troop
   cost: 3
+  rarity: legendary
   hp: 750
   damage: 160
   hit_speed: 1.0
@@ -545,6 +575,7 @@ bandit:
 pekka:
   type: troop
   cost: 7
+  rarity: epic
   hp: 2350
   damage: 510
   hit_speed: 1.8
@@ -559,6 +590,7 @@ pekka:
 night_witch:
   type: troop
   cost: 4
+  rarity: legendary
   hp: 750
   damage: 260
   hit_speed: 1.3
@@ -580,6 +612,7 @@ night_witch:
 phoenix:
   type: troop
   cost: 4
+  rarity: legendary
   hp: 870
   damage: 180
   hit_speed: 1
@@ -608,6 +641,7 @@ bats:
 skeleton_army:
   type: troop
   cost: 3
+  rarity: common                # an Epic card, but its Skeletons are Commons
   hp: 32
   damage: 32
   hit_speed: 1.0
@@ -622,6 +656,7 @@ skeleton_army:
 fisherman:
   type: troop
   cost: 3
+  rarity: legendary
   hp: 720
   damage: 160
   hit_speed: 1.3
@@ -636,6 +671,7 @@ fisherman:
 hunter:
   type: troop
   cost: 4
+  rarity: epic
   hp: 524
   damage: 53
   hit_speed: 2.2
@@ -650,6 +686,7 @@ hunter:
 ram_rider:
   type: troop
   cost: 5
+  rarity: legendary
   hp: 1461
   damage: 220
   hit_speed: 1.8
@@ -667,6 +704,7 @@ ram_rider:
 zappies:
   type: troop
   cost: 4
+  rarity: rare
   hp: 250
   damage: 55
   hit_speed: 2.1
@@ -696,6 +734,7 @@ firecracker:
 mega_minion:
   type: troop
   cost: 3
+  rarity: rare
   hp: 400
   damage: 147
   hit_speed: 1.5
@@ -726,6 +765,7 @@ goblin_gang:
 prince:
   type: troop
   cost: 5
+  rarity: epic
   hp: 1200
   damage: 245
   hit_speed: 1.4
@@ -743,6 +783,7 @@ prince:
 witch:
   type: troop
   cost: 5
+  rarity: epic
   hp: 524
   damage: 84
   hit_speed: 1.1
@@ -762,6 +803,7 @@ witch:
 lava_hound:
   type: troop
   cost: 7
+  rarity: legendary
   hp: 3150
   damage: 45
   hit_speed: 1.3
@@ -792,6 +834,7 @@ minion_horde:
 dark_prince:
   type: troop
   cost: 4
+  rarity: epic
   hp: 750
   damage: 155
   hit_speed: 1.3
@@ -809,6 +852,7 @@ dark_prince:
 golem:
   type: troop
   cost: 8
+  rarity: epic
   hp: 3200
   damage: 195
   hit_speed: 2.5
@@ -830,6 +874,7 @@ golem:
 tombstone:
   type: building
   cost: 3
+  rarity: rare
   hp: 250
   damage: 1
   hit_speed: 1.0
@@ -846,6 +891,7 @@ tombstone:
 inferno_tower:
   type: building
   cost: 5
+  rarity: rare
   hp: 825
   damage: 20
   hit_speed: 0.4
@@ -873,6 +919,7 @@ mortar:
 x_bow:
   type: building
   cost: 6
+  rarity: epic
   hp: 1000
   damage: 26
   hit_speed: 0.3
@@ -885,6 +932,7 @@ x_bow:
 furnace:
   type: building
   cost: 4
+  rarity: rare
   hp: 400
   damage: 1
   hit_speed: 1.0
@@ -901,6 +949,7 @@ furnace:
 goblin_hut:
   type: building
   cost: 5
+  rarity: rare
   hp: 400
   damage: 1
   hit_speed: 1.0
@@ -919,6 +968,7 @@ goblin_hut:
 magic_archer:
   type: troop
   cost: 4
+  rarity: legendary
   hp: 440
   damage: 111
   hit_speed: 1.1
@@ -933,6 +983,7 @@ magic_archer:
 barbarian_barrel:
   type: spell
   cost: 2
+  rarity: epic
   spell_damage: 151
   spell_radius: 1.3
   spell_delay: 0.5
@@ -947,6 +998,7 @@ barbarian_barrel:
 battle_ram:
   type: troop
   cost: 4
+  rarity: rare
   hp: 456
   damage: 135
   hit_speed: 0.4
@@ -969,6 +1021,7 @@ battle_ram:
 dart_goblin:
   type: troop
   cost: 3
+  rarity: rare
   hp: 123
   damage: 62
   hit_speed: 0.7
@@ -983,6 +1036,7 @@ dart_goblin:
 electro_dragon:
   type: troop
   cost: 5
+  rarity: epic
   hp: 600
   damage: 120
   hit_speed: 2.1
@@ -1006,6 +1060,7 @@ giant_snowball:
 goblin_barrel:
   type: spell
   cost: 3
+  rarity: epic
   spell_damage: 0
   spell_radius: 1.5
   spell_delay: 1.0
@@ -1017,6 +1072,7 @@ goblin_barrel:
 goblin_cage:
   type: building
   cost: 4
+  rarity: rare
   hp: 350
   damage: 1
   hit_speed: 10
@@ -1031,6 +1087,7 @@ goblin_cage:
 goblin_drill:
   type: building
   cost: 4
+  rarity: epic
   hp: 900
   damage: 1
   hit_speed: 1.1
@@ -1050,6 +1107,7 @@ goblin_drill:
 goblin_giant:
   type: troop
   cost: 6
+  rarity: epic
   hp: 2085
   damage: 110
   hit_speed: 1.5
@@ -1070,6 +1128,7 @@ goblin_giant:
 inferno_dragon:
   type: troop
   cost: 4
+  rarity: legendary
   hp: 1070
   damage: 30
   hit_speed: 0.4
@@ -1086,6 +1145,7 @@ inferno_dragon:
 mega_knight:
   type: troop
   cost: 7
+  rarity: legendary
   hp: 3300
   damage: 222
   hit_speed: 1.7
@@ -1100,6 +1160,7 @@ mega_knight:
 royal_ghost:
   type: troop
   cost: 3
+  rarity: legendary
   hp: 1000
   damage: 216
   hit_speed: 1.8
@@ -1198,6 +1259,7 @@ elite_barbarians:
 guards:
   type: troop
   cost: 3
+  rarity: epic
   hp: 51
   damage: 76
   hit_speed: 1
@@ -1240,6 +1302,7 @@ goblin_machine:
 heal_spirit:
   type: troop
   cost: 1
+  rarity: rare
   hp: 109
   damage: 52
   hit_speed: 0.3
@@ -1257,6 +1320,7 @@ heal_spirit:
 battle_healer:
   type: troop
   cost: 4
+  rarity: rare
   hp: 810
   damage: 70
   hit_speed: 1.5
@@ -1285,6 +1349,7 @@ skeleton_dragons:
 flying_machine:
   type: troop
   cost: 4
+  rarity: rare
   hp: 290
   damage: 81
   hit_speed: 1.1
@@ -1299,6 +1364,7 @@ flying_machine:
 three_musketeers:
   type: troop
   cost: 9
+  rarity: rare
   hp: 340
   damage: 103
   hit_speed: 1
@@ -1327,6 +1393,7 @@ suspicious_bush:
 elixir_collector:
   type: building
   cost: 6
+  rarity: rare
   hp: 505
   damage: 1
   hit_speed: 1.0
@@ -1342,6 +1409,7 @@ elixir_collector:
 barbarian_hut:
   type: building
   cost: 6
+  rarity: rare
   hp: 550
   damage: 1
   hit_speed: 1.0
@@ -1379,6 +1447,7 @@ goblin_curse:
 giant_skeleton:
   type: troop
   cost: 6
+  rarity: epic
   hp: 2140
   damage: 167
   hit_speed: 1.4
@@ -1395,6 +1464,7 @@ giant_skeleton:
 cannon_cart:
   type: troop
   cost: 5
+  rarity: epic
   hp: 558
   damage: 133
   hit_speed: 1
@@ -1409,6 +1479,7 @@ cannon_cart:
 electro_giant:
   type: troop
   cost: 7
+  rarity: epic
   hp: 2410
   damage: 102
   hit_speed: 2.1
@@ -1423,6 +1494,7 @@ electro_giant:
 elixir_golem:
   type: troop
   cost: 3
+  rarity: rare
   hp: 740
   damage: 120
   hit_speed: 1.1
@@ -1441,6 +1513,7 @@ elixir_golem:
 bomb_tower:
   type: building
   cost: 4
+  rarity: rare
   hp: 640
   damage: 105
   hit_speed: 1.6
@@ -1453,6 +1526,7 @@ bomb_tower:
 rage:
   type: spell
   cost: 2
+  rarity: epic
   spell_damage: 1
   spell_radius: 5.0
   spell_delay: 0.0
@@ -1461,6 +1535,7 @@ rage:
 clone:
   type: spell
   cost: 3
+  rarity: epic
   spell_damage: 1
   spell_radius: 3.5
   spell_delay: 0.0
@@ -1479,6 +1554,7 @@ vines:
 princess:
   type: troop
   cost: 3
+  rarity: legendary
   hp: 108
   damage: 70
   hit_speed: 3.0
@@ -1493,6 +1569,7 @@ princess:
 sparky:
   type: troop
   cost: 6
+  rarity: legendary
   hp: 1200
   damage: 1100
   hit_speed: 4.0
@@ -1508,6 +1585,7 @@ sparky:
 mother_witch:
   type: troop
   cost: 4
+  rarity: legendary
   hp: 440
   damage: 110
   hit_speed: 1
@@ -1553,6 +1631,7 @@ ronin:
 lava_pup:
   type: troop
   cost: 1
+  rarity: legendary
   hp: 130
   damage: 45
   hit_speed: 1.0
@@ -1567,6 +1646,7 @@ lava_pup:
 golemite:
   type: troop
   cost: 1
+  rarity: epic
   hp: 600
   damage: 40
   hit_speed: 1.9
@@ -1585,6 +1665,7 @@ golemite:
 goblin_brawler:
   type: troop
   cost: 4
+  rarity: rare
   hp: 485
   damage: 159
   hit_speed: 1.1
@@ -1599,6 +1680,7 @@ goblin_brawler:
 elixir_golemite:
   type: troop
   cost: 1
+  rarity: rare
   hp: 360
   damage: 60
   hit_speed: 1.1
@@ -1617,6 +1699,7 @@ elixir_golemite:
 elixir_blob:
   type: troop
   cost: 1
+  rarity: rare
   hp: 170
   damage: 30
   hit_speed: 1.1

@@ -204,17 +204,15 @@ def test_shipped_reference_is_present_and_has_provenance():
     assert table["towers"]["princess"]["hp"] == 1400
 
 
-def test_shipped_reference_agrees_with_the_arena_config():
-    """Independent evidence that the simulator is at the right scale: the
-    towers in arena.yaml match the datamined table exactly."""
-    from src.simulator.cards import load_arena
+def test_every_card_has_the_rarity_of_the_table():
+    """The rarity decides how strong a card is beside the others."""
+    from src.simulator.cards import read_cards
 
-    arena = load_arena()
-    towers = sync.load_reference()["towers"]
-    assert arena.princess.hp == towers["princess"]["hp"]
-    assert arena.princess.damage == towers["princess"]["damage"]
-    assert arena.king.hp == towers["king"]["hp"]
-    assert arena.king.damage == towers["king"]["damage"]
+    table = sync.load_reference()["cards"]
+    ours = {n: c.rarity for n, c in read_cards().items()
+            if n in table and not c.is_hero}
+    assert len(ours) > 95
+    assert ours == {n: table[n]["rarity"] for n in ours}
 
 
 def test_cards_yaml_has_no_outstanding_auto_syncable_drift():

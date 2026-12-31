@@ -9,21 +9,18 @@ mirror of Supercell's card table:
 
 Regenerate it with `--refresh`, which downloads that file and re-distils.
 
-Why level-1 values are the right target
----------------------------------------
-Clash Royale scales every troop by one per-level curve, so level-1 values
-preserve every troop-vs-troop breakpoint exactly — "does Arrows kill Minions"
-has the same answer at level 1 and level 11. The simulator is therefore
-*already at the right scale*, and this is confirmed independently:
-`configs/arena.yaml`'s towers (princess 1400/50/0.8s/7.5, king 2400/50/1.0s/7.0)
-match the datamined values to the digit.
+What is compared
+----------------
+The numbers of every card at its own first level, as both files hold them. That
+is level 1 only for a Common; a Rare begins at 3, an Epic at 6, a Legendary at 9
+and a Champion at 11. `src/simulator/cards.py` brings the cards to one level when
+it loads them, by the `rarity` in `cards.yaml`, so this tool reads the file
+without that step.
 
-That is what makes a global "rescale" the wrong operation. Rescaling multiplies
-both sides of every breakpoint and changes nothing. What the audit actually
-found (docs/SIM_FIDELITY.md) is per-card drift: a chunk of `cards.yaml` is
-exactly right, and the rest was filled in by estimate and ranges from about
--74% to +277% off. Only a per-card correction fixes that, and only a real
-source can supply one.
+What the audit found (docs/SIM_FIDELITY.md) was per-card drift: a chunk of
+`cards.yaml` was exactly right, and the rest was filled in by estimate and ranged
+from about -74% to +277% off. Only a per-card correction fixes that, and only a
+real source can supply one.
 
 Usage
 -----
@@ -166,13 +163,9 @@ def _damage(row: dict, projectiles: dict) -> float:
 def _ladders(row: dict, projectiles: dict) -> dict:
     """Per-level HP and damage ladders, verbatim from upstream.
 
-    Vendored rather than derived from a shared ~10%/level curve because the
-    curve is not actually shared once rounding is applied: across the roster
-    there are 59 distinct HP ladders. Low-HP cards are the worst offenders —
-    Skeletons at 32 HP round into visible steps rather than a smooth 10%.
-    Since the whole point of choosing a card level is to make the simulated
-    breakpoints match the ones a player actually has, an approximation here
-    would defeat the feature.
+    They begin at the card's own first level and all follow one curve apart from
+    rounding, which is why `cards.GROWTH` can stand for all of them; the lists stay
+    here so that a test can check it.
 
     Damage follows the same projectile link as the flat values, so a ranged
     unit's ladder comes off the projectile it fires.
@@ -225,6 +218,7 @@ def distil(raw: dict) -> dict:
             continue
         out[key] = {
             "kind": "unit",
+            "rarity": c["rarity"].lower(),
             "hp": float(c["hitpoints"]),
             "damage": _damage(c, projectiles),
             "hit_speed": (c.get("hit_speed") or 0) / 1000,
@@ -239,6 +233,7 @@ def distil(raw: dict) -> dict:
     for key, b in buildings.items():
         out[key] = {
             "kind": "unit",
+            "rarity": b["rarity"].lower(),
             "hp": float(b.get("hitpoints") or 0),
             "damage": _damage(b, projectiles),
             "hit_speed": (b.get("hit_speed") or 0) / 1000,
@@ -270,8 +265,8 @@ def distil(raw: dict) -> dict:
                 **_ladders(row, projectiles),
             }
     return {"_source": UPSTREAM,
-            "_note": "Level-1 base values. Troop scaling is uniform per level, "
-                     "so these preserve every breakpoint.",
+            "_note": "Every card at its own first level, which its rarity sets: "
+                     "common 1, rare 3, epic 6, legendary 9, champion 11.",
             "towers": towers,
             "cards": out}
 
@@ -301,6 +296,7 @@ def _spell_row(row: dict, projectiles: dict) -> dict:
     ladder = row.get("damage_per_level") or projectile.get("damage_per_level")
     out = {
         "kind": "spell",
+        "rarity": row.get("rarity", "").lower(),
         "spell_damage": _damage(row, projectiles),
         "spell_radius": float(radius),
         "tower_multiplier": round(1.0 + crown / 100.0, 3) if crown else None,
@@ -332,9 +328,9 @@ def diff(reference: dict, tolerance: float = 0.02, include_review: bool = False)
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from src.simulator.cards import load_cards
+    from src.simulator.cards import read_cards
 
-    cards = load_cards()
+    cards = read_cards()
     table = reference["cards"]
     rows = []
     for key, card in sorted(cards.items()):
@@ -406,7 +402,7 @@ def report(rows: list[dict], reference: dict) -> None:
         print(f"\nschema mismatch (never synced): {', '.join(r['card'] for r in mismatch)}")
     towers = reference.get("towers", {})
     if towers:
-        print("\ntowers (compare against configs/arena.yaml):")
+        print("\ntowers at level 1 (configs/arena.yaml explains why it has others):")
         for label, t in towers.items():
             print(f"  {label:<10} hp={t['hp']:g} damage={t['damage']:g} "
                   f"hit_speed={t['hit_speed']:g} range={t['range']:g}")

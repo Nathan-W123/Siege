@@ -6,25 +6,33 @@ rather than around individual numbers.
 """
 from __future__ import annotations
 
+import json
+
 import pytest
 
-from src.simulator.cards import load_arena, load_cards
+from src.simulator.cards import (
+    CONFIG_DIR,
+    FIRST_LEVEL,
+    GROWTH,
+    load_arena,
+    load_cards,
+    read_cards,
+)
 from src.simulator.constants import Side
 from src.simulator.levels import (
     CardLevels,
     describe,
-    growth,
     load_card_levels,
-    load_reference,
     scale_arena,
     scale_cards,
 )
-from tests.conftest import make_engine, spawn_unit
+from tests.conftest import make_engine, scaled_tables, spawn_unit
 
 
 @pytest.fixture(scope="module")
-def reference():
-    return load_reference()
+def table():
+    """The game's own numbers: every card from its first level on."""
+    return json.loads((CONFIG_DIR / "reference_card_stats.json").read_text())["cards"]
 
 
 # ------------------------------------------------------------------ config
@@ -85,32 +93,99 @@ def test_loads_the_shipped_config():
     assert 1 <= levels.tower <= 15
 
 
+# --------------------------------------------------- one level for all cards
+
+
+def test_all_cards_follow_one_ladder_from_their_first_level_on(table):
+    """What lets one list of factors stand for the 200 lists of the game's table."""
+    checked = 0
+    for name, row in table.items():
+        first = FIRST_LEVEL[row["rarity"]]
+        for amounts in (v for k, v in row.items() if k.endswith("_per_level")):
+            for level in range(first, len(GROWTH) + 1):
+                expected = amounts[0] * GROWTH[level - 1] / GROWTH[first - 1]
+                assert amounts[level - first] == pytest.approx(expected, rel=0.006, abs=1.1), \
+                    f"{name}, level {level}"
+                checked += 1
+    assert checked > 1_000
+
+
+@pytest.mark.parametrize("level", [11, 14])
+def test_cards_of_one_level_have_the_numbers_of_the_game(table, level):
+    """A Rare begins at level 3, an Epic at 6, a Legendary at 9: read side by side, their
+    first numbers made them 1.2, 1.6 and 2.1 times as strong as a Common."""
+    cards, _ = scaled_tables(level)
+    for name in ("knight", "skeletons", "musketeer", "hog_rider", "pekka", "golem",
+                 "miner", "mega_knight", "lava_hound"):
+        row = table[name]
+        at = level - FIRST_LEVEL[row["rarity"]]
+        for ours, theirs in ((cards[name].hp, row["hp_per_level"]),
+                             (cards[name].damage, row["damage_per_level"])):
+            assert ours == pytest.approx(theirs[at], rel=0.006, abs=1.1), name
+
+
+def test_commons_keep_their_first_numbers(cards):
+    raw = read_cards()
+    assert (cards["knight"].hp, cards["knight"].damage) == (690, 79)
+    for name, by in (("musketeer", 1.21), ("golem", 1.6), ("miner", 2.12)):
+        assert cards[name].hp == pytest.approx(raw[name].hp / by, abs=0.01)
+    assert cards["golem"].death_damage == pytest.approx(raw["golem"].death_damage / 1.6)
+
+
+def test_breakpoints_across_rarities(cards):
+    """The Log takes 43% of a Barbarian and 40% of a Musketeer; it took both to a sliver."""
+    log = cards["log"].spell_damage
+    assert log / cards["barbarians"].hp == pytest.approx(0.43, abs=0.01)
+    assert log / cards["musketeer"].hp == pytest.approx(0.40, abs=0.01)
+    assert cards["fireball"].spell_damage < cards["musketeer"].hp
+    assert cards["zap"].spell_damage >= cards["goblins"].hp * 0.9
+
+
+def test_a_skeleton_is_the_same_whichever_card_brings_it(cards):
+    """The Skeleton Army is an Epic card, but its Skeletons are the Common ones."""
+    army, skeleton = cards["skeleton_army"], cards["skeletons"]
+    assert (army.hp, army.damage) == (skeleton.hp, skeleton.damage)
+
+
+def test_an_unknown_rarity_is_refused(tmp_path):
+    text = (CONFIG_DIR / "cards.yaml").read_text()
+    (tmp_path / "cards.yaml").write_text(text.replace("rarity: epic\n", "rarity: epoch\n", 1))
+    with pytest.raises(ValueError, match="epoch"):
+        load_cards(tmp_path / "cards.yaml")
+
+
+# ------------------------------------------------------------------ towers
+
+
+@pytest.mark.parametrize("level, princess, king, damage", [
+    (11, 3052, 4824, 109), (14, 4032, 6408, 144)])
+def test_towers_have_the_health_of_the_game(level, princess, king, damage):
+    """Towers grow more slowly than cards up to level 9, so those of level 1 are too strong
+    beside cards of the levels that are played."""
+    _, arena = scaled_tables(level)
+    assert arena.princess.hp == pytest.approx(princess, rel=0.005)
+    assert arena.king.hp == pytest.approx(king, rel=0.005)
+    assert arena.princess.damage == pytest.approx(damage, rel=0.01)
+    assert arena.king.damage == pytest.approx(damage, rel=0.01)
+
+
 # ----------------------------------------------------------------- scaling
 
 
-def test_scaling_matches_the_real_ladder(cards, reference):
-    """Knight's level-11 HP is 1766 in the datamined table; scaling by the
-    ladder ratio against a config that already matches level 1 must land
-    exactly there."""
-    scaled = scale_cards(cards, CardLevels(default=11), reference)
-    assert scaled["knight"].hp == 1766
-    assert scaled["knight"].damage == 202
-
-
-def test_scaling_is_proportional_so_hand_tuning_survives(cards, reference):
-    """Scaling multiplies by the ladder *ratio* rather than substituting the
-    ladder value, so a deliberate config deviation is preserved instead of
-    being silently reverted by a level change."""
+def test_scaling_is_proportional_so_hand_tuning_survives(cards):
+    """Scaling multiplies what is there rather than substituting the game's
+    number, so a deliberate config deviation is preserved instead of being
+    silently reverted by a level change."""
     from dataclasses import replace
 
     tweaked = dict(cards)
     tweaked["knight"] = replace(cards["knight"], hp=1380.0)  # 2x the real value
-    scaled = scale_cards(tweaked, CardLevels(default=11), reference)
+    scaled = scale_cards(tweaked, CardLevels(default=11))
     assert scaled["knight"].hp == pytest.approx(1766 * 2, rel=0.001)
 
 
-def test_only_level_dependent_fields_move(cards, reference):
-    scaled = scale_cards(cards, CardLevels(default=13), reference)
+def test_only_level_dependent_fields_move(cards):
+    scaled = scale_cards(cards, CardLevels(default=13))
     for name in ("knight", "musketeer", "hog_rider"):
         a, b = cards[name], scaled[name]
         assert b.hp > a.hp and b.damage > a.damage
@@ -118,56 +193,45 @@ def test_only_level_dependent_fields_move(cards, reference):
                (a.hit_speed, a.range, a.sight_range, a.speed, a.count)
 
 
-def test_spell_damage_scales(cards, reference):
-    scaled = scale_cards(cards, CardLevels(default=11), reference)
-    assert scaled["fireball"].spell_damage == 832
+def test_spell_damage_scales(cards):
+    scaled = scale_cards(cards, CardLevels(default=11))
+    assert scaled["fireball"].spell_damage == pytest.approx(cards["fireball"].spell_damage * 2.56,
+                                                            abs=0.01)
     assert scaled["fireball"].spell_radius == cards["fireball"].spell_radius
 
 
-def test_death_damage_scales_with_the_attack_ladder(cards, reference):
+def test_death_damage_scales_with_the_attack(cards):
     """Balloon's payload is damage it deals; leaving it at level 1 would make
     the card quietly weaker at every level above 1."""
-    scaled = scale_cards(cards, CardLevels(default=11), reference)
+    scaled = scale_cards(cards, CardLevels(default=11))
     assert scaled["balloon"].death_damage > cards["balloon"].death_damage
 
 
-def test_cards_without_a_ladder_still_scale(cards, reference):
-    """Death-spawn products and heroes have no upstream ladder; they fall
-    back to compounding growth rather than being left at level 1 while
-    everything around them scales."""
-    scaled = scale_cards(cards, CardLevels(default=11), reference)
-    assert scaled["lava_pup"].hp > cards["lava_pup"].hp
+def test_an_ability_scales_where_it_is_an_amount(cards):
+    """The dash of a Golden Knight is damage, the rage of an Archer Queen a factor."""
+    scaled = scale_cards(cards, CardLevels(default=11))
+    knight, queen = cards["golden_knight"], cards["archer_queen"]
+    assert scaled["golden_knight"].ability_damage == pytest.approx(knight.ability_damage * 2.56,
+                                                                   abs=0.01)
+    assert scaled["archer_queen"].ability_damage == queen.ability_damage
 
 
-def test_towers_scale_on_their_own_level(arena, reference):
-    scaled = scale_arena(arena, CardLevels(default=1, tower=11), reference)
-    assert scaled.princess.hp == 3584
-    assert scaled.king.hp == 6144
-    assert scaled.princess.damage == 128
+def test_towers_scale_on_their_own_level(arena):
+    scaled = scale_arena(arena, CardLevels(default=1, tower=11))
+    assert scaled.princess.hp == pytest.approx(3052, abs=0.5)
     assert scaled.princess.range == arena.princess.range
 
 
-def test_tower_level_is_independent_of_card_level(arena, reference):
-    cards_only = scale_arena(arena, CardLevels(default=13, tower=1), reference)
+def test_tower_level_is_independent_of_card_level(arena):
+    cards_only = scale_arena(arena, CardLevels(default=13, tower=1))
     assert cards_only.princess.hp == arena.princess.hp
-
-
-def test_growth_falls_back_without_a_ladder():
-    assert growth(None, 1) == pytest.approx(1.0)
-    assert growth(None, 3) == pytest.approx(1.21)
-    assert growth([100, 110, 121], 3) == pytest.approx(1.21)
-
-
-def test_growth_clamps_past_the_end_of_a_short_ladder():
-    assert growth([100, 110], 9) == pytest.approx(1.1)
 
 
 # ------------------------------------------------------------- breakpoints
 
 
-def test_uniform_levels_preserve_breakpoints(cards, reference):
-    """The reason a global rescale was the wrong fix: at a uniform level the
-    same spells kill the same troops."""
+def test_uniform_levels_preserve_breakpoints(cards):
+    """At a uniform level the same spells kill the same troops, whatever the level."""
     def kills(table):
         return {(s, t): table[s].spell_damage >= table[t].hp
                 for s in ("fireball", "arrows", "zap", "rocket")
@@ -175,15 +239,14 @@ def test_uniform_levels_preserve_breakpoints(cards, reference):
 
     base = kills(cards)
     for level in (7, 11, 14):
-        assert kills(scale_cards(cards, CardLevels(default=level), reference)) == base
+        assert kills(scale_cards(cards, CardLevels(default=level))) == base
 
 
-def test_mixed_levels_do_move_breakpoints(cards, reference):
+def test_mixed_levels_do_move_breakpoints(cards):
     """...and the reason this feature exists: they do *not* survive a deck
     with uneven levels."""
-    even = scale_cards(cards, CardLevels(default=11), reference)
-    uneven = scale_cards(cards, CardLevels(default=11, overrides={"musketeer": 14}),
-                         reference)
+    even = scale_cards(cards, CardLevels(default=11))
+    uneven = scale_cards(cards, CardLevels(default=11, overrides={"musketeer": 14}))
     assert even["fireball"].spell_damage == uneven["fireball"].spell_damage
     assert uneven["musketeer"].hp > even["musketeer"].hp
 
@@ -191,11 +254,11 @@ def test_mixed_levels_do_move_breakpoints(cards, reference):
 # ------------------------------------------------------------- integration
 
 
-def test_engine_uses_the_scaled_table_for_death_spawns(cards, arena, reference):
+def test_engine_uses_the_scaled_table_for_death_spawns(cards, arena):
     """A level-13 Lava Hound must not leave level-1 pups behind."""
     from src.simulator.engine import BattleEngine
 
-    scaled = scale_cards(cards, CardLevels(default=13), reference)
+    scaled = scale_cards(cards, CardLevels(default=13))
     deck = [scaled[n] for n in ("knight", "archers", "goblins", "giant",
                                 "musketeer", "minions", "fireball", "cannon")]
     engine = BattleEngine(deck, list(deck), arena, cards=scaled)
@@ -213,12 +276,12 @@ def test_engine_defaults_to_the_unscaled_table(cards, arena):
     assert engine.cards["knight"].hp == load_cards()["knight"].hp
 
 
-def test_env_threads_its_card_table_into_the_engine(cards, arena, decks, reference):
+def test_env_threads_its_card_table_into_the_engine(cards, arena, decks):
     from src.simulator.env import CRBattleEnv
 
-    scaled = scale_cards(cards, CardLevels(default=12), reference)
+    scaled = scale_cards(cards, CardLevels(default=12))
     deck = [scaled[n] for n in decks["training_mirror"]]
-    env = CRBattleEnv(scaled, scale_arena(arena, CardLevels(default=12, tower=12), reference),
+    env = CRBattleEnv(scaled, scale_arena(arena, CardLevels(default=12, tower=12)),
                       deck, list(deck), seed=0)
     env.reset(seed=0)
     assert env.engine.cards["knight"].hp == scaled["knight"].hp

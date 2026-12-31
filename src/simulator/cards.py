@@ -23,12 +23,22 @@ UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 HEALTH_FIELDS = ("hp",)
 DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage")
 
+# The level at which the cards of a rarity begin. The files give every card with the
+# numbers of its own first level; `load_cards` takes all of them down to level 1.
+FIRST_LEVEL = {"common": 1, "rare": 3, "epic": 6, "legendary": 9, "champion": 11}
+# Health and damage at level 1, 2, 3, ... as multiples of level 1. All cards follow this
+# one ladder from their first level on, apart from rounding.
+GROWTH = (1.0, 1.1, 1.21, 1.33, 1.46, 1.6, 1.76, 1.93, 2.12, 2.33, 2.56, 2.81, 3.09, 3.39, 3.72)
+
 
 @dataclass(frozen=True)
 class CardStats:
     name: str
     type: CardType
     cost: int
+    # Whose first level the numbers in the file belong to: that of the unit itself,
+    # which can be more common than its card (the Skeletons of a Skeleton Army).
+    rarity: str = "common"
     # Troop / building fields (0 for spells)
     hp: float = 0.0
     damage: float = 0.0
@@ -126,6 +136,9 @@ class CardStats:
     def __post_init__(self) -> None:
         if self.cost < 1:
             raise ValueError(f"{self.name}: cost must be >= 1")
+        if self.rarity not in FIRST_LEVEL:
+            raise ValueError(f"{self.name}: rarity {self.rarity!r} is none of "
+                             f"{', '.join(FIRST_LEVEL)}")
         if self.is_hero and (not self.ability or self.ability_charge <= 0):
             raise ValueError(f"{self.name}: hero needs ability and ability_charge")
         if self.type == CardType.SPELL:
@@ -139,6 +152,21 @@ class CardStats:
                 raise ValueError(f"{self.name}: building needs lifetime")
             if self.sight_range < self.range:
                 raise ValueError(f"{self.name}: sight_range must cover attack range")
+
+
+def scaled(card: CardStats, by: float) -> CardStats:
+    """`card` with all its health and damage times `by`."""
+    amounts = HEALTH_FIELDS + DAMAGE_FIELDS
+    if card.ability in ("dash", "shield"):      # for the other abilities it is a factor
+        amounts += ("ability_damage",)
+    return replace(card, **{
+        f: times(getattr(card, f), by) for f in amounts if getattr(card, f)})
+
+
+def times(amount: float, by: float) -> float:
+    """In 64ths: near enough to keep the ratios between small numbers, and a float holds
+    them exactly, so that hits which add up to a unit's health leave nothing of it."""
+    return round(amount * by * 64) / 64
 
 
 def _parse_card(name: str, spec: dict) -> CardStats:
@@ -156,15 +184,8 @@ def _load_yaml_cards(path: Path) -> dict[str, CardStats]:
     return {name: _parse_card(name, spec) for name, spec in raw.items()}
 
 
-@lru_cache(maxsize=8)
-def _load_cards_cached(base_path: Path) -> dict[str, CardStats]:
-    """Parse-once backing store for `load_cards`.
-
-    `BattleEngine.__init__` calls `load_cards()`, so this ran on every engine
-    construction — i.e. every episode reset, times every parallel env. Parsing
-    ~1500 lines of YAML per reset was a large share of training wall-clock for
-    data that never changes within a run.
-    """
+def read_cards(base_path: Path = CONFIG_DIR / "cards.yaml") -> dict[str, CardStats]:
+    """All cards as the files have them: each with the numbers of its own first level."""
     cards = _load_yaml_cards(base_path)
     cards.update(_load_yaml_cards(CONFIG_DIR / "heroes.yaml"))
 
@@ -198,8 +219,22 @@ def _load_cards_cached(base_path: Path) -> dict[str, CardStats]:
     return cards
 
 
+@lru_cache(maxsize=8)
+def _load_cards_cached(base_path: Path) -> dict[str, CardStats]:
+    """Parse-once backing store for `load_cards`.
+
+    `BattleEngine.__init__` calls `load_cards()`, so this ran on every engine
+    construction — i.e. every episode reset, times every parallel env. Parsing
+    ~1500 lines of YAML per reset was a large share of training wall-clock for
+    data that never changes within a run.
+    """
+    return {name: scaled(card, 1 / GROWTH[FIRST_LEVEL[card.rarity] - 1])
+            for name, card in read_cards(base_path).items()}
+
+
 def load_cards(path: Path | None = None) -> dict[str, CardStats]:
-    """Load base cards, heroes, and build evolution variants.
+    """Load base cards, heroes, and build evolution variants, all at one level: a Common
+    has its first numbers, and what starts at a higher level is scaled down to it.
 
     Returns a fresh dict each call (CardStats itself is frozen, so the values
     are safe to share) — callers that mutate the mapping must not corrupt the

@@ -2,18 +2,14 @@
 #
 # WHY THIS MATTERS
 #
-# configs/cards.yaml holds level-1 values. If every card moved by the same
-# factor, the level would be irrelevant — breakpoints are ratios, and
-# multiplying both sides changes nothing. Two things break that:
+# If all cards and towers move by the same factor, the level is irrelevant:
+# breakpoints are ratios, and multiplying both sides changes nothing. MIXED LEVELS
+# do matter. A level-13 Hog Rider next to a level-11 Musketeer does not behave
+# like an all-level-11 deck: every "does this spell kill that troop" threshold in
+# the deck shifts, and a policy trained at uniform levels has learned thresholds
+# you do not actually own.
 #
-#   1. MIXED LEVELS. A level-13 Hog Rider next to a level-11 Musketeer does
-#      not behave like an all-level-11 deck. Every "does this spell kill that
-#      troop" threshold in the deck shifts. A policy trained at uniform
-#      level 1 has learned thresholds you do not actually own.
-#   2. PER-CARD ROUNDING. The ladders are ~10%/level but each is rounded
-#      independently — 59 distinct HP ladders across the roster. Skeletons at
-#      32 HP step in visible jumps. So even a uniform shift is not exactly a
-#      no-op.
+# A level is the number the game shows on the card, whatever its rarity.
 #
 # SET THESE TO YOUR REAL COLLECTION. The point is for the simulated
 # breakpoints to match the ones you have equipped in-game. Guessing high
@@ -22,9 +18,8 @@
 # Levels are baked into the checkpoint, so the live bridge can verify that
 # the policy it is running was trained against the cards you own.
 #
-# Scaling uses the real per-level ladders vendored in
-# configs/reference_card_stats.json — not a 10%/level approximation.
-# Only hp, damage, spell damage and death damage scale; hit speed, range,
+# Scaling uses the game's own ladder, which all cards share (`GROWTH` in
+# src/simulator/cards.py). Only health and damage scale; hit speed, range,
 # sight range, speed and spawn count are level-invariant, as in the real game.
 
 card_levels:

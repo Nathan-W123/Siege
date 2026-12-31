@@ -23,14 +23,14 @@ from tests.conftest import force_hand, make_engine
 
 def test_reward_from_mock_events():
     cfg = load_reward_config()
-    # Enemy princess takes 700 damage -> +0.15 at weight 0.3 / 1400 scale
+    # Enemy princess loses half her health -> +0.15 at weight 0.3
     events = [
-        {"type": "tower_damage", "side": Side.TOP, "amount": 700.0},
+        {"type": "tower_damage", "side": Side.TOP, "amount": 596.1},
         {"type": "death", "side": Side.TOP, "value": 3.0},
         {"type": "leak", "side": Side.BOTTOM, "amount": 0.5},
     ]
     r = compute_step_reward(events, Side.BOTTOM, None, None, cfg)
-    assert r == pytest.approx(0.3 * 700 / 1400 + 0.02 * 3 - 0.005 * 0.5)
+    assert r == pytest.approx(0.3 / 2 + 0.02 * 3 - 0.005 * 0.5)
 
     shaper = RewardShaper(cfg)
     assert shaper.terminal_reward(MatchResult.BOTTOM_WIN, Side.BOTTOM) == 1.0

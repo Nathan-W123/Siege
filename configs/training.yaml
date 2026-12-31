@@ -23,7 +23,7 @@ network:
 
 reward:
   terminal: 1.0
-  tower_damage: 0.3       # per 1400 HP of damage differential
+  tower_damage: 0.3       # per princess tower of damage differential
   tower_fall: 0.15
   elixir_trade: 0.02      # per point of elixir-value trade delta
   leak: 0.005             # per point of leaked elixir (regen attempted at cap)
