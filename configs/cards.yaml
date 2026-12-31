@@ -191,7 +191,7 @@ fireball:
 arrows:
   type: spell
   cost: 3
-  spell_damage: 48
+  spell_damage: 48   # each of three waves
   spell_radius: 4.0
   spell_delay: 0.6
   tower_multiplier: 0.3
@@ -366,18 +366,24 @@ graveyard:
 poison:
   type: spell
   cost: 4
-  spell_damage: 40
+  spell_damage: 57   # a second, for eight seconds
   spell_radius: 3.5
   spell_delay: 0.0
-  tower_multiplier: 0.35
+  tower_multiplier: 0.3
+  slow_walk: 0.15
+  slow_time: 1.0
 
 earthquake:
   type: spell
   cost: 3
-  spell_damage: 120
+  spell_damage: 39   # a second, for three seconds
   spell_radius: 3.5
   spell_delay: 0.0
-  tower_multiplier: 0.35
+  tower_multiplier: 0.65
+  building_multiplier: 3.5
+  ground_only: true
+  slow_walk: 0.5
+  slow_time: 1.0
 
 rocket:
   type: spell
@@ -390,27 +396,27 @@ rocket:
 tornado:
   type: spell
   cost: 3
-  spell_damage: 40
+  spell_damage: 53   # each half second of one
   spell_radius: 5.5
   spell_delay: 0.0
-  tower_multiplier: 0.35
+  tower_multiplier: 0.17
 
 lightning:
   type: spell
   cost: 6
-  spell_damage: 660
+  spell_damage: 660   # each of three strikes
   spell_radius: 3.5
-  spell_delay: 0.0
+  spell_delay: 0.46
   tower_multiplier: 0.3
   stun_duration: 0.5
 
 freeze:
   type: spell
   cost: 4
-  spell_damage: 1
+  spell_damage: 72
   spell_radius: 3.0
   spell_delay: 0.0
-  tower_multiplier: 0.35
+  tower_multiplier: 0.3
 
 barbarians:
   type: troop
@@ -1002,6 +1008,9 @@ giant_snowball:
   spell_radius: 2.5
   spell_delay: 0.0
   tower_multiplier: 0.3
+  slow_walk: 0.35
+  slow_hits: 0.35
+  slow_time: 2.5
 
 goblin_barrel:
   type: spell
@@ -1462,7 +1471,7 @@ clone:
   type: spell
   cost: 3
   spell_damage: 1
-  spell_radius: 3.5
+  spell_radius: 3.0
   spell_delay: 0.0
   tower_multiplier: 0.35
 

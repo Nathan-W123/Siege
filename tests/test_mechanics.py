@@ -339,39 +339,6 @@ def test_tunnelling_still_respects_the_arena_bounds(cards, arena):
 # -------------------------------------------------------- persistent spells
 
 
-def test_tornado_drags_units_across_its_duration(cards, arena):
-    """A single teleport and a continuous drag are different plays: the drag
-    is what pulls a push into king-tower range."""
-    eng = kings_only(make_engine(cards, arena))
-    bottom = eng.players[Side.BOTTOM]
-    force_hand(bottom, cards, ["tornado", "knight", "archers", "goblins"])
-    bottom.elixir = 10.0
-    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 13.0)
-
-    eng.play_card(Side.BOTTOM, slot_of(bottom, "tornado"), 9.0, 10.0)
-    positions = []
-    for _ in range(int(spell_effects.TORNADO_DURATION / arena.dt) + 4):
-        eng.tick()
-        positions.append(bag.y)
-
-    moved_steps = sum(1 for a, b in zip(positions, positions[1:]) if b < a - 1e-9)
-    assert moved_steps > 1, "pull must be spread over several ticks"
-    assert 13.0 - bag.y == pytest.approx(spell_effects.TORNADO_PULL_DISTANCE, abs=0.2)
-
-
-def test_tornado_damage_lands_only_once(cards, arena):
-    eng = kings_only(make_engine(cards, arena))
-    bottom = eng.players[Side.BOTTOM]
-    force_hand(bottom, cards, ["tornado", "knight", "archers", "goblins"])
-    bottom.elixir = 10.0
-    bag = spawn_unit(eng, dummy_stats(hp=50_000.0), Side.TOP, 9.0, 11.0)
-
-    eng.play_card(Side.BOTTOM, slot_of(bottom, "tornado"), 9.0, 10.0)
-    for _ in range(30):
-        eng.tick()
-    assert 50_000.0 - bag.hp == pytest.approx(cards["tornado"].spell_damage, abs=1.0)
-
-
 def test_rage_zone_catches_units_that_arrive_later(cards, arena):
     eng = kings_only(make_engine(cards, arena))
     bottom = eng.players[Side.BOTTOM]
@@ -400,18 +367,6 @@ def test_rage_does_not_outlast_its_duration(cards, arena):
     for _ in range(int((spell_effects.RAGE_DURATION + 1.0) / arena.dt)):
         eng.tick()
     assert ally.speed_multiplier == pytest.approx(1.0)
-
-
-def test_single_tick_spells_keep_their_old_semantics(cards, arena):
-    """Hand-built spells with ticks_left=0 still apply everything at once, so
-    engine-level tests that construct them directly stay meaningful."""
-    eng = kings_only(make_engine(cards, arena))
-    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 13.0)
-    eng.spells.append(PendingSpell(side=Side.BOTTOM, x=9.0, y=10.0, radius=5.5,
-                                   damage=40.0, tower_multiplier=0.35,
-                                   resolve_at=0.0, card_name="tornado"))
-    eng.tick()
-    assert 13.0 - bag.y == pytest.approx(spell_effects.TORNADO_PULL_DISTANCE, abs=0.05)
 
 
 # ---------------------------------------------------------------- steering

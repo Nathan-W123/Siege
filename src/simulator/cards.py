@@ -111,6 +111,18 @@ class CardStats:
     spell_delay: float = 0.0
     tower_multiplier: float = 1.0
     stun_duration: float = 0.0    # zap/lightning: brief stun that resets wind-ups
+    #   spell_damage       of every single hit: a wave of Arrows, a second of
+    #                      Poison (spell_effects.PERSISTENT_TICKS).
+    #   building_multiplier  Earthquake: its damage to buildings, as
+    #                      tower_multiplier is to towers.
+    #   ground_only        Earthquake: does nothing to flyers.
+    #   slow_*             Poison, Earthquake, Snowball: the share that they take
+    #                      off how fast one walks and hits, and for how long.
+    building_multiplier: float = 1.0
+    ground_only: bool = False
+    slow_walk: float = 0.0
+    slow_hits: float = 0.0
+    slow_time: float = 0.0
     # Hero / evolution metadata
     is_hero: bool = False
     is_evolution: bool = False

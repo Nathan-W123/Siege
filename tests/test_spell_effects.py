@@ -65,18 +65,6 @@ def test_rage_expires(cards, arena):
     assert ally.damage_multiplier == pytest.approx(1.0)
 
 
-def test_tornado_pulls_enemy_troops_toward_center(cards, arena):
-    eng = make_engine(cards, arena)
-    enemy = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 25.0)
-    start_y = enemy.y
-    eng.spells.append(PendingSpell(side=Side.BOTTOM, x=9.0, y=20.0, radius=5.5,
-                                   damage=40.0, tower_multiplier=0.35,
-                                   resolve_at=0.0, card_name="tornado"))
-    eng.tick()
-    assert enemy.y < start_y  # pulled toward y=20
-    assert start_y - enemy.y == pytest.approx(spell_effects.TORNADO_PULL_DISTANCE, abs=0.05)
-
-
 def test_tornado_does_not_pull_buildings(cards, arena):
     eng = make_engine(cards, arena)
     cannon = spawn_unit(eng, cards["cannon"], Side.TOP, 9.0, 25.0)

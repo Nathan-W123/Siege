@@ -102,11 +102,22 @@ class PendingSpell:
     ticks_left: int = 0           # remaining applications (0 = one-shot spell)
     zone_until: float = 0.0       # rage: sim time the buff zone ends (0 = unset)
     roll_range: float = 0.0       # tiles it rolls forward (0 = hits a circle)
+    building_multiplier: float = 1.0
+    ground_only: bool = False
+    struck: tuple[int, ...] = ()  # ids of those that it will not hit again
+
+    def damage_to(self, body: "Unit | Tower") -> float:
+        """What one hit of it does to `body`."""
+        if isinstance(body, Tower):
+            return self.damage * self.tower_multiplier
+        return self.damage * self.building_multiplier if body.is_building else self.damage
 
     def hits(self, body: "Unit | Tower") -> bool:
         """Whether `body` stands in what the spell covers."""
         reach = self.radius + body.radius
         dx, dy = body.x - self.x, body.y - self.y
+        if self.ground_only and body.flying:
+            return False
         if self.roll_range <= 0:
             return math.hypot(dx, dy) <= reach
         ahead = dy if self.side == Side.BOTTOM else -dy

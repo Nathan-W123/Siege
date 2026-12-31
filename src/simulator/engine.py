@@ -179,7 +179,8 @@ class BattleEngine:
             tower_multiplier=card.tower_multiplier,
             resolve_at=self.time + card.spell_delay, card_name=card.name,
             ticks_left=spell_effects.total_ticks(card.name), zone_until=zone_until,
-            roll_range=card.roll_range)
+            roll_range=card.roll_range, building_multiplier=card.building_multiplier,
+            ground_only=card.ground_only)
 
     def spawn_units(
         self,
@@ -255,35 +256,7 @@ class BattleEngine:
         due = [s for s in self.spells if s.resolve_at <= self.time + TIME_EPS]
         self.spells = [s for s in self.spells if s.resolve_at > self.time + TIME_EPS]
         for s in due:
-            if s.card_name == "rage":
-                # Self-buff: targets the caster's own units, deals no damage.
-                spell_effects.apply_rage(s, self, self.units_of(s.side))
-                spell_effects.reschedule(s, self)
-                continue
-            if s.card_name == "clone":
-                # Self-buff too: duplicates the caster's own units, no damage.
-                spell_effects.apply_clone(s, self, self.units_of(s.side))
-                continue
-            # Damage lands once per application for poison (that's the point
-            # of its ticks) but only on the first for the other persistent
-            # spells, whose later ticks carry the *effect*, not the hit.
-            if spell_effects.damages_this_tick(s):
-                combat.resolve_spell(s, self.units_of(s.side.other),
-                                     self.towers_of(s.side.other), events)
-            if s.card_name == "freeze":
-                spell_effects.apply_freeze(s, self, self.units_of(s.side.other)
-                                           + self.towers_of(s.side.other))
-            elif s.card_name == "tornado":
-                spell_effects.apply_tornado(s, self, self.units_of(s.side.other))
-            # Zap/Lightning-style stuns reset charge, inferno ramp, and the
-            # attack wind-up; see mechanics.on_stun.
-            stats = self.cards.get(s.card_name)
-            if stats is not None and stats.stun_duration > 0:
-                mechanics.apply_stun(self, self.units_of(s.side.other)
-                                     + self.towers_of(s.side.other),
-                                     s.x, s.y, s.radius, stats.stun_duration)
-            mechanics.spawn_from_spell(s, self, events)
-            spell_effects.reschedule(s, self)
+            spell_effects.resolve(s, self, events)
 
         # 3. Tower attacks
         for t in self.towers:

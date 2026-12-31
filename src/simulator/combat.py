@@ -78,11 +78,10 @@ def resolve_spell(
     enemy_units: list[Unit],
     enemy_towers: list[Tower],
     events: list[dict],
-) -> None:
-    """Damage to every enemy unit and tower the spell covers (reduced vs towers)."""
-    for e in enemy_units:
-        if e.hp > 0 and spell.hits(e):
-            damage_unit(e, spell.damage, events)
-    for t in enemy_towers:
-        if t.hp > 0 and spell.hits(t):
-            damage_tower(t, spell.damage * spell.tower_multiplier, events)
+) -> list[Unit | Tower]:
+    """One hit on every enemy unit and tower the spell covers. Returns those it hit."""
+    hit = [b for b in (*enemy_units, *enemy_towers) if b.hp > 0 and spell.hits(b)]
+    for b in hit:
+        damage = damage_tower if isinstance(b, Tower) else damage_unit
+        damage(b, spell.damage_to(b), events)
+    return hit

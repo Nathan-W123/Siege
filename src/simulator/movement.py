@@ -100,5 +100,21 @@ def _in_the_water(unit: Unit, x: float, y: float, arena: ArenaConfig) -> bool:
             and all(abs(x - b) > arena.bridge_half_width for b in arena.bridge_xs))
 
 
+def put(unit: Unit, x: float, y: float, arena: ArenaConfig) -> None:
+    """Bring `unit` to (x, y) by force. It stays on the board, and one that walks
+    stays out of the water: on the bank where it was, or on the bridge."""
+    x = min(max(x, 0.0), arena.width - 0.01)
+    y = min(max(y, 0.0), arena.height - 0.01)
+    if _in_the_water(unit, x, y, arena):
+        bank = _bank(unit.y, arena)
+        if bank:
+            y = arena.river_y_max + 0.1 if bank > 0 else arena.river_y_min - 0.1
+        else:
+            half = arena.bridge_half_width
+            bridge = min(arena.bridge_xs, key=lambda b: abs(b - unit.x))
+            x = min(max(x, bridge - half), bridge + half)
+    unit.x, unit.y = x, y
+
+
 def step_toward(unit: Unit, wx: float, wy: float, dt: float) -> None:
     unit.x, unit.y = next_position(unit, wx, wy, dt)
