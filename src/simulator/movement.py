@@ -12,18 +12,39 @@ def _bank(y: float, arena: ArenaConfig) -> int:
     return -1 if y < arena.river_y_min else int(y > arena.river_y_max)
 
 
+def in_the_river(x: float, y: float, arena: ArenaConfig) -> bool:
+    """In the water, not on a bridge."""
+    return (_bank(y, arena) == 0
+            and all(abs(x - b) > arena.bridge_half_width + 1e-6 for b in arena.bridge_xs))
+
+
+def goes_ashore(unit: Unit, target_y: float, arena: ArenaConfig) -> bool:
+    """Whether it came into reach of a target on land while it was still over the
+    water. No jump and no dash ends there."""
+    return (not unit.flying and _bank(target_y, arena) != 0
+            and in_the_river(unit.x, unit.y, arena))
+
+
 def waypoint_toward(unit: Unit, tx: float, ty: float, arena: ArenaConfig) -> tuple[float, float]:
     """Next point to walk toward. Ground units route via the nearest bridge, but
     for those that jump or dash over the river."""
     here, there = _bank(unit.y, arena), _bank(ty, arena)
-    if here == there or unit.crosses_river:
+    if here == there != 0 or unit.crosses_river:
         return tx, ty
     bx = min(arena.bridge_xs, key=lambda b: abs(b - unit.x))
     if here == 0:
-        # On a bridge: leave it at its end, not over its side into the water.
+        # On a bridge: leave it at its end, not over its side into the water, and
+        # stay on it while somebody jumps over beside it.
         half = arena.bridge_half_width
+        if there == 0:
+            return min(max(tx, bx - half), bx + half), ty
         exit_y = arena.river_y_max + 0.1 if there > 0 else arena.river_y_min - 0.1
+        if in_the_river(unit.x, unit.y, arena):
+            return unit.x, exit_y
         return min(max(unit.x, bx - half), bx + half), exit_y
+    if in_the_river(tx, ty, arena):
+        # It jumps over: meet it at the bank.
+        return tx, arena.river_y_min - 0.1 if here < 0 else arena.river_y_max + 0.1
     on_bridge_line = abs(unit.x - bx) <= arena.bridge_half_width
     if on_bridge_line:
         # Walk straight through the river band along the bridge.
@@ -97,8 +118,7 @@ def _in_the_water(unit: Unit, x: float, y: float, arena: ArenaConfig) -> bool:
     """Whether a sidestep would leave the banks and the bridges. On a bridge there
     is room for two: without it, two that do not fight each other, such as a Hog
     Rider and another one, would stand face to face there for good."""
-    return (not unit.crosses_river and _bank(y, arena) == 0
-            and all(abs(x - b) > arena.bridge_half_width for b in arena.bridge_xs))
+    return not unit.crosses_river and in_the_river(x, y, arena)
 
 
 def step_toward(unit: Unit, wx: float, wy: float, dt: float) -> None:

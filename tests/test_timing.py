@@ -10,6 +10,7 @@ import pytest
 from src.simulator import mechanics
 from src.simulator.combat import damage_unit
 from src.simulator.constants import Side
+from src.simulator.movement import in_the_river
 from src.simulator.targeting import dist
 from tests.conftest import dummy_stats, make_engine, spawn_unit
 from tests.test_mechanics import kings_only
@@ -194,6 +195,31 @@ def test_a_digger_needs_time_for_its_way(cards, arena, name, seconds, side):
     assert came_up == pytest.approx(seconds)
     unit, = eng.units
     assert (unit.x, unit.y, unit.side) == (3.5, y, side) and eng._is_deploying(unit)
+
+
+@pytest.mark.parametrize("side", list(Side))
+@pytest.mark.parametrize("x,y", [(3.5, 16.0), (8.0, 11.0)])
+def test_nobody_follows_a_jumper_into_the_water(cards, arena, side, x, y):
+    """Who is on a bridge stays on it, and who is on land waits at the bank."""
+    eng = kings_only(make_engine(cards, arena))
+    knight = spawn_unit(eng, cards["knight"], side, x, y if side == Side.BOTTOM else 32.0 - y)
+    spawn_unit(eng, dummy_stats(), side.other, 8.0, 16.0)
+    for _ in range(40):
+        eng.tick()
+        assert not in_the_river(knight.x, knight.y, arena)
+        assert y == 16.0 or knight.x == 8.0, "straight on"
+
+
+@pytest.mark.parametrize("name", ["bandit", "prince", "hog_rider"])
+def test_no_way_over_the_river_ends_in_the_water(cards, arena, name):
+    """Also when a target at the other bank comes in reach before."""
+    eng = kings_only(make_engine(cards, arena))
+    unit = spawn_unit(eng, cards[name], Side.BOTTOM, 9.0, 13.5)
+    target = spawn_unit(eng, cards["cannon"], Side.TOP, 9.0, 18.1, hp=1e9)
+    target.cooldown = 1e9
+    for _ in range(40):
+        eng.tick()
+    assert unit.y > arena.river_y_max
 
 
 # ---------------------------------------------------------------- buildings
