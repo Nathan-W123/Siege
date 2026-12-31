@@ -47,3 +47,15 @@ def test_rebuild_after_interval(cards):
         builder.record_match({"hog_rider": 1}, won=i % 2 == 0, crowns=1, elixir_spent=4.0)
     assert builder._matches_since_rebuild == 0
     assert len(builder.current_deck()) == 8
+
+
+def test_a_card_never_joins_its_own_evolution(cards):
+    """The evolution may be the better one and be chosen first."""
+    cat = DeckCatalog(cards=cards)
+    builder = AdaptiveDeckBuilder(cat)
+    for _ in range(5):
+        builder.tracker.record({"pekka_evo": 1}, won=True, crowns=3, elixir_spent=7.0)
+        builder.tracker.record({"pekka": 2}, won=True, crowns=1, elixir_spent=14.0)
+    names = builder.rebuild()
+    assert "pekka_evo" in names and "pekka" not in names
+    cat.validate_names(names)

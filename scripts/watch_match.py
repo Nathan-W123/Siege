@@ -50,8 +50,7 @@ def main() -> None:
 
     eng = BattleEngine(catalog.resolve(deck_b), catalog.resolve(deck_t),
                        arena, seed=args.seed)
-    step = 0
-    while eng.result == MatchResult.ONGOING and step < 600:
+    while eng.result == MatchResult.ONGOING:
         for side, actor in ((Side.BOTTOM, bottom), (Side.TOP, top)):
             action = actor.decide(eng, side)
             if action is not None:
@@ -63,7 +62,6 @@ def main() -> None:
             eng.tick()
             if eng.result != MatchResult.ONGOING:
                 break
-        step += 1
         if not args.quiet:
             print("\033[2J\033[H" + render_ascii(eng))
             time.sleep(1.0 / args.fps)
