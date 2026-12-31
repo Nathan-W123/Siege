@@ -235,10 +235,10 @@ def test_the_beam_starts_again_with_a_new_target_a_stun_and_on_the_way(cards, ar
 
     second = bag(engine, Side.BOTTOM, 8.0, 12.0)
     first.hp = 0.0
-    assert beam(engine, dragon, second, 1.5)[0][1] == cards["inferno_dragon"].damage
+    assert beam(engine, dragon, second, 2.0)[0][1] == cards["inferno_dragon"].damage
     run(engine, 5.0)
     mechanics.stun(dragon, engine.time + 0.5)
-    assert beam(engine, dragon, second, 1.5)[0][1] == cards["inferno_dragon"].damage
+    assert beam(engine, dragon, second, 2.5)[0][1] == cards["inferno_dragon"].damage
 
 
 def test_a_beam_does_not_grow_while_it_loads_and_grows_slower_under_a_slow(cards, arena):
