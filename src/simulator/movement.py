@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 
+from src.simulator import collision
 from src.simulator.cards import ArenaConfig
 from src.simulator.constants import Side
 from src.simulator.entities import Unit
@@ -95,8 +96,6 @@ def avoid_obstacle(unit: Unit, nx: float, ny: float, all_units: list[Unit],
     recovers "walk around it" behaviour without a pathfinder. None if
     everything is blocked: the unit stays where it is.
     """
-    from src.simulator import collision
-
     if not collision.blocked(unit, nx, ny, all_units):
         return nx, ny
     dx, dy = nx - unit.x, ny - unit.y

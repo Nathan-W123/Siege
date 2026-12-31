@@ -68,7 +68,7 @@ def blocked(mover: Unit, nx: float, ny: float, all_units: list[Unit]) -> bool:
     target_id = mover.target_id
     goes_through = mover.stats.targets == TargetType.BUILDINGS_ONLY
     for other in all_units:
-        if other is mover or other.hp <= 0 or other.flying:
+        if other is mover or other.hp <= 0 or other.stats.flying:
             continue
         if target_id is not None and other.id == target_id:
             continue

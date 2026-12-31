@@ -338,13 +338,13 @@ class BattleEngine:
                 t.cooldown = t.stats.hit_speed
 
         # 4. Unit targeting
+        foes = {side: (self.units_of(side.other), self.towers_of(side.other)) for side in Side}
         for u in self.units:
             if u.hp <= 0 or self._is_inactive(u):
                 continue
             tgt = self._by_id.get(u.target_id) if u.target_id else None
             if not targeting.unit_keeps_lock(u, tgt):
-                nearest = targeting.unit_acquire(
-                    u, self.units_of(u.side.other), self.towers_of(u.side.other))
+                nearest = targeting.unit_acquire(u, *foes[u.side])
                 if nearest != u.target_id or not u.stats.speed:
                     u.target_id = nearest
                     mechanics.hold_strike(u)
@@ -449,7 +449,9 @@ class BattleEngine:
         return self.time < u.deployed_at + u.stats.deploy_time - TIME_EPS
 
     def _is_inactive(self, u: Unit) -> bool:
-        return self._is_frozen(u) or self._is_deploying(u)
+        """Frozen or still being placed (as above; every unit is asked in every tick)."""
+        now = self.time + TIME_EPS
+        return now < u.deployed_at + u.stats.deploy_time or now < u.frozen_until
 
     def _check_result(self, events: list[dict]) -> None:
         bottom_king_dead = self._king_of(Side.BOTTOM).hp <= 0
