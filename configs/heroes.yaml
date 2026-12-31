@@ -1,6 +1,6 @@
-# Hero-slot cards (is_hero: true). One allowed per deck in the sim.
+# Heroes and champions (is_hero: true). How many a deck may have: configs/decks.yaml.
 #
-# Complete roster (March 2026 meta):
+# These are here; docs/SIM_FIDELITY.md, "Not in the simulator", names what is missing:
 #   Hero troops (12): hero_balloon, hero_barbarian_barrel, hero_giant, hero_goblins,
 #     hero_ice_golem, hero_knight, hero_magic_archer, hero_mega_minion,
 #     hero_mini_pekka, hero_musketeer, hero_tombstone, hero_wizard

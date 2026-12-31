@@ -68,28 +68,28 @@ def test_an_evolution_has_the_numbers_of_its_card(cards):
             assert same == ((evo.name, field) not in own), (evo.name, field)
 
 
-def test_deck_validation_one_hero(cards):
+@pytest.mark.parametrize("special, fits", [
+    (["knight_evo"], True),
+    (["golden_knight"], True),
+    (["knight_evo", "golden_knight"], True),
+    (["knight_evo", "mortar_evo"], True),
+    (["golden_knight", "hero_wizard"], True),
+    (["knight_evo", "mortar_evo", "golden_knight"], True),
+    (["knight_evo", "golden_knight", "skeleton_king"], True),
+    (["knight_evo", "mortar_evo", "tesla_evo"], False),
+    (["golden_knight", "skeleton_king", "hero_wizard"], False),
+    (["knight_evo", "mortar_evo", "golden_knight", "skeleton_king"], False),
+])
+def test_a_deck_has_one_slot_for_an_evolution_one_for_a_hero_and_one_for_either(cards, special, fits):
+    """The game's deck slots since March 2026: Evo, Hero and Wild."""
     cat = DeckCatalog(cards=cards)
-    cat.validate_names(
-        ["golden_knight", "knight", "archers", "goblins", "giant", "musketeer", "fireball", "cannon"]
-    )
-    with pytest.raises(ValueError, match="at most one hero"):
-        cat.validate_names(
-            ["golden_knight", "skeleton_king", "knight", "archers", "goblins",
-             "giant", "musketeer", "fireball"]
-        )
-
-
-def test_deck_validation_one_evolution(cards):
-    cat = DeckCatalog(cards=cards)
-    cat.validate_names(
-        ["knight_evo", "archers", "goblins", "giant", "musketeer", "minions", "fireball", "cannon"]
-    )
-    with pytest.raises(ValueError, match="at most one evolution"):
-        cat.validate_names(
-            ["knight_evo", "mortar_evo", "archers", "goblins", "giant",
-             "musketeer", "fireball", "cannon"]
-        )
+    plain = ["archers", "goblins", "giant", "musketeer", "minions", "fireball", "cannon"]
+    deck = special + plain[:8 - len(special)]
+    if fits:
+        assert [c.name for c in cat.validate_names(deck)] == deck
+    else:
+        with pytest.raises(ValueError, match="one more of either"):
+            cat.validate_names(deck)
 
 
 def test_deck_validation_no_base_and_evo(cards):

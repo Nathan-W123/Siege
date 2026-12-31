@@ -505,8 +505,8 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   that the reader learned from, so it may take him for anyone.
 - **Tower troops.** Both side towers are always Tower Princesses: no Cannoneer, no Dagger Duchess,
   no Royal Chef.
-- **The Wild Slot.** A deck holds one evolution and one hero or champion at most. The game has a third
-  slot, for one more of either.
+- **Buildings beyond the river.** When a princess tower has fallen, only troops may go up to four tiles
+  into that half. The game may allow buildings there too: no source for it was found.
 - **What Supercell has rebuilt since the table** is here only in part. The Furnace walks and shoots,
   but no page says when its first shot comes or how wide it is. The Goblin Hut stays shut until an
   enemy troop is near; that near means 6 tiles is only from a search result (Fandom and RoyaleAPI

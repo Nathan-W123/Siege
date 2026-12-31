@@ -52,11 +52,10 @@ class DeckCatalog:
         if missing:
             raise ValueError(f"unknown cards: {missing}")
         heroes = [n for n in names if self.cards[n].is_hero]
-        if len(heroes) > 1:
-            raise ValueError(f"deck can have at most one hero, got {heroes}")
         evos = [n for n in names if self.cards[n].is_evolution]
-        if len(evos) > 1:
-            raise ValueError(f"deck can have at most one evolution, got {evos}")
+        if len(heroes) > 2 or len(evos) > 2 or len(heroes) + len(evos) > 3:
+            raise ValueError("deck can have one evolution, one hero or champion, and one more "
+                             f"of either, got {evos + heroes}")
         for evo_name in evos:
             base = self.cards[evo_name].evolution_of
             if base in names:

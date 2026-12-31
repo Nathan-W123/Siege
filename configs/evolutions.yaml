@@ -1,7 +1,7 @@
 # Evolution stat overrides — merged onto base card at load time as `{base}_evo`.
-# One evolution card allowed per deck; cannot include both base and evo.
+# A deck cannot include both base and evo; how many evolutions: configs/decks.yaml.
 #
-# Complete roster (40, March 2026 meta):
+# These 40 are here; docs/SIM_FIDELITY.md, "Not in the simulator", names what is missing:
 #   archers, baby_dragon, barbarians, bats, battle_ram, bomber, cannon,
 #   dart_goblin, electro_dragon, executioner, firecracker, furnace,
 #   giant_snowball, goblin_barrel, goblin_cage, goblin_drill, goblin_giant,

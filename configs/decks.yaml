@@ -1,5 +1,6 @@
 # Named decks. Decks must have >= 5 cards (4-card hand + next); standard is 8.
-# Rules: max 1 hero, max 1 evolution; never include both base and _evo card.
+# Rules: 1 evolution, 1 hero or champion, and 1 more of either, as in the game;
+# never include both base and _evo card.
 training_mirror: [knight, archers, goblins, giant, musketeer, minions, fireball, cannon]
 
 # The eight cards you actually have equipped in-game: the deck that the
