@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING
 from src.simulator import combat
 from src.simulator.constants import TIME_EPS, Side
 from src.simulator.entities import PendingSpell, Tower, Unit
-from src.simulator.targeting import dist
+from src.simulator.targeting import dist, edge_dist
 
 if TYPE_CHECKING:
     from src.simulator.cards import CardStats, TowerStats
@@ -55,24 +55,12 @@ DOOR = 1.5
 # ------------------------------------------------------------- first hit
 
 
-def strike_time(stats: "CardStats | TowerStats") -> float:
-    """Seconds from the moment a target is in reach to the hit on it.
-
-    Of the time from one hit to the next, `load_time` can be done ahead. A beam
-    (Inferno Tower) loads for longer than that, and on its target.
-    """
-    load = stats.load_time
-    if load is None:
-        return 0.0
-    return load if load > stats.hit_speed else stats.hit_speed - load
-
-
 def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
     """Nothing in reach yet, or another target than before: the strike is still
     to come. Only a charge or a dash hits the moment it connects. `ahead` is what
     this tick still takes off the cooldown."""
-    if not unit.charged and not unit.dashing:
-        unit.cooldown = max(unit.cooldown, strike_time(unit.stats) + ahead)
+    if not unit.charged and (unit.dash_target_id is None or not unit.dashing):
+        unit.cooldown = max(unit.cooldown, unit.stats.strike + ahead)
 
 
 # --------------------------------------------------------------- charge
@@ -104,19 +92,19 @@ def break_charge(unit: "Unit") -> None:
     unit.dash_target_id = None
 
 
-def aim_dash(unit: "Unit", target: Unit | Tower, gap: float) -> None:
-    """A Bandit dashes to a target that is neither too near nor too far, `gap`
-    tiles from her. A dash ends with its target: she does not run on unhurt."""
+def aim_dash(unit: "Unit", target: Unit | Tower) -> None:
+    """A Bandit dashes to a target that is neither too near nor too far. A dash
+    ends with its target: she does not run on unhurt."""
     if unit.dash_target_id == target.id:
         return
     unit.dash_target_id = None
-    if unit.stats.dash_from <= gap <= unit.stats.dash_to:
+    if unit.stats.dash_from <= edge_dist(unit, target) <= unit.stats.dash_to:
         unit.dash_target_id = target.id
         unit.cooldown = 0.0
 
 
 def charge_speed(unit: "Unit") -> float:
-    if unit.dashing:
+    if unit.dash_target_id is not None:         # `aim_dash` has just seen to it
         return unit.stats.dash_speed / unit.stats.speed
     return unit.stats.charge_speed_multiplier if unit.charged and has_charge(unit) else 1.0
 
@@ -129,13 +117,15 @@ def has_ramp(unit: "Unit") -> bool:
 
 
 def advance_ramp(unit: "Unit", target_id: int | None, dt: float) -> None:
-    """Grow the ramp while locked on one target; reset when it changes."""
+    """Grow the ramp from the first hit on a target; reset when that changes."""
     if not has_ramp(unit):
         return
     if target_id is None or target_id != unit.ramp_target_id:
         unit.ramp_target_id = target_id
         unit.ramp_time = 0.0
         return
+    if unit.ramp_time == 0.0 and unit.cooldown > TIME_EPS:
+        return                                  # still loading, or on its way
     unit.ramp_time += dt
 
 
@@ -183,7 +173,7 @@ def on_stun(body: Unit | Tower) -> None:
     if isinstance(body, Unit):
         break_charge(body)
         break_ramp(body)
-    body.cooldown = max(body.stats.hit_speed, strike_time(body.stats))
+    body.cooldown = max(body.stats.hit_speed, body.stats.strike)
     body.target_id = None
 
 

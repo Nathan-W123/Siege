@@ -228,7 +228,7 @@ class BattleEngine:
                 hp=hp_override if hp_override is not None else card.hp,
                 shield_hp=card.shield if hp_override is None else 0.0,
                 cooldown=(card.hit_speed if card.loads_first or card.load_time is None
-                          else mechanics.strike_time(card)),
+                          else card.strike),
                 elixir_value=card.cost / max(card.count, 1),
                 expires_at=self.time + card.lifetime if card.lifetime else 0.0,
                 deployed_at=(self.time if ready_in is None
@@ -307,7 +307,7 @@ class BattleEngine:
             if not targeting.tower_keeps_lock(t, tgt):
                 t.target_id = targeting.tower_acquire(t, self.units_of(t.side.other))
                 tgt = self._by_id.get(t.target_id) if t.target_id else None
-                t.cooldown = max(t.cooldown, mechanics.strike_time(t.stats))
+                t.cooldown = max(t.cooldown, t.stats.strike)
             t.cooldown = max(0.0, t.cooldown - dt * mechanics.hit_pace(t, self.time))
             if tgt is not None and t.cooldown <= TIME_EPS:
                 combat.apply_attack(t, tgt, self.units_of(t.side.other), events)
@@ -322,22 +322,21 @@ class BattleEngine:
                 before = u.target_id
                 u.target_id = targeting.unit_acquire(
                     u, self.units_of(u.side.other), self.towers_of(u.side.other))
-                if before is not None and u.target_id != before:
+                if u.target_id != before or u.is_building:
                     mechanics.hold_strike(u)
 
         # 5. Movement
         for u in self.units:
-            if u.hp <= 0 or self._is_inactive(u):
+            if u.hp <= 0 or u.is_building or self._is_inactive(u):
                 continue
             tgt = self._by_id.get(u.target_id) if u.target_id else None
             if tgt is None:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
             away = targeting.dist(u.x, u.y, tgt.x, tgt.y) - reach
-            if ((away > 0 or movement.goes_ashore(u, tgt.y, self.arena))
-                    and not u.is_building):
+            if away > 0 or movement.goes_ashore(u, tgt.y, self.arena):
                 if u.stats.dash_to:
-                    mechanics.aim_dash(u, tgt, away + u.stats.range)
+                    mechanics.aim_dash(u, tgt)
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
                 nx, ny = movement.next_position(
                     u, wx, wy, dt, extra_speed=(mechanics.charge_speed(u)

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 import yaml
@@ -22,6 +22,18 @@ UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 # Fields that hold an amount of health or damage: they grow with a card's level.
 HEALTH_FIELDS = ("hp", "shield")
 DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "dash_damage")
+
+
+def _strike(stats: CardStats | TowerStats) -> float:
+    """Seconds from the moment a target is in reach to the hit on it.
+
+    Of the time from one hit to the next, `load_time` can be done ahead. A beam
+    (Inferno Tower) loads for longer than that, and on its target.
+    """
+    load = stats.load_time
+    if load is None:
+        return 0.0
+    return load if load > stats.hit_speed else stats.hit_speed - load
 
 
 @dataclass(frozen=True)
@@ -47,7 +59,7 @@ class CardStats:
     # the agent should have to plan around. Override per card in cards.yaml.
     deploy_time: float = DEFAULT_DEPLOY_TIME
     # The part of `hit_speed` that is done before there is a target in reach, on
-    # the way or while the card is placed (mechanics.strike_time). None = not
+    # the way or while the card is placed (`strike`, below). None = not
     # known. `loads_first`: Sparky, who is placed without it.
     load_time: float | None = None
     loads_first: bool = False
@@ -144,6 +156,10 @@ class CardStats:
     ability_duration: float = 0.0
     ability_spawn: str = ""       # base card name for spawn ability
     ability_spawn_count: int = 0
+
+    @cached_property
+    def strike(self) -> float:
+        return _strike(self)
 
     def __post_init__(self) -> None:
         if self.cost < 1:
@@ -259,6 +275,10 @@ class TowerStats:
     hit_speed: float
     range: float
     load_time: float | None = None  # as in CardStats
+
+    @cached_property
+    def strike(self) -> float:
+        return _strike(self)
 
 
 @dataclass(frozen=True)

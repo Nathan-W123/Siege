@@ -286,6 +286,16 @@ def test_a_bomb_lies_there_for_three_seconds(cards, arena, name, damage):
     assert [1_000_000.0 - u.hp for u in (leaves, comes, beside)] == [0.0, damage, 0.0]
 
 
+@pytest.mark.parametrize("name,away", [("inferno_tower", 5.0), ("inferno_dragon", 6.0)])
+def test_a_beam_begins_at_its_weakest(cards, arena, name, away):
+    """Neither its loading nor its way there count for the ramp."""
+    eng = kings_only(make_engine(cards, arena))
+    beam, = eng.spawn_units(cards[name], Side.BOTTOM, 9.0, 6.0)
+    victim = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 6.0 + away)
+    seconds_to_a_hit(eng, victim)
+    assert victim.stats.hp - victim.hp == pytest.approx(beam.stats.damage, rel=0.2)
+
+
 def test_a_stunned_beam_has_to_load_again(cards, arena):
     eng = kings_only(make_engine(cards, arena))
     inferno = spawn_unit(eng, cards["inferno_tower"], Side.BOTTOM, 9.0, 5.0)
