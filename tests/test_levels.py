@@ -208,11 +208,13 @@ def test_death_damage_scales_with_the_attack(cards):
 
 
 def test_an_ability_scales_where_it_is_an_amount(cards):
-    """The dash of a Golden Knight is damage, the rage of an Archer Queen a factor."""
+    """The dash of a Golden Knight is damage and the shield of a Giant health, the rage of
+    an Archer Queen a factor."""
     scaled = scale_cards(cards, CardLevels(default=11))
     knight, queen = cards["golden_knight"], cards["archer_queen"]
     assert scaled["golden_knight"].ability_damage == pytest.approx(knight.ability_damage * 2.56,
                                                                    abs=0.01)
+    assert scaled["hero_giant"].ability_damage > 2.5 * cards["hero_giant"].ability_damage
     assert scaled["archer_queen"].ability_damage == queen.ability_damage
 
 

@@ -177,7 +177,7 @@ def times(amount: float, by: float, whole: bool = False) -> float:
     """In 64ths, near enough to keep the ratios between small numbers. `whole` drops the
     fraction like the game; `amount` is then a number of the files, but for its 64ths."""
     if whole:
-        return float(int(round(amount, 1) * by + 1e-6))
+        return float(int(round(amount, 1) * by))
     return round(amount * by * 64) / 64
 
 

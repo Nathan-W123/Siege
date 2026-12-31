@@ -4,6 +4,7 @@ rest. What is expected here are the numbers of the public card table
 """
 from __future__ import annotations
 
+import math
 from collections import Counter
 from dataclasses import replace
 
@@ -383,6 +384,16 @@ def test_what_a_fallen_troop_leaves(quiet, cards, name, unit, count):
     fallen.hp = 0.0
     quiet.tick()
     assert Counter(u.stats.name for u in quiet.units) == {unit: count}
+
+
+@pytest.mark.parametrize("name, away", [("golem", 1.5), ("lava_hound", 2.5)])
+def test_they_appear_well_away_from_where_it_fell(quiet, cards, name, away):
+    """So no Zap takes all the Pups of a Lava Hound at once."""
+    fallen = spawn_unit(quiet, cards[name], Side.TOP, 9.0, 20.0)
+    fallen.hp = 0.0
+    quiet.tick()
+    assert [math.dist((u.x, u.y), (9.0, 20.0)) for u in quiet.units] == \
+        [pytest.approx(away)] * cards[name].death_spawn_count
 
 
 @pytest.mark.parametrize("x, y, bank", [(9.0, 15.4, 14.9), (9.0, 16.6, 17.1), (3.5, 16.0, 16.0)])
