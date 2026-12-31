@@ -121,13 +121,14 @@ def play(engine: BattleEngine, side: Side, action: Action | None) -> None:
 class Lookahead:
     """`horizon`: seconds that every option is played on. `most`: options per decision.
     `pause`: seconds that waiting means. Were it only until the next decision, waiting would
-    look good before every good move, for the bot would make it a moment later."""
+    look good before every good move, for the bot would make it a moment later. `guesses`:
+    orders of the enemy's cards that all options are tried against; their average counts."""
     name = "lookahead"
 
     def __init__(self, horizon: float = 6.0, most: int = 16,
                  rng: np.random.Generator | None = None, plays_on: str = "generic",
-                 pause: float = 1.0):
-        self.horizon, self.most, self.pause = horizon, most, pause
+                 pause: float = 1.0, guesses: int = 1):
+        self.horizon, self.most, self.pause, self.guesses = horizon, most, pause, guesses
         self.rng = rng if rng is not None else np.random.default_rng(0)
         self.bot = get_bot(plays_on)
 
@@ -160,13 +161,16 @@ class Lookahead:
         options = self.options(engine, side, place, also)
         if len(options) == 1:
             return {WAIT: 0.0}
-        start = engine.copy()
-        enemy = start.players[side.other]
-        cards = [*enemy.hand, *enemy._queue]
-        cards = [cards[i] for i in self.rng.permutation(len(cards))]
-        enemy.hand[:], enemy._queue[:] = cards[:HAND_SIZE], cards[HAND_SIZE:]
-        return {choice: self._try(start.copy(), side, action_of(engine, side, choice))
-                for choice in options}
+        total = dict.fromkeys(options, 0.0)
+        for _ in range(self.guesses):
+            start = engine.copy()
+            enemy = start.players[side.other]
+            cards = [*enemy.hand, *enemy._queue]
+            cards = [cards[i] for i in self.rng.permutation(len(cards))]
+            enemy.hand[:], enemy._queue[:] = cards[:HAND_SIZE], cards[HAND_SIZE:]
+            for choice in options:
+                total[choice] += self._try(start.copy(), side, action_of(engine, side, choice))
+        return {choice: value / self.guesses for choice, value in total.items()}
 
     def _try(self, engine: BattleEngine, side: Side, action: Action | None) -> float:
         play(engine, side, action)
