@@ -39,9 +39,10 @@ class PlayerState:
     def next_card(self) -> CardStats:
         return self._queue[0]
 
-    def regen(self, dt: float, double: bool) -> float:
-        """Advance elixir regen by dt seconds. Returns elixir leaked this tick."""
-        return self.gain((2.0 if double else 1.0) / self.regen_interval * dt)
+    def regen(self, dt: float, rate: float = 1.0) -> float:
+        """Advance elixir regen by dt seconds, `rate` times as fast as at the
+        start of a match. Returns elixir leaked this tick."""
+        return self.gain(rate / self.regen_interval * dt)
 
     def gain(self, amount: float) -> float:
         """Add elixir up to the cap. Returns what was too much for it."""

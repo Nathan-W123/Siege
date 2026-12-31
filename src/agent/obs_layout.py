@@ -311,7 +311,12 @@ def _tower_alive(engine: BattleEngine, side: Side, kind: str) -> float:
 
 
 def _time_remaining_frac(engine: BattleEngine) -> float:
-    return max(0.0, engine.regulation - engine.time) / max(engine.regulation, 1.0)
+    """The share left of regulation or, once that is over, of overtime."""
+    end, length = engine.regulation, engine.regulation
+    if engine.time >= end:
+        length = engine.arena.overtime
+        end += length
+    return max(0.0, end - engine.time) / max(length, 1.0)
 
 
 def _princess_fraction(engine: BattleEngine, side: Side) -> float:
@@ -328,7 +333,7 @@ def _hand_scalars(engine: BattleEngine, side: Side) -> list[float]:
 
 def _clock_scalars(engine: BattleEngine, side: Side) -> list[float]:
     return [_time_remaining_frac(engine),
-            float(engine.double_elixir), float(engine.overtime),
+            float(engine.elixir_rate - 1), float(engine.overtime),
             float(_king(engine, side).activated),
             float(_king(engine, side.other).activated)]
 
@@ -344,7 +349,7 @@ def _tower_alive_scalars(engine: BattleEngine, side: Side) -> list[float]:
 def _encode_scalars_full(engine: BattleEngine, side: Side) -> np.ndarray:
     """``(SCALAR_DIM,)`` float32:
     [own_elixir, opp_elixir, cost_0..3, affordable_0..3, time_remaining,
-     double_elixir, overtime, own_king_activated, enemy_king_activated,
+     elixir_rate - 1, overtime, own_king_activated, enemy_king_activated,
      own_princess_count/2, enemy_princess_count/2]
 
     Includes the opponent's exact elixir count, which is only meaningful for
@@ -365,7 +370,7 @@ def _encode_scalars_full(engine: BattleEngine, side: Side) -> np.ndarray:
 def _encode_scalars_human(engine: BattleEngine, side: Side) -> np.ndarray:
     """``(HUMAN_SCALAR_DIM,)`` float32 — `full` minus the opponent-elixir
     leak, plus the per-tower alive flags `restricted` carries:
-    [own_elixir, cost_0..3, affordable_0..3, time_remaining, double_elixir,
+    [own_elixir, cost_0..3, affordable_0..3, time_remaining, elixir_rate - 1,
      overtime, own_king_activated, enemy_king_activated,
      own_princess_count/2, enemy_princess_count/2,
      own_princess_left_alive, own_princess_right_alive,
@@ -388,7 +393,7 @@ def _encode_scalars_human(engine: BattleEngine, side: Side) -> np.ndarray:
 def _encode_scalars_restricted(engine: BattleEngine, side: Side) -> np.ndarray:
     """``(RESTRICTED_SCALAR_DIM,)`` float32, using only information honestly
     observable in a live match (no opponent elixir, no aggregate tower-HP):
-    [own_elixir, cost_0..3, affordable_0..3, time_remaining, double_elixir,
+    [own_elixir, cost_0..3, affordable_0..3, time_remaining, elixir_rate - 1,
      overtime, own_king_activated, enemy_king_activated,
      own_princess_left_alive, own_princess_right_alive,
      enemy_princess_left_alive, enemy_princess_right_alive]

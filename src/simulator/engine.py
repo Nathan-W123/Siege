@@ -99,6 +99,13 @@ class BattleEngine:
         return self.time >= self.regulation and self.result == MatchResult.ONGOING
 
     @property
+    def elixir_rate(self) -> int:
+        """1, 2 or 3 times the elixir of the first minutes."""
+        if self.time >= self.regulation + self.arena.triple_overtime:
+            return 3
+        return 2 if self.double_elixir else 1
+
+    @property
     def double_elixir(self) -> bool:
         return self.time >= self.arena.double_time or self.time >= self.regulation
 
@@ -247,7 +254,7 @@ class BattleEngine:
 
         # 1. Elixir
         for side, p in self.players.items():
-            leak = p.regen(dt, self.double_elixir)
+            leak = p.regen(dt, self.elixir_rate)
             if leak > 0:
                 events.append({"type": "leak", "side": side, "amount": leak})
 

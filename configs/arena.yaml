@@ -28,11 +28,12 @@ towers:
 elixir:
   start: 5.0
   max: 10.0
-  regen_interval: 2.8       # seconds per elixir in regulation
-  double_time: 120.0        # double regen from here on (and all of overtime)
+  regen_interval: 2.8       # seconds per elixir at first
+  double_time: 120.0        # twice as fast from here on, also in overtime
+  triple_overtime: 60.0     # three times as fast once overtime has run this long
 
 clock:
   dt: 0.1                   # engine tick in seconds
   regulation: 180.0
-  overtime: 60.0
+  overtime: 120.0
   tiebreaker: lowest_tower_hp  # lowest_tower_hp | draw

@@ -255,6 +255,7 @@ class ArenaConfig:
     elixir_max: float
     elixir_regen_interval: float
     double_time: float
+    triple_overtime: float
     dt: float
     regulation: float
     overtime: float
@@ -283,6 +284,7 @@ def load_arena(path: Path | None = None) -> ArenaConfig:
         elixir_max=float(e["max"]),
         elixir_regen_interval=float(e["regen_interval"]),
         double_time=float(e["double_time"]),
+        triple_overtime=float(e["triple_overtime"]),
         dt=float(c["dt"]),
         regulation=float(c["regulation"]),
         overtime=float(c["overtime"]),

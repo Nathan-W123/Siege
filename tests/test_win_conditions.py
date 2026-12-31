@@ -59,6 +59,20 @@ def test_tie_at_regulation_goes_to_overtime(cards, arena):
     assert eng.double_elixir
 
 
+def test_overtime_lasts_two_minutes_the_second_at_triple_elixir(cards, arena):
+    """Supercell's elixir page: x1, x1, x2 and, in overtime, x2, x3."""
+    eng = make_engine(cards, arena)
+    rates = []
+    for minute in range(5):
+        eng.time = minute * 60.0 + 30.0
+        eng.players[Side.BOTTOM].elixir = 0.0
+        eng.tick()
+        assert eng.result == MatchResult.ONGOING
+        rates.append(round(eng.players[Side.BOTTOM].elixir * arena.elixir_regen_interval
+                           / arena.dt))
+    assert rates == [1, 1, 2, 2, 3]
+
+
 def test_overtime_first_tower_fall_wins(cards, arena):
     eng = make_engine(cards, arena)
     eng.time = eng.regulation + 5.0

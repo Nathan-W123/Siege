@@ -128,6 +128,17 @@ def test_full_tier_does_react_to_opponent_elixir(cards, arena):
 # ------------------------------------------------------------- tower scalars
 
 
+@pytest.mark.parametrize("tier,first", [(TIER_FULL, 10), (TIER_HUMAN, 9), (TIER_RESTRICTED, 9)])
+def test_the_clock_tells_the_elixir_rate_and_what_is_left_of_overtime(cards, arena, tier, first):
+    engine = make_engine(cards, arena)
+    seen = []
+    for t in (0.0, 135.0, 180.0, 270.0, 400.0):
+        engine.time = t
+        seen.append(encode_scalars(engine, Side.BOTTOM, tier)[first:first + 3].tolist())
+    assert seen == [[1.0, 0.0, 0.0], [0.25, 1.0, 0.0], [1.0, 1.0, 1.0], [0.25, 2.0, 1.0],
+                    [0.0, 2.0, 1.0]]
+
+
 def test_restricted_per_tower_alive_booleans(cards, arena):
     engine = make_engine(cards, arena)
     for t in engine.towers:
@@ -135,7 +146,7 @@ def test_restricted_per_tower_alive_booleans(cards, arena):
             t.hp = 0.0
 
     vector = encode_scalars(engine, Side.BOTTOM, TIER_RESTRICTED)
-    # Layout: [elixir, cost x4, afford x4, time, double_elixir, overtime,
+    # Layout: [elixir, cost x4, afford x4, time, elixir rate - 1, overtime,
     #          own_king_act, enemy_king_act,
     #          own_left, own_right, enemy_left, enemy_right]
     own_left, own_right, enemy_left, enemy_right = vector[-4:]
