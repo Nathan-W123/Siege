@@ -75,3 +75,12 @@ def test_bots_send_the_log_from_their_own_ground(cards, arena, side):
     for _ in range(20):
         engine.tick()
     assert not engine.units_of(side.other)
+
+
+def test_the_fallback_defender_counts_every_shot_of_an_attack(cards, arena):
+    """The table has the damage of one pellet, and a Hunter fires ten."""
+    engine = make_engine(cards, arena)
+    player = engine.players[Side.BOTTOM]
+    force_hand(player, cards, ["musketeer", "hunter", "zap", "fireball"])
+    player.elixir = 10.0
+    assert generic_counter(spawn_unit(engine, cards["prince"], Side.TOP, 9.0, 12.0), player) == 1

@@ -39,7 +39,8 @@ def generic_counter(threat, player) -> int | None:
             continue  # it would only come up long after the attack
         if threat.flying and c.targets not in (TargetType.AIR, TargetType.BOTH):
             continue
-        dps = c.damage * c.count / max(c.hit_speed, 0.1)
+        hits = c.sparks or c.shots * c.targets_at_once      # up close they all land
+        dps = hits * c.damage * c.count / max(c.hit_speed, 0.1)
         score = dps + 0.3 * c.hp * c.count
         if threat.stats.count >= 3 and (c.splash_radius > 0 or c.count >= 3):
             score *= 1.8
