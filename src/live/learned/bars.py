@@ -25,14 +25,22 @@ from src.live.learned.unitnet import HALF_W, Found
 # The game draws unit bars in three lengths (inside the outline). Undamaged
 # units have a level badge but no bar.
 UNIT_LENGTHS = (9, 17, 25)
-BADGE, RIGHT_EDGE = 9.0, 1.5    # px from a good box's ends to the inside of the bar
+# From a good box's ends to the inside of the bar, in px. The level badge on the
+# left is part of most boxes; a box as low as this holds the bar alone.
+BADGE, NO_BADGE, RIGHT_EDGE = 9.0, 1.0, 1.5
+LOW_BOX = 6.7
 MIN_UNIT_SCORE = 0.5
+# A strip of a single colour, as dark or as blue or red as a bar, can be anything:
+# a shadow, a carpet. So a bar this close to empty or to full counts only when its
+# level badge is seen.
+ONE_COLOUR, SURE_BADGE = 0.05, 0.8
 
 # Tower bars, inside the outline: princess tower, king tower.
 TOWER_LENGTH = {False: 35, True: 49}
-# A clean bar scores 2.6. Rubble and decoration reach 1.56, and 1.71 around kings.
-MIN_TOWER_SCORE = {False: 1.62, True: 1.75}
-MIN_TOWER_BOX = 35.0            # px; no tower bar box is narrower
+# Clean bars score 2.8 (princess) and 2.6 (king); rubble, carpets and effects
+# reached 1.77 and 1.71.
+MIN_TOWER_SCORE = {False: 1.82, True: 1.75}
+MIN_TOWER_BOX = 40.5            # px; tower bar boxes are wider, unit bar boxes narrower
 
 # Where a bar's middle lies from the top middle of its unit's box, in heights of
 # a bar box (18 px on a full-size picture). In labelled matches it is centred to
@@ -65,8 +73,9 @@ def bar_fill(picture: np.ndarray, box: tuple[float, float, float, float],
         king = (x1 - x0) > 1.6 * TOWER_LENGTH[False]
         tower = fit_tower_bar(picture, tower_bar_middle((x0, y0, x1, y1), hostile, king),
                               hostile, king)
-        if tower.score >= MIN_TOWER_SCORE[king]:
-            return tower.fill
+        health = tower_health(tower, king)
+        if health is not None:
+            return health
     fit = fit_unit_bar(picture, (x0, y0, x1, y1), hostile)
     return fit.fill if fit is not None and fit.score >= MIN_UNIT_SCORE else None
 
@@ -102,7 +111,7 @@ def _match(cost: np.ndarray, limit: float) -> list[int | None]:
         unit = waiting.pop()
         gain = limit - cost[unit] - price
         bar = int(gain.argmax())
-        if gain[bar] <= 0:
+        if not gain[bar] > 0:           # also when it is not a number
             continue
         second = np.delete(gain, bar).max(initial=0.0)
         price[bar] += gain[bar] - second + 0.01
@@ -152,26 +161,29 @@ def _sums(values: np.ndarray) -> np.ndarray:
 
 def fit_unit_bar(picture: np.ndarray, box: tuple[float, float, float, float],
                  hostile: bool) -> BarFit | None:
-    """`box` in half-size pixels. The score is about 1 for a clean bar."""
+    """`box` in half-size pixels. The score is about 1 for a clean bar.
+
+    Only two rows are read, wherever they fit best: in many videos no more than
+    two are free of the dark outline."""
     x0, y0, x1, y1 = box
+    badge = BADGE if y1 - y0 > LOW_BOX else NO_BADGE
     middle = (y0 + y1) / 2
-    left, top = int(np.floor(x0)) - 6, int(np.floor(middle)) - 8
-    view = half_crop(picture, left, top, int(np.ceil(x1)) + 8, int(np.ceil(middle)) + 10)
+    left, top = int(np.floor(x0)) - 13, int(np.floor(middle)) - 9
+    view = half_crop(picture, left, top, int(np.ceil(x1)) + 8, int(np.ceil(middle)) + 11)
     width = view.shape[1]
-    rows = np.arange(2, len(view) - 5)          # first of the three rows inside the bar
-    rows = rows[np.abs(rows + 1.5 + top - middle - 0.3) <= 3.0]
-    inside = (view[rows] + view[rows + 1] + view[rows + 2]) / 3
-    full, empty = _unit_evidence(view, rows, inside, hostile)
+    rows = np.arange(3, len(view) - 6)          # first of the two rows inside the bar
+    rows = rows[np.abs(rows + 1 + top - middle - 0.3) <= 3.0]
+    inside = (view[rows] + view[rows + 1]) / 2
+    level = _red_level(view[6:15, 10 + int(badge):-8])
+    full, empty = _unit_evidence(view, rows, inside, hostile, level)
     full_sums = _sums(full)
     gain = full_sums - _sums(empty)
-    # more fill just left of the start means the bar really starts further left
-    near = np.max([np.roll(full, 1, 0), full, np.roll(full, -1, 0)], axis=0).clip(0)
-    near_sums = _sums(near)
     closing = _closing_line(inside)
+    level_badge = _level_badge(view, rows)
 
     best: tuple[float, float, int, int, int, int] | None = None
     for length in UNIT_LENGTHS:
-        starts = np.arange(max(0, int(x0) - 3 - left), min(width - length, int(x0) + 18 - left) + 1)
+        starts = np.arange(int(x0) - 3 - left, min(width - length, int(x0) + 18 - left) + 1)
         ends = starts + length
         ok = (ends + left >= x1 - 11) & (ends + left <= x1 + 4)
         starts, ends = starts[ok], ends[ok]
@@ -182,11 +194,10 @@ def fit_unit_bar(picture: np.ndarray, box: tuple[float, float, float, float],
         options[..., 0] -= 2.5                  # an all but dead unit is rare
         split = options.argmax(-1)
         value = options.max(-1) - full_sums[:, starts] + (full_sums - gain)[:, ends]
-        off = (starts + ends) / 2 + left - (x0 + BADGE + x1 - RIGHT_EDGE) / 2
-        stretch = length + BADGE + RIGHT_EDGE - (x1 - x0)
-        total = (value + 3.0 * closing[:, ends]
-                 - 1.2 * (near_sums[:, starts] - near_sums[:, np.maximum(starts - 3, 0)])
-                 - 0.06 * off ** 2 - 0.08 * stretch ** 2)
+        off = (starts + ends) / 2 + left - (x0 + badge + x1 - RIGHT_EDGE) / 2
+        stretch = length + badge + RIGHT_EDGE - (x1 - x0)
+        total = (value + 5.0 * closing[:, ends] + 6.0 * level_badge[:, starts]
+                 - 0.06 * off ** 2 - 0.04 * stretch ** 2)
         row, i = np.unravel_index(int(total.argmax()), total.shape)
         if best is None or total[row, i] > best[0]:
             best = (float(total[row, i]), float(value[row, i]) / length, int(starts[i]), length,
@@ -195,34 +206,56 @@ def fit_unit_bar(picture: np.ndarray, box: tuple[float, float, float, float],
         return None
     _, score, start, length, split_at, row = best
     fill = _unit_fill_end(inside[row, start:start + length], split_at, hostile) / length
+    if not ONE_COLOUR <= fill <= 1 - ONE_COLOUR and level_badge[row, start] < SURE_BADGE:
+        score = 0.0
     return BarFit(score, min(1.0, fill), start + left, start + length + left, int(rows[row]) + top)
 
 
-def _unit_evidence(view: np.ndarray, rows: np.ndarray, inside: np.ndarray,
-                   hostile: bool) -> tuple[np.ndarray, np.ndarray]:
+def _unit_evidence(view: np.ndarray, rows: np.ndarray, inside: np.ndarray, hostile: bool,
+                   level: tuple[float, float]) -> tuple[np.ndarray, np.ndarray]:
     """How much every place looks like the full and like the empty part, -1..1."""
-    level = _red_level(view[5:14, 12:-8])
     colour = _fill_colour(view, hostile, level)
-    around = np.maximum(colour[rows - 1], colour[rows + 3])
     bright, dark = view.max(-1), view.min(-1)
-    # the dark outline above and below tells a white flash from white ground
-    outline = (ramp(inside.min(-1) - dark[rows - 1], 5, 35)
-               + ramp(inside.min(-1) - dark[rows + 3], 5, 35)) / 2
-    solid = _fill_colour(inside, hostile, level)
-    full = np.maximum(solid * (1 - 0.35 * around),
-                      _flash_colour(inside, hostile) * (0.3 + 0.7 * outline))
-
     value = inside.max(-1)
-    above, below = bright[rows - 2], bright[rows + 4]
+    solid = _fill_colour(inside, hostile, level)
+    # the dark outline tells the bar from ground of the same colour; white ground
+    # is so common that a white flash needs a line on both sides
+    lines = _outline(value, bright, rows, *((-10, 20) if hostile else (0, 40))).mean(0)
+    white_lines = _outline(inside.min(-1), dark, rows, 5, 35).min(0)
+    full = np.maximum(solid * (0.4 + 0.6 * lines),
+                      _flash_colour(inside, hostile) * (0.4 + 0.6 * white_lines))
+
+    above = np.maximum(bright[rows - 2], bright[rows - 3])
+    below = np.maximum(bright[rows + 3], bright[rows + 4])
     limit = 120 + 0.2 * np.clip(np.maximum(above, below) - 150, 0, None)
     contrast = (ramp(above - value, -5, 20) + ramp(below - value, -5, 20)) / 2
-    empty = (ramp(limit + 35 - value, 0, 35) * (0.25 + 0.75 * contrast)
-             * (0.8 + 0.2 * _empty_tint(inside, hostile)))
+    empty = ramp(limit + 35 - value, 0, 35) * (0.25 + 0.75 * contrast)
     if hostile:
         empty = empty * (1 - solid)
+    # a dark row next to a bright one is the outline along the fill
+    empty = empty * (1 - ramp(np.abs(bright[rows] - bright[rows + 1]), 40, 70))
     # fill right above or below means this row runs beside the bar, not in it
-    beside = np.maximum(around, np.maximum(colour[rows - 2], colour[rows + 4]))
+    beside = np.max([colour[rows + i] for i in (-2, -1, 2, 3)], axis=0)
     return 2.4 * full - 1, 2.0 * empty - 1 - beside
+
+
+def _outline(inside: np.ndarray, view: np.ndarray, rows: np.ndarray, low: float,
+             high: float) -> np.ndarray:
+    """1 where a darker line runs close above, and the same for close below."""
+    above = np.minimum(view[rows - 1], view[rows - 2])
+    below = np.minimum(view[rows + 2], view[rows + 3])
+    return np.stack([ramp(inside - above, low, high), ramp(inside - below, low, high)])
+
+
+def _level_badge(view: np.ndarray, rows: np.ndarray) -> np.ndarray:
+    """1 for every column with a level badge in the 8 px before it, else less.
+    The digits make the colour jump from pixel to pixel, also in the rows above
+    and below the two that are read. Each jump is capped, so that a single sharp
+    edge is no badge."""
+    jumps = _sums(np.minimum(np.abs(np.diff(view, axis=1)).max(-1), 60))
+    mean = np.zeros_like(jumps)
+    mean[:, 8:] = (jumps[:, 6:-2] - jumps[:, :-8]) / 6
+    return ramp(np.min([mean[rows + i] for i in (-1, 0, 1, 2)], axis=0), 10, 30)
 
 
 def _red_level(rgb: np.ndarray) -> tuple[float, float]:
@@ -242,7 +275,8 @@ def _fill_colour(rgb: np.ndarray, hostile: bool, level: tuple[float, float]) -> 
         red, strength = level
         return (ramp(r - g, 0.55 * strength, 0.82 * strength) * ramp(r, 0.70 * red, 0.88 * red)
                 * ramp(b - g, -30, -5) * ramp(-g, -100, -75))
-    return ramp(b - r, 45, 80) * ramp(g, 125, 155) * ramp(b, 170, 205)
+    # in some videos it is as pale as (150, 180, 215); more red than that is ice
+    return ramp(b - r, 35, 65) * ramp(g, 115, 145) * ramp(b, 150, 185) * ramp(-r, -190, -165)
 
 
 def _flash_colour(rgb: np.ndarray, hostile: bool) -> np.ndarray:
@@ -250,12 +284,6 @@ def _flash_colour(rgb: np.ndarray, hostile: bool) -> np.ndarray:
     if hostile:
         return ramp(r, 175, 210) * ramp(g, 75, 100) * ramp(b - g, -25, 0)
     return ramp(g, 165, 200) * ramp(b, 180, 210) * ramp(rgb.min(-1), 130, 170) * ramp(b - r, -25, 0)
-
-
-def _empty_tint(rgb: np.ndarray, hostile: bool) -> np.ndarray:
-    """The empty part is a very dark red (theirs) or blue (ours)."""
-    r, g, b = _split(rgb)
-    return ramp(r - g, 5, 30) * ramp(b - g, -65, -30) if hostile else ramp(b - r, -15, 10)
 
 
 def _closing_line(inside: np.ndarray) -> np.ndarray:
@@ -304,7 +332,7 @@ def fit_tower_bar(picture: np.ndarray, middle: tuple[float, float], hostile: boo
     the top edge of their bars, over the lower part of ours. So theirs is read
     from the rows below the number and ours from the top. (In the older style
     the digits cover our whole bar; there white pixels simply count little.)
-    `MIN_TOWER_SCORE` says which scores can be trusted.
+    `tower_health` says which fits can be trusted.
     """
     length = TOWER_LENGTH[king]
     left = int(round(middle[0] - length / 2)) - reach[0] - 12
@@ -330,14 +358,25 @@ def fit_tower_bar(picture: np.ndarray, middle: tuple[float, float], hostile: boo
     badge = _badge(view, rows, starts, hostile)
     digits = _digits(view, rows, starts, ends if king else starts + 14, hostile)
     off = starts + left + length / 2 - middle[0]
-    score = agree + 0.8 * badge + 0.5 * edge + 0.3 * digits - 0.002 * off ** 2
+    # a carpet can look like a bar, but it has no number; the number of their king
+    # is often cut off by the edge of the view
+    score = agree + 0.8 * badge + 0.5 * edge + (0.3 if king else 0.5) * digits - 0.002 * off ** 2
     score = np.where(badge < 0.1, 0.0, score)
+    if king:
+        # The dark gap above its gold frame looks like an empty bar. A real one is
+        # never seen: when a king has no health left the match is over.
+        score = np.where(split < 2, 0.0, score)
 
     row, i = np.unravel_index(int(score.argmax()), score.shape)
     start = int(starts[i])
     fill = _tower_fill_end(brightness[row, start:start + length + 1], int(split[row, i]), hostile)
     return BarFit(float(score[row, i]), min(1.0, fill / length), start + left,
                   start + length + left, int(rows[row]) + top)
+
+
+def tower_health(fit: BarFit, king: bool) -> float | None:
+    """The health that a fit stands for, or None if it is too poor to be a bar."""
+    return fit.fill if fit.score >= MIN_TOWER_SCORE[king] else None
 
 
 def _tower_evidence(inside: np.ndarray, first_row: np.ndarray, hostile: bool,
