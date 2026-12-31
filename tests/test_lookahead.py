@@ -94,7 +94,7 @@ def test_it_does_not_spend_the_elixir_of_a_spell_that_takes_a_tower(cards, arena
     engine.players[side].hand[:] = [cards[n] for n in ("fireball", "knight", "archers", "giant")]
     tower = next(t for t in engine.towers_of(side.other) if t.kind == "princess_left")
     tower.hp = 40.0
-    scores = Lookahead(most=40).scores(engine, side)
+    scores = Lookahead(horizon=6.0, most=40).scores(engine, side)   # in 12 s it can do both
     finish = (1, cell_at(engine, side, tower.x, tower.y))
     # Waiting is as good: a moment later it can still do it.
     assert scores[finish] == pytest.approx(max(scores.values()), abs=0.1)

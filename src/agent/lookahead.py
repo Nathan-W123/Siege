@@ -3,14 +3,13 @@
 For every card that it can pay for and a handful of useful places it plays a copy of the match
 on for some seconds, with a scripted bot for both sides, and takes what leaves it best off. It
 needs no trained policy, and it wins nearly every match against the bot that it plays on with.
-One decision takes less than a tenth of a second.
+One decision takes about a tenth of a second.
 
 `learn.py` takes its examples from it. There it sees the exact board and the enemy's elixir.
 Live play tries the policy's move out with it (`look_ahead` in configs/live_play.yaml), on what
-the screen shows and with a guess for that elixir, and looks farther ahead. The enemy's cards
-are always shuffled first, so that no decision rests on a hand nobody can know. `search.py` is
-its counterpart for the simulator only: that one tries out what a policy finds likeliest, and
-lets policies play on.
+the screen shows and with a guess for that elixir. The enemy's cards are always shuffled first,
+so that no decision rests on a hand nobody can know. `search.py` is its counterpart for the
+simulator only: that one tries out what a policy finds likeliest, and lets policies play on.
 """
 from __future__ import annotations
 
@@ -122,14 +121,15 @@ def play(engine: BattleEngine, side: Side, action: Action | None) -> None:
 
 
 class Lookahead:
-    """`horizon`: seconds that every option is played on. `most`: options per decision.
+    """`horizon`: seconds that every option is played on. With 6 it chose clearly worse moves,
+    judged by how well they had come out after 15; with 15 no better. `most`: options per decision.
     `pause`: seconds that waiting means. Were it only until the next decision, waiting would
     look good before every good move, for the bot would make it a moment later. `guesses`:
     orders of the enemy's cards that all options are tried against; their average counts.
     `seconds`: no further guess is begun that would take a decision longer than this."""
     name = "lookahead"
 
-    def __init__(self, horizon: float = 6.0, most: int = 16,
+    def __init__(self, horizon: float = 12.0, most: int = 16,
                  rng: np.random.Generator | None = None, plays_on: str = "generic",
                  pause: float = 1.0, guesses: int = 1, seconds: float = math.inf):
         self.horizon, self.most, self.pause = horizon, most, pause

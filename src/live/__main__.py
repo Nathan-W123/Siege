@@ -338,9 +338,8 @@ def _build_driver(config, log):
     arena = scale_arena(load_arena(), levels)
 
     deck = config.eight_cards()
-    # With what the reader sees, looking 12 seconds ahead chose better moves than the
-    # teacher's 6. How often it guesses the enemy's hand depends on how fast this computer is.
-    look = Lookahead(horizon=12.0, guesses=4, seconds=0.3) if config.look_ahead else None
+    # How many hands of the enemy it guesses depends on how fast this computer is.
+    look = Lookahead(guesses=4, seconds=0.3) if config.look_ahead else None
     driver = PolicyDriver(net, card_names, cards, arena, deck, lookahead=look)
     log(f"Policy driving live play with deck: {', '.join(deck)}")
     if config.look_ahead:
