@@ -61,7 +61,8 @@ def test_spell_delay_and_tower_multiplier(cards, arena):
     eng = make_engine(cards, arena, deck=[fb] * 8)
     tower = next(t for t in eng.towers if t.side == Side.TOP and t.kind == "princess_left")
     eng.play_card(Side.BOTTOM, 0, tower.x, tower.y)
-    flight = math.dist(arena.king_pos, (tower.x, tower.y)) / fb.flight_speed
+    speed = fb.flight_speed * arena.walking_speed
+    flight = math.dist(arena.king_pos, (tower.x, tower.y)) / speed
     for _ in range(int(flight / arena.dt)):
         eng.tick()
     assert tower.hp == tower.stats.hp  # not resolved yet

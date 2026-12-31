@@ -236,6 +236,39 @@ def test_two_that_ignore_each_other_pass_on_a_bridge(cards, arena, mine, theirs)
 
 
 @pytest.mark.parametrize("side", list(Side))
+@pytest.mark.parametrize("in_the_way", ["knight", "goblins", "skeleton_army"])
+@pytest.mark.parametrize("name", ["golem", "giant", "royal_giant", "battle_ram"])
+def test_a_cheap_troop_on_the_bridge_does_not_stop_a_tank(cards, arena, name, in_the_way, side):
+    """It never fights whoever stands in its way, so it waited there until it fell."""
+    def seconds_to_cross(*defenders):
+        eng = kings_only(make_engine(cards, arena))
+        def own(y):
+            return y if side == Side.BOTTOM else arena.height - y
+        tank = eng.spawn_units(cards[name], side, BRIDGE, own(10.0))[0]
+        tank.hp = 1e9
+        for other in defenders:
+            eng.spawn_units(cards[other], side.other, BRIDGE, own(17.0))
+        while own(tank.y) < 19.0:
+            assert eng.time < 20.0
+            eng.tick()
+        return eng.time
+
+    assert seconds_to_cross(in_the_way) <= seconds_to_cross() + 0.5
+
+
+@pytest.mark.parametrize("building", ["cannon", "bomb_tower", "tombstone"])
+@pytest.mark.parametrize("name", ["goblins", "barbarians", "giant"])
+def test_nobody_is_held_by_an_own_building_beside_the_bridge(cards, arena, name, building):
+    for x in (2.0, 2.5, 3.0, 3.5, 4.5):
+        eng = kings_only(make_engine(cards, arena))
+        eng.spawn_units(cards[building], Side.BOTTOM, x, 14.0)
+        walkers = eng.spawn_units(cards[name], Side.BOTTOM, x, 11.5)
+        for _ in range(120):  # 12s
+            eng.tick()
+        assert min(u.y for u in walkers) > arena.river_y_max
+
+
+@pytest.mark.parametrize("side", list(Side))
 @pytest.mark.parametrize("bridge", [3.5, 14.5])
 def test_a_swarm_squeezes_over_a_bridge(cards, arena, side, bridge):
     """Everybody made for the middle of the bridge and waited for the others there: a

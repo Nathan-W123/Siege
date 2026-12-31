@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 from src.simulator.cards import ArenaConfig
+from src.simulator.constants import Side
 from src.simulator.entities import Unit
 
 
@@ -79,7 +80,7 @@ _SIDESTEP_ANGLES = (0.6, -0.6, 1.2, -1.2, 1.6, -1.6)
 
 
 def avoid_obstacle(unit: Unit, nx: float, ny: float, all_units: list[Unit],
-                   arena: ArenaConfig) -> tuple[float, float]:
+                   arena: ArenaConfig) -> tuple[float, float] | None:
     """Steer around a blocking body instead of standing still against it.
 
     Straight-line movement plus reject-on-overlap means a unit that walks
@@ -91,8 +92,8 @@ def avoid_obstacle(unit: Unit, nx: float, ny: float, all_units: list[Unit],
 
     A cheap fix rather than a full navmesh: try the direct step, then a few
     rotations of the step vector, and take the first that is clear. That
-    recovers "walk around it" behaviour without a pathfinder, and if
-    everything is blocked the unit holds position exactly as before.
+    recovers "walk around it" behaviour without a pathfinder. None if
+    everything is blocked: the unit stays where it is.
     """
     from src.simulator import collision
 
@@ -103,15 +104,16 @@ def avoid_obstacle(unit: Unit, nx: float, ny: float, all_units: list[Unit],
     if step < 1e-9:
         return nx, ny
     base = math.atan2(dy, dx)
+    turn = 1 if unit.side == Side.BOTTOM else -1    # both sides seen from their own king
     for offset in _SIDESTEP_ANGLES:
-        angle = base + offset
+        angle = base + turn * offset
         cx = min(max(unit.x + math.cos(angle) * step, 0.0), arena.width - 0.01)
         cy = min(max(unit.y + math.sin(angle) * step, 0.0), arena.height - 0.01)
         if _in_the_water(unit, cx, cy, arena):
             continue
         if not collision.blocked(unit, cx, cy, all_units):
             return cx, cy
-    return nx, ny
+    return None
 
 
 def _in_the_water(unit: Unit, x: float, y: float, arena: ArenaConfig) -> bool:

@@ -438,7 +438,7 @@ def test_steering_holds_position_when_every_way_is_blocked(cards, arena):
         spawn_unit(eng, dummy_stats(name=f"wall{dx}{dy}"), Side.BOTTOM,
                    9.0 + dx, 8.0 + dy)
     direct = movement.next_position(walker, 9.0, 12.0, arena.dt)
-    assert movement.avoid_obstacle(walker, *direct, eng.units, arena) == direct
+    assert movement.avoid_obstacle(walker, *direct, eng.units, arena) is None
 
 
 def test_ground_sidesteps_never_enter_the_water(cards, arena):

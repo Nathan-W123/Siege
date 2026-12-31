@@ -3,6 +3,7 @@
 """
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 import pytest
@@ -133,10 +134,10 @@ def test_an_earthquake_shakes_buildings_hardest(quiet, cards):
                                          ("giant_snowball", 800), ("goblin_barrel", 400)])
 @pytest.mark.parametrize("x, y", [(3.5, 25.5), (9.0, 8.0)])
 def test_a_spell_flies_from_the_king_tower(quiet, cards, arena, side, name, speed, x, y):
-    """At the speed of the card table, in tiles a minute."""
+    """At the speed of the card table, by the measure that fits walking troops."""
     spell = cast(quiet, name, x, y, side)
     way = dist(*arena.king_pos, x, y)
-    assert spell.resolve_at == pytest.approx(way / (speed / 60), abs=0.001)
+    assert spell.resolve_at == pytest.approx(way / (speed / 60 * 1.17), abs=0.001)
 
 
 def test_both_players_see_a_spell_on_its_way(quiet, cards, arena):
@@ -147,7 +148,7 @@ def test_both_players_see_a_spell_on_its_way(quiet, cards, arena):
         mine, theirs = (encode_spatial(quiet, side) for side in Side)
         seen.append((mine[SPELL_CHANNELS[0]].max() > 0, theirs[SPELL_CHANNELS[1]].max() > 0))
     way = dist(*arena.king_pos, 3.5, 25.5)
-    ticks = round(way / (350 / 60) / arena.dt)
+    ticks = math.ceil(way / (350 / 60 * 1.17) / arena.dt)
     assert seen == [(True, True)] * ticks + [(False, False)] * (len(seen) - ticks)
 
 

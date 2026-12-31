@@ -37,7 +37,9 @@ towers:
 walking:
   # Tiles per second that a troop of `speed: 1.0` covers. The game's table says 60 for it
   # and gives no unit. On recordings of real matches it is 1.17 (324 walks in 16 matches
-  # from 2021 to 2024).
+  # from 2021 to 2024). Thrown spells fly by the same measure: 43 Fireballs were 1.20 times
+  # as fast as their number in the table / 60, four Goblin Barrels 1.18 times. The Log is
+  # not: it rolls at 1.0 times its number (71 rolls).
   tiles_per_second: 1.17
 
 elixir:

@@ -167,8 +167,11 @@ well as the answer to it.
   the side on which he comes, and friends squeeze past one who stands and fights or has farther
   to go (`collision.SQUEEZE`). In 24 matches between bots with the bodies of the table, a troop
   stood still for 5 s or longer 4 times instead of 33.
-- Two troops that go only for buildings pass each other. Two Hog Riders that met on a bridge
-  stood there until the match was over.
+- A troop that goes only for buildings walks on through enemy troops, and nobody is stopped by a
+  building of his own side. A Golem never fights who stands in his way, so one Knight on the
+  bridge held him there until he fell: he took 39 of a tower's 1,192 health instead of 608, a
+  Giant none instead of 397. On recordings such troops keep 0.84 of their pace (median of 46
+  pictures) with an enemy straight ahead.
 - Hog Rider, Royal Hogs, Ram Rider and both Princes jump the river (`jumps_river`). They used to
   walk to the nearest bridge, five tiles aside for a Hog Rider played in the middle.
 
@@ -292,13 +295,16 @@ Damage is given for the first level of the card.
 | Rage | own troops walk 35% faster and hit 35% harder within 5 tiles | walking, hitting and calling others at 135% within 3 tiles, for buildings and towers too; stays for up to 2 s on who leaves; 120 damage once |
 | Clone | 3.5 tiles | 3 tiles |
 
-**On the way.** Thrown spells fly from the king tower: Arrows 18.3 tiles a second, Snowball
-13.3, Fireball 10, Goblin Barrel 6.7, Rocket 5.8. A Rocket needs 4 s to the enemy's
-princess tower; it used to need 1 s. Both players see it at its target until it lands.
+**On the way.** Thrown spells fly from the king tower: Arrows 21 tiles a second, Snowball 16,
+Fireball 12, Goblin Barrel 7.8, Rocket 6.8. A Rocket needs 3.5 s to the enemy's princess
+tower; it used to need 1 s. Both players see it at its target until it lands. The table's
+speeds are those of walking troops times 1.17, as measured on recordings: 43 Fireballs flew at
+12.0 tiles a second (11.7 to 12.2) and four Goblin Barrels at 7.9.
 
 **Rolling.** The Log, Barbarian Barrel and Royal Delivery may only land where a troop may
 (`own_ground`). The first two then roll forward at 3.3 tiles a second, 3 s for The Log, and hit
-each enemy on the ground once, when they get to him. Who steps aside is not hit.
+each enemy on the ground once, when they get to him. Who steps aside is not hit. On recordings
+The Log does roll at that pace (71 rolls, 3.3 to 3.4 tiles a second), not 1.17 times as fast.
 
 **Push-back.** Rocket and Snowball throw troops 1.8 tiles away from their middle, Fireball and
 the Bowler 1, The Log 0.7. It ends a charge, an inferno's ramp and a strike under way (only
@@ -406,8 +412,8 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - A pushed or hooked troop is moved in one step and then stands still, instead of sliding. For
   that time it counts as frozen, also in what the networks see. Golem, Golemite, Giant Skeleton,
   Skeleton Barrel and Mega Knight throw nobody back (1 to 2 tiles in the game, as they fall or
-  land). Units do not push each other, so the last of a big swarm may wait behind the others at a
-  tower.
+  land). Units do not push each other aside by their mass: tanks walk through lighter ones, and the
+  last of a big swarm may wait behind the others at a tower.
 - Who walks into a Poison, an Earthquake or a Rage notices it up to half a second later. A unit
   has one slow at a time, the strongest.
 - A hidden Tesla can be hurt by every circle and spell. In the game only a few reach it.

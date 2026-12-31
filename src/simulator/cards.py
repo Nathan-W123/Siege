@@ -229,8 +229,8 @@ class CardStats:
     #                where a troop may be placed.
     #   roll_range   The Log, Barbarian Barrel: tiles they roll forward from
     #                there. They hit what they meet in their lane, never flyers.
-    #   flight_speed Fireball, Rocket, Arrows, Goblin Barrel: tiles a second on
-    #                the way from the king tower to where it lands.
+    #   flight_speed Fireball, Rocket, Arrows, Goblin Barrel: how fast it gets from
+    #                the king tower to where it lands, measured like `speed`.
     own_ground: bool = False
     roll_range: float = 0.0
     flight_speed: float = 0.0

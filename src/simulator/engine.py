@@ -12,7 +12,6 @@ import copy
 import numpy as np
 
 from src.simulator import (
-    collision,
     combat,
     heroes,
     mechanics,
@@ -207,7 +206,8 @@ class BattleEngine:
             king_x, king_y = self.arena.king_pos
             if side == Side.TOP:
                 king_x, king_y = self.mirror(king_x, king_y)
-            lands += targeting.dist(king_x, king_y, x, y) / card.flight_speed
+            lands += (targeting.dist(king_x, king_y, x, y)
+                      / (card.flight_speed * self.arena.walking_speed))
         zone_until = lands + spell_effects.RAGE_DURATION if card.name == "rage" else 0.0
         return PendingSpell(
             side=side, x=x, y=y, radius=card.spell_radius, damage=card.spell_damage,
@@ -359,16 +359,16 @@ class BattleEngine:
                     u, wx, wy, dt, extra_speed=(self.arena.walking_speed
                                                 * mechanics.charge_speed(u)
                                                 * mechanics.walk_pace(u, self.time)))
-                nx, ny = movement.avoid_obstacle(u, nx, ny, self.units, self.arena)
-                if collision.blocked(u, nx, ny, self.units):
+                step = movement.avoid_obstacle(u, nx, ny, self.units, self.arena)
+                if step is None:
                     # Body-blocked: a banked charge is lost, which is what
                     # makes a cheap blocker a real answer to a Prince.
                     mechanics.break_charge(u)
                 else:
-                    moved = targeting.dist(u.x, u.y, nx, ny)
-                    u.x, u.y = nx, ny
+                    moved = targeting.dist(u.x, u.y, *step)
+                    u.x, u.y = step
                     mechanics.advance_charge(u, moved)
-                    away = targeting.dist(nx, ny, tgt.x, tgt.y) - reach
+                    away = targeting.dist(u.x, u.y, tgt.x, tgt.y) - reach
             if away > 0:
                 short.append((u, tgt, reach))
         for u, tgt, reach in short:     # its target may have come the rest of the way

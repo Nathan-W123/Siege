@@ -30,10 +30,12 @@ who stands and fights, and past one who has farther to go to his own target, so 
 somebody can always go on. Without it a swarm got stuck for good where it had to
 squeeze onto a bridge, and nobody passed a friend who stood there and shot.
 
-Two enemies that both walk only to buildings (Hog Rider, Giant, Golem) pass
-through each other. In the game they push past one another. Here nobody pushes,
-and nobody would ever clear the way either: four Royal Hogs that met four others
-on a bridge stood there for the rest of the match.
+One that walks only to buildings (Hog Rider, Giant, Golem) goes through enemy
+troops. In the game it pushes them aside: on recordings such a troop keeps 0.84 of
+its pace with one straight ahead of it. Here nobody pushes, and nobody would ever
+clear the way either. It does not fight them, so one Knight on a bridge stopped a
+Golem for good. For the same reason nobody is stopped by a building of his own side:
+one at the bank beside a bridge left no way round it.
 """
 from __future__ import annotations
 
@@ -47,10 +49,6 @@ SQUEEZE = 0.64      # how near two friends come then: 0.8 of the distance they k
 def _lets_past(friend: Unit, mover: Unit) -> bool:
     return (friend.stats.speed > 0 and mover.way_left > 0
             and not 0 < friend.way_left <= mover.way_left)
-
-
-def _only_buildings(a: Unit, b: Unit) -> bool:
-    return a.stats.targets == b.stats.targets == TargetType.BUILDINGS_ONLY
 
 
 def blocked(mover: Unit, nx: float, ny: float, all_units: list[Unit]) -> bool:
@@ -68,6 +66,7 @@ def blocked(mover: Unit, nx: float, ny: float, all_units: list[Unit]) -> bool:
         return False
     mover_radius = mover.radius
     target_id = mover.target_id
+    goes_through = mover.stats.targets == TargetType.BUILDINGS_ONLY
     for other in all_units:
         if other is mover or other.hp <= 0 or other.flying:
             continue
@@ -83,9 +82,10 @@ def blocked(mover: Unit, nx: float, ny: float, all_units: list[Unit]) -> bool:
         gap = dx * dx + dy * dy
         if gap < reach * reach:
             if other.side == mover.side:
-                if gap >= SQUEEZE * reach * reach and _lets_past(other, mover):
+                if other.is_building or (
+                        gap >= SQUEEZE * reach * reach and _lets_past(other, mover)):
                     continue
-            elif _only_buildings(mover, other):
+            elif goes_through and not other.is_building:
                 continue
             # Two that overlap already (dropped on one spot) may still part.
             ox, oy = mover.x - other.x, mover.y - other.y
