@@ -109,6 +109,26 @@ def test_a_tower_strikes_what_comes_into_its_range(cards, arena, kind, seconds):
     assert seconds_to_a_hit(eng, bag) == pytest.approx(tower.stats.hit_speed, abs=0.01)
 
 
+# ---------------------------------------------------------------- the river
+
+
+@pytest.mark.parametrize("name,jumps", [
+    ("hog_rider", True), ("royal_hogs", True), ("royal_hogs_evo", True), ("ram_rider", True),
+    ("prince", True), ("dark_prince", True), ("giant", False), ("battle_ram", False)])
+def test_who_jumps_the_river_needs_no_bridge(cards, arena, name, jumps):
+    eng = kings_only(make_engine(cards, arena))
+    unit = spawn_unit(eng, cards[name], Side.BOTTOM, 9.0, 14.0)
+    crossed_at = []
+    while unit.y < arena.river_y_max:
+        assert eng.time < 20.0
+        eng.tick()
+        if arena.river_y_min < unit.y < arena.river_y_max:
+            crossed_at.append(unit.x)
+    on_a_bridge = [any(abs(x - b) <= arena.bridge_half_width for b in arena.bridge_xs)
+                   for x in crossed_at]
+    assert crossed_at and any(on_a_bridge) != jumps and all(on_a_bridge) != jumps
+
+
 # ---------------------------------------------------------------- buildings
 
 

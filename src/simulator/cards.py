@@ -67,6 +67,8 @@ class CardStats:
     #                 Skeleton death damage. A building also leaves them
     #                 when its time is up (Tombstone, Goblin Cage).
     #   deploy_anywhere  Miner/Goblin Drill tunnel past placement rules.
+    #   jumps_river   Hog Rider, Royal Hogs, Ram Rider and both Princes need
+    #                 no bridge.
     #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
     #                 first hit.
     #   hit_stun      Ice Spirit: seconds that the units it hits stand still.
@@ -80,6 +82,7 @@ class CardStats:
     death_damage: float = 0.0
     death_damage_radius: float = 0.0
     deploy_anywhere: bool = False
+    jumps_river: bool = False
     one_shot: bool = False
     hit_stun: float = 0.0
     # Cards that bring other units. Names are keys of cards.yaml.

@@ -190,6 +190,7 @@ hog_rider:
   count: 1
   splash_radius: 0.0
   load_time: 1
+  jumps_river: true
 
 fireball:
   type: spell
@@ -354,6 +355,7 @@ royal_hogs:
   count: 4
   splash_radius: 0.0
   load_time: 0.8
+  jumps_river: true
 
 royal_giant:
   type: troop
@@ -700,6 +702,7 @@ ram_rider:
   charge_damage_multiplier: 2.0
   charge_speed_multiplier: 1.7
   load_time: 1.2
+  jumps_river: true
 
 zappies:
   type: troop
@@ -781,6 +784,7 @@ prince:
   charge_damage_multiplier: 2.0
   charge_speed_multiplier: 1.8
   load_time: 0.9
+  jumps_river: true
 
 witch:
   type: troop
@@ -851,6 +855,7 @@ dark_prince:
   charge_damage_multiplier: 2.0
   charge_speed_multiplier: 1.7
   load_time: 0.9
+  jumps_river: true
 
 golem:
   type: troop
