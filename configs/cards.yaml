@@ -1734,6 +1734,10 @@ electro_giant:
   count: 1
   splash_radius: 0.0
   load_time: 0.6
+  reflect_damage: 120
+  reflect_tower_damage: 80
+  reflect_radius: 2.0
+  reflect_stun: 0.5
   steady: true
   radius: 0.75
 

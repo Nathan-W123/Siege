@@ -22,7 +22,7 @@ UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 # Fields that hold an amount of health or damage: they grow with a card's level.
 HEALTH_FIELDS = ("hp", "shield")
 DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "dash_damage", "land_damage",
-                 "rider_damage")
+                 "rider_damage", "reflect_damage", "reflect_tower_damage")
 
 # The level at which the cards of a rarity begin. The files give every card with the
 # numbers of its own first level; `load_cards` takes all of them down to level 1.
@@ -191,6 +191,10 @@ class CardStats:
     #                 and slows either for `hook_slow` seconds.
     #   rider_*       Ram Rider: on her ram she throws at troops of her own accord,
     #                 and who is hit walks slower for `rider_slow` seconds.
+    #   reflect_*     Electro Giant: a unit that hits him from less than
+    #                 `reflect_radius` tiles away takes `reflect_damage`, a tower
+    #                 `reflect_tower_damage`, and either is stunned for
+    #                 `reflect_stun` seconds.
     slow_walk: float = 0.0
     slow_hits: float = 0.0
     hit_slow: float = 0.0
@@ -203,6 +207,10 @@ class CardStats:
     rider_range: float = 0.0
     rider_hit_speed: float = 0.0
     rider_slow: float = 0.0
+    reflect_damage: float = 0.0
+    reflect_tower_damage: float = 0.0
+    reflect_radius: float = 0.0
+    reflect_stun: float = 0.0
     push_back: float = 0.0
     push_all: bool = False
     steady: bool = False

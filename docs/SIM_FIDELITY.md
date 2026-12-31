@@ -238,6 +238,7 @@ Amounts are those of the card's first level.
 | Ram Rider | only the ram | her bola: 86 every 1.1 s to a troop within 5.5 tiles, and 70% off its walk for 2 s (`rider_*`) |
 | Firecracker | 90 in a circle of 1.5 | five sparks of 25 that fly on from her target (`sparks`); each shot throws her 1.5 tiles back |
 | Sparky | stood still | thrown 0.75 tiles back |
+| Electro Giant | only hit buildings | also strikes back at every unit and tower that hits him from less than 2 tiles away: 120, to towers 80, and a stun of 0.5 s (`reflect_*`). Spells, blasts and landings are no attacks |
 
 Four cards also do something where they are played, long before they can act (`land_*`):
 

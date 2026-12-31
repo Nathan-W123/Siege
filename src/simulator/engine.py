@@ -325,7 +325,8 @@ class BattleEngine:
                 t.cooldown = max(t.cooldown, t.stats.strike)
             t.cooldown = max(0.0, t.cooldown - dt * mechanics.hit_pace(t, self.time))
             if tgt is not None and t.cooldown <= TIME_EPS:
-                combat.apply_attack(t, tgt, self.units, events)
+                hit = combat.apply_attack(t, tgt, self.units, events)
+                mechanics.strike_back(t, hit, self, events)
                 t.cooldown = t.stats.hit_speed
 
         # 4. Unit targeting
@@ -385,6 +386,7 @@ class BattleEngine:
                 hit = combat.apply_attack(u, tgt, self.units, events,
                                           damage_scale=mechanics.attack_scale(u),
                                           towers=self.towers)
+                mechanics.strike_back(u, hit, self, events)
                 mechanics.on_attack(u)
                 u.cooldown = u.stats.hit_speed
                 mechanics.on_hit(u, tgt, hit, self)

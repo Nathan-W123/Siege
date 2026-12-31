@@ -227,6 +227,21 @@ def on_attack(unit: "Unit") -> None:
         break_charge(unit)
 
 
+def strike_back(attacker: Unit | Tower, hit: list[Unit | Tower], engine: "BattleEngine",
+                events: list[dict]) -> None:
+    """An Electro Giant pays an attack back, also his last: damage and a stun for a unit or
+    tower that is near him. Not while he is stunned himself, and not to a Bandit in her
+    dash. Spells, blasts and landings are no attacks and never come here."""
+    for giant in {b.id: b for b in hit if isinstance(b, Unit) and b.stats.reflect_radius}.values():
+        stats = giant.stats
+        if (engine._is_frozen(giant) or edge_dist(giant, attacker) >= stats.reflect_radius
+                or (isinstance(attacker, Unit) and attacker.dashing)):
+            continue
+        combat.deal(attacker, stats.reflect_tower_damage if isinstance(attacker, Tower)
+                    else stats.reflect_damage, events)
+        stun(attacker, engine.time + stats.reflect_stun)
+
+
 # -------------------------------------------------------- between two hits
 
 
@@ -260,6 +275,7 @@ def _tick_rider(unit: "Unit", engine: "BattleEngine", dt: float, events: list[di
     combat.deal(body, stats.rider_damage * unit.damage_multiplier, events)
     slow(body, now, stats.rider_slow, stats.slow_walk, stats.slow_hits)
     unit.rider_cooldown = stats.rider_hit_speed
+    strike_back(unit, [body], engine, events)
 
 
 def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine",
