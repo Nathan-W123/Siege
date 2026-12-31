@@ -7,21 +7,22 @@ from src.simulator.cards import ArenaConfig
 from src.simulator.entities import Unit
 
 
-def _needs_bridge(unit: Unit, ty: float, arena: ArenaConfig) -> bool:
-    if unit.flying:
-        return False
-    below = unit.y < arena.river_y_min
-    above = unit.y > arena.river_y_max
-    t_below = ty < arena.river_y_min
-    t_above = ty > arena.river_y_max
-    return (below and not t_below) or (above and not t_above)
+def _bank(y: float, arena: ArenaConfig) -> int:
+    """-1 below the river, 1 above it, 0 in the band that only the bridges cross."""
+    return -1 if y < arena.river_y_min else int(y > arena.river_y_max)
 
 
 def waypoint_toward(unit: Unit, tx: float, ty: float, arena: ArenaConfig) -> tuple[float, float]:
     """Next point to walk toward. Ground units route via the nearest bridge."""
-    if not _needs_bridge(unit, ty, arena):
+    here, there = _bank(unit.y, arena), _bank(ty, arena)
+    if unit.flying or here == there:
         return tx, ty
     bx = min(arena.bridge_xs, key=lambda b: abs(b - unit.x))
+    if here == 0:
+        # On a bridge: leave it at its end, not over its side into the water.
+        half = arena.bridge_half_width
+        exit_y = arena.river_y_max + 0.1 if there > 0 else arena.river_y_min - 0.1
+        return min(max(unit.x, bx - half), bx + half), exit_y
     on_bridge_line = abs(unit.x - bx) <= arena.bridge_half_width
     if on_bridge_line:
         # Walk straight through the river band along the bridge.
@@ -84,16 +85,19 @@ def avoid_obstacle(unit: Unit, nx: float, ny: float, all_units: list[Unit],
         angle = base + offset
         cx = min(max(unit.x + math.cos(angle) * step, 0.0), arena.width - 0.01)
         cy = min(max(unit.y + math.sin(angle) * step, 0.0), arena.height - 0.01)
-        if _crosses_river(unit, cy, arena):
+        if _in_the_water(unit, cx, cy, arena):
             continue
         if not collision.blocked(unit, cx, cy, all_units):
             return cx, cy
     return nx, ny
 
 
-def _crosses_river(unit: Unit, cy: float, arena: ArenaConfig) -> bool:
-    """Don't let a sidestep walk a ground unit into the water."""
-    return not unit.flying and arena.river_y_min <= cy <= arena.river_y_max
+def _in_the_water(unit: Unit, x: float, y: float, arena: ArenaConfig) -> bool:
+    """Whether a sidestep would leave the banks and the bridges. On a bridge there
+    is room for two: without it, two that do not fight each other, such as a Hog
+    Rider and another one, would stand face to face there for good."""
+    return (not unit.flying and _bank(y, arena) == 0
+            and all(abs(x - b) > arena.bridge_half_width for b in arena.bridge_xs))
 
 
 def step_toward(unit: Unit, wx: float, wy: float, dt: float) -> None:

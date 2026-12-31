@@ -24,10 +24,20 @@ fraction of a tile, at a fraction of the complexity.
 Units can start out overlapping: a swarm is dropped within half a tile, and two
 cards may land on one spot. Between those only steps that do not lead further
 apart are rejected. Rejecting every step would lock them in place for good.
+
+Two enemies that both walk only to buildings (Hog Rider, Giant, Golem) pass
+through each other. In the game they push past one another. Here nobody pushes,
+and nobody would ever clear the way either: four Royal Hogs that met four others
+on a bridge stood there for the rest of the match.
 """
 from __future__ import annotations
 
+from src.simulator.constants import TargetType
 from src.simulator.entities import Unit
+
+
+def _only_buildings(a: Unit, b: Unit) -> bool:
+    return a.stats.targets == b.stats.targets == TargetType.BUILDINGS_ONLY
 
 
 def blocked(mover: Unit, nx: float, ny: float, all_units: list[Unit]) -> bool:
@@ -59,6 +69,8 @@ def blocked(mover: Unit, nx: float, ny: float, all_units: list[Unit]) -> bool:
             continue
         gap = dx * dx + dy * dy
         if gap < reach * reach:
+            if other.side != mover.side and _only_buildings(mover, other):
+                continue
             # Two that overlap already (dropped on one spot) may still part.
             ox, oy = mover.x - other.x, mover.y - other.y
             if gap <= ox * ox + oy * oy:

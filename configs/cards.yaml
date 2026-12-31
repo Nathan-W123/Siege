@@ -85,7 +85,9 @@ giant:
   damage: 120
   hit_speed: 1.5
   range: 1.0
-  sight_range: 5.5
+  sight_range: 7.5
+  sight_ahead: 5.5
+  sight_aside: 5.5
   speed: 0.75
   targets: buildings_only
   flying: false
@@ -169,7 +171,9 @@ hog_rider:
   damage: 150
   hit_speed: 1.6
   range: 0.8
-  sight_range: 5.5
+  sight_range: 9.5
+  sight_ahead: 5.5
+  sight_aside: 5.5
   speed: 2
   targets: buildings_only
   flying: false
@@ -221,7 +225,7 @@ tesla:
   range: 5.5
   sight_range: 5.5
   targets: both
-  lifetime: 35.0
+  lifetime: 30.0
 
 # --- Meta staple cards (added for ladder deck pool) ---
 
@@ -258,12 +262,16 @@ ice_golem:
   damage: 40
   hit_speed: 2.5
   range: 0.8
-  sight_range: 5.5
+  sight_range: 7.0
+  sight_ahead: 5.0
+  sight_aside: 5.0
   speed: 0.75
-  targets: ground
+  targets: buildings_only
   flying: false
   count: 1
   splash_radius: 0.0
+  death_damage: 40.0
+  death_damage_radius: 2.0
 
 balloon:
   type: troop
@@ -272,7 +280,8 @@ balloon:
   damage: 400
   hit_speed: 2
   range: 0.2
-  sight_range: 5.5
+  sight_range: 7.7
+  sight_aside: 5.7
   speed: 1
   targets: buildings_only
   flying: true
@@ -303,7 +312,7 @@ wall_breakers:
   damage: 245
   hit_speed: 1.2
   range: 0.5
-  sight_range: 5.5
+  sight_range: 7.0
   speed: 2.0
   targets: buildings_only
   flying: false
@@ -318,7 +327,9 @@ royal_hogs:
   damage: 35
   hit_speed: 1.2
   range: 0.8
-  sight_range: 5.5
+  sight_range: 9.5
+  sight_ahead: 5.5
+  sight_aside: 5.5
   speed: 2
   targets: buildings_only
   flying: false
@@ -332,7 +343,9 @@ royal_giant:
   damage: 120
   hit_speed: 1.7
   range: 5.0
-  sight_range: 6.0
+  sight_range: 7.5
+  sight_ahead: 5.5
+  sight_aside: 5.5
   speed: 0.75
   targets: buildings_only
   flying: false
@@ -434,7 +447,7 @@ ice_wizard:
   damage: 75
   hit_speed: 1.7
   range: 5.5
-  sight_range: 6.0
+  sight_range: 5.5
   speed: 1.0
   targets: both
   flying: false
@@ -454,6 +467,7 @@ electro_wizard:
   flying: false
   count: 1
   splash_radius: 0.0
+  hit_stun: 0.5
 
 wizard:
   type: troop
@@ -462,7 +476,7 @@ wizard:
   damage: 133
   hit_speed: 1.4
   range: 5.5
-  sight_range: 6.0
+  sight_range: 5.5
   speed: 1.0
   targets: both
   flying: false
@@ -518,7 +532,7 @@ bandit:
   damage: 160
   hit_speed: 1.0
   range: 0.8
-  sight_range: 5.5
+  sight_range: 6.0
   speed: 1.5
   targets: ground
   flying: false
@@ -535,7 +549,7 @@ pekka:
   damage: 510
   hit_speed: 1.8
   range: 0.8
-  sight_range: 5.5
+  sight_range: 5.0
   speed: 0.75
   targets: ground
   flying: false
@@ -612,7 +626,7 @@ fisherman:
   damage: 160
   hit_speed: 1.3
   range: 0.8
-  sight_range: 5.5
+  sight_range: 7.5
   speed: 1.0
   targets: ground
   flying: false
@@ -640,7 +654,7 @@ ram_rider:
   damage: 220
   hit_speed: 1.8
   range: 0.8
-  sight_range: 5.5
+  sight_range: 7.5
   speed: 1
   targets: buildings_only
   flying: false
@@ -657,12 +671,13 @@ zappies:
   damage: 55
   hit_speed: 2.1
   range: 4.5
-  sight_range: 5.5
+  sight_range: 5.0
   speed: 1.0
   targets: both
   flying: false
   count: 3
   splash_radius: 0.0
+  hit_stun: 0.5
 
 firecracker:
   type: troop
@@ -671,7 +686,7 @@ firecracker:
   damage: 90
   hit_speed: 2.5
   range: 6.0
-  sight_range: 6.0
+  sight_range: 8.5
   speed: 1.0
   targets: both
   flying: false
@@ -798,7 +813,9 @@ golem:
   damage: 195
   hit_speed: 2.5
   range: 1.0
-  sight_range: 5.5
+  sight_range: 7.0
+  sight_ahead: 5.0
+  sight_aside: 5.1
   speed: 0.75
   targets: buildings_only
   flying: false
@@ -806,6 +823,9 @@ golem:
   splash_radius: 0.0
   death_spawn: golemite
   death_spawn_count: 2
+  death_damage: 140.0
+  death_damage_radius: 2.0
+  deploy_time: 3.0
 
 tombstone:
   type: building
@@ -832,8 +852,8 @@ inferno_tower:
   range: 6.0
   sight_range: 6.0
   targets: both
-  lifetime: 40.0
-  deploy_time: 1.5   # beam has to spin up before it bites
+  lifetime: 30.0
+  deploy_time: 1.0
   ramp_up_time: 3.0             # seconds on one target to reach full beam
   ramp_up_multiplier: 6.0       # ...and 6x damage once it gets there
 
@@ -844,7 +864,7 @@ mortar:
   damage: 104
   hit_speed: 5.0
   range: 11.0
-  sight_range: 11.0
+  sight_range: 11.5
   targets: ground
   lifetime: 30.0
   deploy_time: 3.5   # siege: long wind-up before the first shell
@@ -859,7 +879,7 @@ x_bow:
   range: 11.5
   sight_range: 11.5
   targets: ground
-  lifetime: 40.0
+  lifetime: 30.0
   deploy_time: 3.5   # siege: long load before it starts firing
 
 furnace:
@@ -903,7 +923,7 @@ magic_archer:
   damage: 111
   hit_speed: 1.1
   range: 6.5
-  sight_range: 6.5
+  sight_range: 7.5
   speed: 1.0
   targets: both
   flying: false
@@ -953,7 +973,7 @@ dart_goblin:
   damage: 62
   hit_speed: 0.7
   range: 6.5
-  sight_range: 6.5
+  sight_range: 7.5
   speed: 2
   targets: both
   flying: false
@@ -973,6 +993,7 @@ electro_dragon:
   flying: true
   count: 1
   splash_radius: 2.0
+  hit_stun: 0.5
 
 giant_snowball:
   type: spell
@@ -1033,7 +1054,9 @@ goblin_giant:
   damage: 110
   hit_speed: 1.5
   range: 1.0
-  sight_range: 5.5
+  sight_range: 7.5
+  sight_ahead: 5.5
+  sight_aside: 5.5
   speed: 1
   targets: buildings_only
   flying: false
@@ -1113,6 +1136,7 @@ skeleton_barrel:
   hit_speed: 0.3
   range: 0.35
   sight_range: 7.7
+  sight_aside: 5.7
   speed: 1.5
   targets: buildings_only
   flying: true
@@ -1164,7 +1188,7 @@ elite_barbarians:
   damage: 150
   hit_speed: 1.4
   range: 0.8
-  sight_range: 5.5
+  sight_range: 6.0
   speed: 1.5
   targets: ground
   flying: false
@@ -1359,7 +1383,7 @@ giant_skeleton:
   damage: 167
   hit_speed: 1.4
   range: 1.0
-  sight_range: 5.5
+  sight_range: 5.0
   speed: 1.0
   targets: ground
   flying: false
@@ -1389,7 +1413,7 @@ electro_giant:
   damage: 102
   hit_speed: 2.1
   range: 1.2
-  sight_range: 5.5
+  sight_range: 7.5
   speed: 0.75
   targets: buildings_only
   flying: false
@@ -1403,7 +1427,7 @@ elixir_golem:
   damage: 120
   hit_speed: 1.1
   range: 1.0
-  sight_range: 5.5
+  sight_range: 7.5
   speed: 0.75
   targets: buildings_only
   flying: false
@@ -1423,7 +1447,7 @@ bomb_tower:
   range: 6.0
   sight_range: 6.0
   targets: ground
-  lifetime: 35.0
+  lifetime: 30.0
   splash_radius: 1.5
 
 rage:
@@ -1459,7 +1483,7 @@ princess:
   damage: 70
   hit_speed: 3.0
   range: 4.5
-  sight_range: 5.5
+  sight_range: 9.5
   speed: 1.0
   targets: both
   flying: false
@@ -1473,13 +1497,13 @@ sparky:
   damage: 1100
   hit_speed: 4.0
   range: 4.5
-  sight_range: 5.5
+  sight_range: 5.0
   speed: 0.75
   targets: ground
   flying: false
   count: 1
   splash_radius: 1.8
-  deploy_time: 3.0   # long charge-up before the first blast
+  deploy_time: 1.0
 
 mother_witch:
   type: troop
@@ -1488,7 +1512,7 @@ mother_witch:
   damage: 110
   hit_speed: 1
   range: 5.5
-  sight_range: 6.0
+  sight_range: 5.5
   speed: 1.0
   targets: both
   flying: false
@@ -1547,13 +1571,15 @@ golemite:
   damage: 40
   hit_speed: 1.9
   range: 1.0
-  sight_range: 5.5
+  sight_range: 7.0
+  sight_ahead: 5.0
+  sight_aside: 5.0
   speed: 0.6
   targets: buildings_only
   flying: false
   count: 1
   splash_radius: 0.0
-  death_damage: 60.0
+  death_damage: 62.0
   death_damage_radius: 2.0
 
 goblin_brawler:

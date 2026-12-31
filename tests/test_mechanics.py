@@ -151,6 +151,18 @@ def test_cards_without_ramp_are_unaffected(cards):
 # -------------------------------------------------------------------- stun
 
 
+@pytest.mark.parametrize("name", ["electro_wizard", "electro_dragon", "zappies"])
+def test_electro_cards_stun_what_they_hit(cards, arena, name):
+    eng = kings_only(make_engine(cards, arena))
+    victim = spawn_unit(eng, cards["giant"], Side.TOP, 9.0, 12.0)
+    spawn_unit(eng, cards[name], Side.BOTTOM, 9.0, 10.0)
+    while victim.hp == cards["giant"].hp:
+        assert eng.time < 5.0
+        hit_at = eng.time
+        eng.tick()
+    assert victim.frozen_until == pytest.approx(hit_at + 0.5)
+
+
 def test_stun_resets_charge_ramp_and_the_attack_wind_up(cards):
     sparky = _fake(cards["sparky"])
     sparky.cooldown = 0.1
@@ -389,14 +401,16 @@ def test_steering_holds_position_when_every_way_is_blocked(cards, arena):
     assert movement.avoid_obstacle(walker, *direct, eng.units, arena) == direct
 
 
-def test_ground_sidesteps_never_enter_the_river(cards, arena):
+def test_ground_sidesteps_never_enter_the_water(cards, arena):
     walker = _fake(cards["knight"])
-    assert movement._crosses_river(walker, 16.0, arena)
-    assert not movement._crosses_river(walker, 14.0, arena)
+    assert movement._in_the_water(walker, 9.0, 16.0, arena)
+    assert not movement._in_the_water(walker, 9.0, 14.0, arena)
+    assert not movement._in_the_water(walker, 3.5, 16.0, arena), "on a bridge"
+    assert movement._in_the_water(walker, 5.0, 16.0, arena), "beside it"
 
 
 def test_flying_units_may_sidestep_over_the_river(cards, arena):
-    assert not movement._crosses_river(_fake(cards["minions"]), 16.0, arena)
+    assert not movement._in_the_water(_fake(cards["minions"]), 9.0, 16.0, arena)
 
 
 # ----------------------------------------------------------------- helpers

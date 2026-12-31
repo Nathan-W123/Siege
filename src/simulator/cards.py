@@ -42,6 +42,10 @@ class CardStats:
     # slow-winding troops take materially longer, which is a real tempo cost
     # the agent should have to plan around. Override per card in cards.yaml.
     deploy_time: float = DEFAULT_DEPLOY_TIME
+    # Some cards see far, but not straight on or to the side: the limit in tiles
+    # up and down the board, and across it. 0 = no limit but `sight_range`.
+    sight_ahead: float = 0.0
+    sight_aside: float = 0.0
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
     #   charge_*      Prince/Battle Ram/Dark Prince/Ram Rider, and the

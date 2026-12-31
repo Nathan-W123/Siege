@@ -206,3 +206,43 @@ def test_two_cards_dropped_on_one_spot_part(cards, arena):
 
     assert apart >= first.radius + second.radius - 1e-6
     assert min(first.y, second.y) > 9.0, "and both walk on"
+
+
+BRIDGE = 3.5
+
+
+@pytest.mark.parametrize("mine, theirs", [
+    ("hog_rider", "hog_rider"), ("giant", "hog_rider"), ("golem", "giant"),
+    ("royal_hogs", "royal_hogs"), ("ice_golem", "royal_hogs")])
+def test_two_that_ignore_each_other_pass_on_a_bridge(cards, arena, mine, theirs):
+    """Both only walk to buildings. They used to stand face to face on the bridge
+    until something killed them, because a step aside there counted as a step into
+    the water."""
+    eng = make_engine(cards, arena)
+    up = eng.spawn_units(cards[mine], Side.BOTTOM, BRIDGE, 13.0)
+    down = eng.spawn_units(cards[theirs], Side.TOP, BRIDGE, 19.0)
+    for u in up + down:
+        u.hp = 1e9
+    for _ in range(200):  # 20s
+        eng.tick()
+        for u in up + down:
+            on_the_river = arena.river_y_min <= u.y <= arena.river_y_max
+            assert not on_the_river or abs(u.x - BRIDGE) <= arena.bridge_half_width + 1e-6
+
+    assert min(u.y for u in up) > arena.river_y_max + 2.0
+    assert max(u.y for u in down) < arena.river_y_min - 2.0
+
+
+def test_a_unit_leaves_a_bridge_at_its_end(cards, arena):
+    """A building beside the way used to draw it over the side into the water."""
+    eng = make_engine(cards, arena)
+    giant = spawn_unit(eng, cards["giant"], Side.BOTTOM, 14.5, 13.5)
+    spawn_unit(eng, cards["cannon"], Side.TOP, 10.5, 18.5).hp = 1e9
+    crossed = False
+    for _ in range(100):  # 10s
+        eng.tick()
+        if arena.river_y_min <= giant.y <= arena.river_y_max:
+            crossed = True
+            assert abs(giant.x - 14.5) <= arena.bridge_half_width + 1e-6
+    assert crossed and giant.y > arena.river_y_max and giant.x < 13.5, "on its way to the cannon"
+

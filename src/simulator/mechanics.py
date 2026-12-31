@@ -136,11 +136,13 @@ def on_stun(unit: "Unit") -> None:
     """Everything a stun resets.
 
     The attack cooldown goes back to full, which is why a 0.5s Zap costs a
-    Sparky its entire 4-second wind-up rather than half a second.
+    Sparky its entire 4-second wind-up rather than half a second. The target is
+    let go: an X-Bow that was hitting a tower then takes whatever is nearest.
     """
     break_charge(unit)
     break_ramp(unit)
     unit.cooldown = unit.stats.hit_speed
+    unit.target_id = None
 
 
 def apply_stun(engine: "BattleEngine", units: list["Unit"], x: float, y: float,

@@ -40,9 +40,6 @@ class MatchResult(enum.IntEnum):
         return MatchResult.BOTTOM_WIN if side == Side.BOTTOM else MatchResult.TOP_WIN
 
 
-# Retarget when a locked target moves beyond this multiple of sight range.
-LOCK_BREAK_FACTOR = 1.5
-
 # Tolerance for accumulated floating-point error in time/cooldown comparisons.
 TIME_EPS = 1e-9
 
