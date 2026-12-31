@@ -209,8 +209,7 @@ def test_every_card_has_the_rarity_of_the_table():
     from src.simulator.cards import read_cards
 
     table = sync.load_reference()["cards"]
-    ours = {n: c.rarity for n, c in read_cards().items()
-            if n in table and not c.is_hero}
+    ours = {n: c.rarity for n, c in read_cards().items() if n in table}
     assert len(ours) > 95
     assert ours == {n: table[n]["rarity"] for n in ours}
 

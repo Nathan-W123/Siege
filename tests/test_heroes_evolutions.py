@@ -1,10 +1,13 @@
+import json
+from dataclasses import replace
+
 import pytest
 
 from src.decks.catalog import DeckCatalog
-from src.simulator.cards import load_cards
+from src.simulator.cards import CONFIG_DIR, load_cards
 from src.simulator.constants import Side
 from src.simulator.heroes import trigger_ability
-from tests.conftest import make_engine, spawn_unit
+from tests.conftest import make_engine, scaled_tables, spawn_unit
 
 
 def test_load_cards_includes_heroes_and_evolutions():
@@ -15,6 +18,25 @@ def test_load_cards_includes_heroes_and_evolutions():
     assert cards["knight_evo"].is_evolution
     assert cards["knight_evo"].evolution_of == "knight"
     assert cards["knight_evo"].hp > cards["knight"].hp
+
+
+@pytest.mark.parametrize("name", ["golden_knight", "skeleton_king", "archer_queen",
+                                  "mighty_miner", "monk"])
+def test_champions_have_the_numbers_of_the_table(name):
+    """They begin at level 11, so that is the level at which the table has them."""
+    table = json.loads((CONFIG_DIR / "reference_card_stats.json").read_text())["cards"][name]
+    champion = scaled_tables(level=11)[0][name]
+    for field in ("hp", "damage", "hit_speed", "range", "speed", "splash_radius"):
+        assert getattr(champion, field) == pytest.approx(table[field]), field
+
+
+def test_a_hero_troop_is_its_card_with_an_ability(cards):
+    heroes = [c for n, c in cards.items() if n.startswith("hero_")]
+    assert len(heroes) == 12
+    for hero in heroes:
+        card = cards[hero.name.removeprefix("hero_")]
+        ability = {f: getattr(hero, f) for f in vars(hero) if f.startswith("ability")}
+        assert hero == replace(card, name=hero.name, is_hero=True, **ability)
 
 
 def test_evolution_stat_overrides(cards):
@@ -98,7 +120,7 @@ def test_hero_damage_buff(cards, arena):
 def test_hero_charges_in_tick(cards, arena):
     engine = make_engine(cards, arena)
     gk = cards["golden_knight"]
-    hero = spawn_unit(engine, gk, Side.BOTTOM, 9.0, 10.0)
+    hero = spawn_unit(engine, gk, Side.BOTTOM, 9.0, 10.0, hp=100_000.0)   # outlives the towers
     charge_time = gk.ability_charge
     ticks = int(charge_time / arena.dt) + 1
     events = []

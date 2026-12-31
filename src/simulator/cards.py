@@ -169,25 +169,28 @@ def times(amount: float, by: float) -> float:
     return round(amount * by * 64) / 64
 
 
-def _parse_card(name: str, spec: dict) -> CardStats:
+def _parse_card(name: str, spec: dict, cards: dict[str, CardStats]) -> CardStats:
     spec = dict(spec)
-    spec["type"] = CardType(spec["type"])
+    if "type" in spec:
+        spec["type"] = CardType(spec["type"])
     if "targets" in spec:
         spec["targets"] = TargetType(spec["targets"])
-    return CardStats(name=name, **spec)
+    # A hero troop is a card with an ability: what it does not say is as on that card.
+    base = spec.pop("base", None)
+    return replace(cards[base], name=name, **spec) if base else CardStats(name=name, **spec)
 
 
-def _load_yaml_cards(path: Path) -> dict[str, CardStats]:
+def _load_yaml_cards(path: Path, cards: dict[str, CardStats]) -> dict[str, CardStats]:
     if not path.exists():
         return {}
     raw = yaml.safe_load(path.read_text()) or {}
-    return {name: _parse_card(name, spec) for name, spec in raw.items()}
+    return {name: _parse_card(name, spec, cards) for name, spec in raw.items()}
 
 
 def read_cards(base_path: Path = CONFIG_DIR / "cards.yaml") -> dict[str, CardStats]:
     """All cards as the files have them: each with the numbers of its own first level."""
-    cards = _load_yaml_cards(base_path)
-    cards.update(_load_yaml_cards(CONFIG_DIR / "heroes.yaml"))
+    cards = _load_yaml_cards(base_path, {})
+    cards.update(_load_yaml_cards(CONFIG_DIR / "heroes.yaml", cards))
 
     evo_path = CONFIG_DIR / "evolutions.yaml"
     if evo_path.exists():
