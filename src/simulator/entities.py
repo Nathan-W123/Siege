@@ -128,7 +128,7 @@ class Blow:
     and an Executioner's axe still has to come back."""
     at: float                     # sim time
     unit: Unit                    # whose hit it is
-    x: float                      # where it falls, or where its lane starts
+    x: float                      # where it falls, or from where it was thrown
     y: float
     way: tuple[float, float] | None = None   # the lane's direction; None = a landing
     damage: float = 0.0           # of the axe

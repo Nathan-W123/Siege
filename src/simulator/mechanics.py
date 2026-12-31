@@ -198,10 +198,8 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
         way = combat.way_to(unit, target)
         unit.rooted_until = now + stats.lane_return
         unit.cooldown += stats.lane_return
-        engine.blows.append(Blow(
-            at=unit.rooted_until, unit=unit, x=unit.x + stats.lane_start * way[0],
-            y=unit.y + stats.lane_start * way[1], way=way,
-            damage=stats.damage * unit.damage_multiplier))
+        engine.blows.append(Blow(at=unit.rooted_until, unit=unit, x=unit.x, y=unit.y, way=way,
+                                 damage=stats.damage * unit.damage_multiplier))
     if stats.recoil > 0:
         way = combat.way_to(unit, target)
         movement.put(unit, unit.x - way[0] * stats.recoil, unit.y - way[1] * stats.recoil,
@@ -275,18 +273,27 @@ def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine"
             return True
         hook.caught = True
         slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
+        for other in engine.units if _walks(body) else ():
+            # It follows the last hook. Between two that pull it would hang for good.
+            if other is not unit and other.hook and other.hook.caught and (
+                    other.hook.target_id == body.id):
+                other.hook = None
     if _haul_in(unit, body, now, dt):
         slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
         for mover in (unit, body):
-            if isinstance(mover, Unit) and not (mover.is_building or mover.flying):
+            if _walks(mover) and not mover.flying:
                 mover.y = engine._ashore(mover.x, mover.y)
         unit.hook, unit.cooldown = None, stats.hit_speed
     return True
 
 
+def _walks(body: Unit | Tower) -> bool:
+    return isinstance(body, Unit) and not body.is_building
+
+
 def _haul_in(unit: "Unit", body: Unit | Tower, now: float, dt: float) -> bool:
     """Pull a troop to the Fisherman, or him to a building. True when it is done."""
-    if isinstance(body, Tower) or body.is_building:
+    if not _walks(body):
         mover, to, gap, pace = unit, body, 0.0, HOOK_DRAGS
     else:
         mover, to, gap, pace = body, unit, HOOK_GAP, HOOK_PULLS * max(body.stats.speed, 0.5)
@@ -317,7 +324,7 @@ def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
         stats = blow.unit.stats
         enemies = combat.exposed(blow.unit, engine.units, engine.towers)
         if blow.way is not None:
-            combat.fly(stats, blow.x, blow.y, blow.way, blow.damage, enemies, events)
+            combat.fly(stats, blow.x, blow.y, blow.way, blow.way, blow.damage, enemies, events)
             continue
         for body in enemies:
             if dist(blow.x, blow.y, body.x, body.y) <= stats.land_radius + body.radius:
