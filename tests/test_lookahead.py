@@ -115,6 +115,22 @@ def test_it_answers_a_hog_rider_that_nobody_else_would_stop(cards, arena):
     assert best != WAIT and scores[best] > scores[WAIT] + 0.2
 
 
+def test_where_every_move_loses_it_still_picks_the_best(cards, arena):
+    """Down a tower with seconds to go: the bridge must not fall silent."""
+    engine = make_engine(cards, arena, [cards[n] for n in (
+        "cannon", "knight", "goblins", "giant", "musketeer", "minions", "fireball", "archers")])
+    engine.players[Side.BOTTOM].hand[:] = [cards[n] for n in (
+        "cannon", "knight", "goblins", "giant")]
+    engine.towers_of(Side.BOTTOM)[1].hp = 0.0
+    engine.time = engine.regulation - 8.0
+    engine.spawn_units(cards["hog_rider"], Side.TOP, 14.5, 17.5, ready_in=0.0)
+    teacher = Lookahead(most=30)
+    teacher.bot = SimpleNamespace(decide=lambda engine, side: None)
+    scores = teacher.scores(engine, Side.BOTTOM)
+    assert max(scores.values()) < -5
+    assert max(scores, key=scores.get) != WAIT
+
+
 def test_what_it_tries_is_legal_and_changes_nothing(cards, arena):
     decks = [[cards[name] for name in names] for names in BUSY[:2]]
     engine = BattleEngine(*decks, arena, seed=4, cards=cards)

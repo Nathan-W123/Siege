@@ -431,17 +431,31 @@ def test_a_move_that_comes_out_better_replaces_the_policys(cards, arena):
     assert driver.decide(seen) is None
 
 
+def test_it_plays_on_when_its_own_clock_says_that_the_match_is_over(cards, arena):
+    """The clock starts when the match is first seen, which can be too early."""
+    torch.manual_seed(6)
+    net = make_network(len(cards), SMALL)
+    net.card_head.bias.data[0] = 100.0
+    driver = PolicyDriver(net, list(cards), cards, arena, DECK, lookahead=Lookahead())
+    seen = _obs(hand=["cannon", "knight", "goblins", "giant"], own_elixir=6.0, units=[
+        PerceivedUnit(card="hog_rider", tile_x=3.5, tile_y=17.5, hostile=True)])
+    for seen.match_time in (299.0, 330.0):
+        assert driver.decide(seen) is not None
+        assert driver.last_engine.time == seen.match_time, "buildings are remembered by it"
+
+
 def test_only_moves_that_the_game_takes_are_tried_out(cards, arena):
     seen = _obs(hand=["knight", "archers", "cannon", "fireball"], units=[CANNON],
                 playable=(True, False, True, False), refused=[("goblins", (3.0, 9.0))])
     own = _always_plays(cards, arena, 0, _obs()).decide(seen)
     driver = _always_plays(cards, arena, 0, _obs())
     driver.lookahead, tried = Lookahead(most=100), []
-    driver.lookahead._try = lambda engine, side, action: tried.append(action) or 0.0
+    enemy = set()
+    driver.lookahead._try = lambda engine, side, action: (
+        enemy.add(engine.players[side.other].elixir) or tried.append(action) or 0.0)
     assert driver.decide(seen) is None, "nothing came out better than waiting"
     assert {a.slot for a in tried if a} == {0, 2}
-    engine = driver.last_engine
-    assert engine.players[Side.TOP].elixir == 5.0, "a guess: nobody sees it"
+    assert enemy == {5.0}, "a guess: nobody sees it"
     assert all(_allowed(driver, seen, (a.x, a.y)) for a in tried if a)
     assert tried[1].slot == own.slot, "the policy's own move is among them"
 

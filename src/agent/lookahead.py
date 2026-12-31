@@ -34,12 +34,11 @@ Choice = tuple[int, int]
 
 
 def worth(engine: BattleEngine, side: Side) -> float:
-    """How well off `side` is: towers, crowns, what stands on the board, elixir."""
-    if engine.result == MatchResult.DRAW:
-        return 0.0
-    if engine.result != MatchResult.ONGOING:
-        return 10.0 if engine.result == MatchResult.win_for(side) else -10.0
+    """How well off `side` is: who won, towers, crowns, what stands on the board, elixir."""
     total = 0.0
+    if engine.result not in (MatchResult.ONGOING, MatchResult.DRAW):
+        # More than all the rest, which counts too: also where every move loses, one is best.
+        total = 10.0 if engine.result == MatchResult.win_for(side) else -10.0
     for tower in engine.towers:
         if tower.hp > 0:
             health = tower.hp / tower.stats.hp * (1.6 if tower.is_king else 1.0) + 0.5

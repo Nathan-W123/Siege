@@ -344,8 +344,12 @@ class PolicyDriver:
 
     def _best(self, engine: BattleEngine, place: np.ndarray, choice: Choice) -> Choice:
         """The move that comes out best: the policy's, waiting or one of the usual ones."""
-        engine.players[Side.TOP].elixir = ENEMY_ELIXIR
-        scores = self.lookahead.scores(engine, Side.BOTTOM, place,
+        board = engine.copy()
+        board.players[Side.TOP].elixir = ENEMY_ELIXIR
+        # Our clock may run ahead of the game's. While the match goes on, it has time left.
+        over = board.regulation + board.arena.overtime
+        board.time = min(board.time, over - self.lookahead.horizon)
+        scores = self.lookahead.scores(board, Side.BOTTOM, place,
                                        also=(choice,) if choice[0] else ())
         return max(scores, key=scores.get)
 
