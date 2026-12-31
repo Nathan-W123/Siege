@@ -13,8 +13,32 @@ control: [knight_evo, archers, musketeer, valkyrie, fireball, zap, cannon, arche
 siege: [tesla_evo, cannon, fireball, arrows, archers, musketeer, knight, mighty_miner]
 beatdown: [giant, mini_pekka, musketeer, valkyrie, minions, fireball, skeletons_evo, skeleton_king]
 
+# Well-known kinds of decks around the 40 cards that the ladder list
+# (configs/ladder_decks.yaml) does not have. They are written from memory, not taken
+# from a list of current matches: opponents that play these cards, no advice.
+log_bait: [goblin_barrel, princess, knight, goblin_gang, ice_spirit, inferno_tower, rocket, log]
+bridge_spam: [pekka, battle_ram, bandit, royal_ghost, electro_wizard, magic_archer, poison, zap]
+drill_cycle: [goblin_drill, bomb_tower, valkyrie, skeletons, ice_spirit, wall_breakers, fireball, log]
+splashyard: [graveyard, baby_dragon, ice_wizard, tornado, knight, tombstone, poison, barbarian_barrel]
+lavaloon: [lava_hound, balloon, flying_machine, skeleton_dragons, guards, tombstone, fireball, zap]
+recruits_bait: [royal_recruits, royal_hogs, zappies, flying_machine, goblin_cage, skeletons, fireball, barbarian_barrel]
+mega_knight_bait: [mega_knight, skeleton_barrel, bats, spear_goblins, goblin_gang, inferno_dragon, miner, zap]
+elixir_golem_healer: [elixir_golem, battle_healer, electro_dragon, night_witch, baby_dragon, skeletons, tornado, barbarian_barrel]
+three_musketeers_pump: [three_musketeers, elixir_collector, battle_ram, royal_ghost, bandit, goblin_gang, barbarian_barrel, giant_snowball]
+goblin_giant_sparky: [goblin_giant, sparky, mini_pekka, dark_prince, electro_wizard, skeletons, rage, zap]
+electro_giant_tornado: [electro_giant, tornado, bomber, bomb_tower, golden_knight, skeletons, lightning, barbarian_barrel]
+hogs_earthquake: [royal_hogs, mother_witch, royal_delivery, cannon_cart, fire_spirits, goblin_cage, earthquake, log]
+elite_barbarians_rage: [elite_barbarians, inferno_dragon, dart_goblin, heal_spirit, goblin_gang, rage, fireball, barbarian_barrel]
+giant_skeleton_clone: [giant_skeleton, witch, rascals, barbarian_hut, skeleton_army, guards, clone, arrows]
+goblin_machine_bush: [suspicious_bush, goblin_machine, dart_goblin, spear_goblins, bomb_tower, goblins, goblin_curse, void]
+ronin_vines: [ronin, magic_archer, furnace, goblin_hut, guards, ice_spirit, vines, giant_snowball]
+
 # Deck pools — lists of named decks sampled per training episode.
 pools:
   stage2_pool: [training_mirror, rusher, control, siege]
   all_archetypes: [training_mirror, rusher, control, siege, beatdown]
+  classics: [log_bait, bridge_spam, drill_cycle, splashyard, lavaloon, recruits_bait,
+             mega_knight_bait, elixir_golem_healer, three_musketeers_pump,
+             goblin_giant_sparky, electro_giant_tornado, hogs_earthquake,
+             elite_barbarians_rage, giant_skeleton_clone, goblin_machine_bush, ronin_vines]
   # ladder_top50 is auto-populated from configs/ladder_decks.yaml
