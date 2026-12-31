@@ -268,3 +268,27 @@ def test_it_teaches_in_processes_of_its_own_until_somebody_stops_it(
     taught, names = load_checkpoint(out)
     assert names == list(cards) and changed(taught.state_dict())
     assert taught.config.use_set_encoder and taught.config.tier == obs_layout.TIER_HUMAN
+
+
+def test_a_file_that_cannot_be_written_for_a_while_does_not_end_the_training(
+        tmp_path, cards, monkeypatch, capsys):
+    """On Windows nobody writes to a file that a virus scanner or a sync program has open."""
+    torch.manual_seed(0)
+    save, tries = learn.save_checkpoint, []
+
+    def locked_at_times(*args):
+        tries.append(len(tries))
+        if len(tries) in (1, 2, 4):
+            raise PermissionError(13, "in use")
+        save(*args)
+        if len(tries) == 3:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(learn, "save_checkpoint", locked_at_times)
+    monkeypatch.setattr(learn, "RETRY", 0.01)
+    out = tmp_path / "taught.pt"
+    learn.learn(make_network(len(cards), NETS["units"]), course(cards, first_until=180.0), out,
+                minutes=2.0, workers=1, batch_size=32, report_every=0.5)
+    said = capsys.readouterr().out
+    assert len(tries) == 5 and "in use" in said and "saved" in said     # the last save, again
+    assert load_checkpoint(out)[1] == list(cards)

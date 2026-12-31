@@ -74,6 +74,7 @@ CLOSE = 0.03
 PLAIN = 0.1
 DISCOUNT = 0.997            # per decision, for the value of a situation
 FIRST_LR = 1e-3             # learning rate of the first lessons
+RETRY = 2.0                 # seconds until the last save is tried again
 # Where the scalars of all tiers but `full` say whether our left and right princess tower
 # stand, and theirs.
 LANES = ((-4, -3), (-2, -1))
@@ -388,6 +389,15 @@ def learn(net: PolicyNetwork, course: Course, out: Path, minutes: float, workers
                  for i in range(workers)]
     for process in processes:
         process.start()
+
+    def save() -> bool:
+        try:
+            save_checkpoint(net, course.card_names, out, course.levels)
+        except OSError as error:        # on Windows also while another program has it open
+            print(f"[learn] could not write {out}: {error}", flush=True)
+            return False
+        return True
+
     first = course.first_until > 0
     optimizer = torch.optim.Adam(net.parameters(), lr=FIRST_LR if first else lr, eps=1e-5)
     rng, examples, held = np.random.default_rng(seed), Examples(keep), Examples(8192)
@@ -413,7 +423,7 @@ def learn(net: PolicyNetwork, course: Course, out: Path, minutes: float, workers
             if time.time() - reported > report_every:
                 reported = time.time()
                 pupil.load_state_dict(net.state_dict())
-                save_checkpoint(net, course.card_names, out, course.levels)
+                save()
                 loss = np.mean(recent, axis=0).round(3).tolist() if recent else None
                 print(f"[learn] {(reported - started) / 60:.0f} min, {matches} matches, "
                       f"{examples.added} situations, {steps} steps, loss {loss}; "
@@ -442,7 +452,12 @@ def learn(net: PolicyNetwork, course: Course, out: Path, minutes: float, workers
     finally:
         for process in processes:
             process.terminate()
-        save_checkpoint(net, course.card_names, out, course.levels)
+        for _ in range(30):
+            if save():
+                break
+            time.sleep(RETRY)
+        else:
+            raise OSError(f"{out} could not be written; what it has is older")
         print(f"[learn] saved {out} after {steps} steps, {matches} matches; "
               f"{examine(net, held)}")
 

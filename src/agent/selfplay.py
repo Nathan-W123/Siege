@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import io
 from dataclasses import asdict
 from pathlib import Path
 
@@ -39,7 +40,10 @@ def save_checkpoint(net: PolicyNetwork, card_names: list[str], path: Path,
     if card_levels is not None:
         payload["card_levels"] = (card_levels.to_dict()
                                   if hasattr(card_levels, "to_dict") else dict(card_levels))
-    torch.save(payload, path)
+    # In one go: so the file is open for a moment only, and one that is locked is an OSError.
+    whole = io.BytesIO()
+    torch.save(payload, whole)
+    path.write_bytes(whole.getvalue())
 
 
 def load_checkpoint(path: Path, device: str = "cpu") -> tuple[PolicyNetwork, list[str]]:

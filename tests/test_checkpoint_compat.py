@@ -8,6 +8,7 @@ breaks at once, silently in the case of a mis-sized scalar vector.
 """
 from __future__ import annotations
 
+import pytest
 import torch
 
 from src.agent.network import make_network
@@ -96,3 +97,10 @@ def test_saved_config_no_longer_contains_the_deprecated_key(tmp_path):
     config = torch.load(path, weights_only=False)["config"]
     assert "tier" in config
     assert "use_spatial" not in config
+
+
+def test_a_file_that_cannot_be_opened_is_an_os_error(tmp_path):
+    """Training waits for that one to pass. PyTorch by itself raises a plain RuntimeError."""
+    net = make_network(N_CARDS, dict(SMALL, tier=TIER_HUMAN))
+    with pytest.raises(OSError):
+        save_checkpoint(net, CARD_NAMES, tmp_path)      # a folder
