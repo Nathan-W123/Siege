@@ -91,6 +91,14 @@ class _ArchetypeBot:
             x, y = placement.siege_spot(engine, side)
             if player.elixir >= card.cost + 1 and engine.legal_deploy(side, card, x, y):
                 return Action(slot, x, y)
+        for slot in base.affordable_slots(player):
+            card = player.hand[slot]
+            anywhere = (card.deploy_anywhere
+                        or card.type == CardType.SPELL and not card.own_ground)
+            if card.spawn and anywhere:
+                # Goblin Barrel, Graveyard, Goblin Drill: at the weakest tower.
+                tower = min(engine.towers_of(side.other), key=lambda t: (t.is_king, t.hp))
+                return Action(slot, tower.x, tower.y)
         return None
 
     def _cycle(self, engine: BattleEngine, side: Side) -> Action | None:

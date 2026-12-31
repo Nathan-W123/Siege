@@ -43,15 +43,18 @@ DECK_SIZE = 8
 
 # An Elixir Collector's lifetime payout, and how often it pays. Real CR pays
 # out in discrete lumps rather than continuously, and the lump timing is what
-# makes a collector-punish window exist at all.
-COLLECTOR_INTERVAL = 8.5
+# makes a collector-punish window exist at all. It begins one second after it
+# was placed; the last of the eight is what it leaves when its time is up.
+COLLECTOR_START = 1.0
+COLLECTOR_INTERVAL = 9.0
+COLLECTOR_LIFETIME = 65.0
 COLLECTOR_PAYOUTS = 8
 COLLECTOR_CARDS = frozenset({"elixir_collector", "elixir_pump"})
 
 # Cards that gift elixir to the *enemy* when they die. If we play one, the
 # opponent's count goes up — the classic way a hand-rolled counter silently
 # drifts low for the rest of the match.
-ELIXIR_GIFT_ON_DEATH = {"elixir_golem": 1.0, "elixir_golemite": 0.5}
+ELIXIR_GIFT_ON_DEATH = {"elixir_golem": 1.0, "elixir_golemite": 0.5, "elixir_blob": 0.5}
 
 # Mirror costs "the mirrored card + 1", so it has no fixed cost of its own.
 MIRROR_CARDS = frozenset({"mirror"})
@@ -225,8 +228,8 @@ class OpponentTracker:
 
     def _pay_collectors(self) -> None:
         for c in self._collectors:
-            while (c.paid < COLLECTOR_PAYOUTS
-                   and self.time >= c.deployed_at + COLLECTOR_INTERVAL * (c.paid + 1)):
+            while c.paid < COLLECTOR_PAYOUTS and self.time >= c.deployed_at + min(
+                    COLLECTOR_START + COLLECTOR_INTERVAL * (c.paid + 1), COLLECTOR_LIFETIME):
                 c.paid += 1
                 self._gain(1.0)
         self._collectors = [c for c in self._collectors if c.paid < COLLECTOR_PAYOUTS]

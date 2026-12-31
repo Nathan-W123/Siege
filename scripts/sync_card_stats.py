@@ -112,8 +112,8 @@ SCHEMA_MISMATCH = frozenset({
     # Spawner buildings: upstream models the attack as summoning (hit_speed
     # 10s, sight 0), where this simulator gives them a nominal attack.
     "tombstone", "goblin_hut", "furnace", "barbarian_hut", "goblin_cage",
-    # Delivery spells whose upstream row carries no damage — the payload is
-    # a separate spawn. This simulator flattens them into a damage spell.
+    # Cards that only bring units: upstream has no damage in their own row, or
+    # keeps it in the row of the container they drop.
     "goblin_barrel", "skeleton_barrel", "goblin_drill",
     # Upstream row covers only part of the card: Rascals' boy without the two
     # girls; Princess and Firecracker keep their damage on their projectile.

@@ -126,6 +126,8 @@ def test_weights_survive_a_round_trip(tmp_path):
     ("knight", "knight"), ("archer", "archers"), ("royal-hog", "royal_hogs"),
     ("skeleton", "skeletons"), ("hog-rider", "hog_rider"),
     ("knight-evolution", "knight_evo"),
+    ("skeleton-barrel", "skeleton_barrel"), ("goblin-brawler", "goblin_brawler"),
+    ("elixir-golem-mid", "elixir_golemite"), ("elixir-golem-small", "elixir_blob"),
     ("barbarian-launcher", "barbarian_hut"),    # not simulated: closest health
 ])
 def test_footage_names_become_project_cards(cards, footage, card):

@@ -26,19 +26,29 @@ completely wrong without them.
 **Tunnelling** (Miner, Goblin Drill). Deployable anywhere, which is a
 placement rule rather than a combat one, but belongs in the same audit.
 
+**Cards that bring other units** (Witch, Tombstone and the huts; Goblin Barrel
+and Graveyard). Their units are the whole card. Without them a Tombstone only
+stands there, and a policy learns to leave it in the hand.
+
 Everything is config-driven from `configs/cards.yaml`; a card with none of
 these fields set behaves exactly as before.
 """
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from src.simulator import combat
+from src.simulator.constants import TIME_EPS, Side
 from src.simulator.targeting import dist
 
 if TYPE_CHECKING:
     from src.simulator.engine import BattleEngine
-    from src.simulator.entities import Unit
+    from src.simulator.entities import PendingSpell, Unit
+
+# How far in front of a building's middle its units come out: a building is
+# three tiles deep, and a unit half a tile in radius.
+DOOR = 1.5
 
 
 # --------------------------------------------------------------- charge
@@ -53,7 +63,7 @@ def advance_charge(unit: "Unit", distance_moved: float) -> None:
     if not has_charge(unit) or unit.charged:
         return
     unit.charge_progress += distance_moved
-    if unit.charge_progress >= unit.stats.charge_distance:
+    if unit.charge_progress >= unit.stats.charge_distance - 1e-6:   # a sum of small steps
         unit.charged = True
 
 
@@ -140,25 +150,108 @@ def apply_stun(engine: "BattleEngine", units: list["Unit"], x: float, y: float,
         return
     for u in units:
         if u.hp > 0 and dist(x, y, u.x, u.y) <= radius + u.radius:
-            u.frozen_until = max(u.frozen_until, engine.time + duration)
-            on_stun(u)
+            stun(u, engine.time + duration)
+
+
+def stun(unit: "Unit", until: float) -> None:
+    unit.frozen_until = max(unit.frozen_until, until)
+    on_stun(unit)
+
+
+# ------------------------------------------------------ bringing other units
+
+
+def _ahead(side: Side) -> float:
+    """The direction in which the units of `side` attack."""
+    return 1.0 if side == Side.BOTTOM else -1.0
+
+
+def _around(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
+    """`count` places on a circle: the first one ahead, but a pair left and right."""
+    turn = math.pi / 2 if count == 2 else 0.0
+    angles = [turn + 2 * math.pi * k / count for k in range(count)]
+    return [(radius * math.sin(a), _ahead(side) * radius * math.cos(a)) for a in angles]
+
+
+def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[dict]) -> None:
+    """Let out the next wave of a standing card when it is due.
+
+    Called only while the card can act, so a freeze delays the wave. A whole
+    wave comes out at once; the half seconds between its units are part of
+    `spawn_interval`.
+    """
+    stats = unit.stats
+    if stats.spawn_interval <= 0:
+        return
+    unit.next_wave = (stats.spawn_first if unit.next_wave is None
+                      else unit.next_wave - dt)
+    if unit.next_wave > TIME_EPS:
+        return
+    unit.next_wave += stats.spawn_interval
+    give_elixir(engine, unit.side, stats.spawn_elixir, events)
+    if stats.spawn in engine.cards:
+        count = stats.spawn_count
+        if stats.spawn_radius > 0:
+            places = _around(count, stats.spawn_radius, unit.side)
+        elif unit.is_building:
+            places = [(k - (count - 1) / 2, _ahead(unit.side) * DOOR) for k in range(count)]
+        else:
+            places = None
+        engine.spawn_units(engine.cards[stats.spawn], unit.side, unit.x, unit.y,
+                           count, places=places, ready_in=stats.spawn_ready)
+        events.append({"type": "wave", "side": unit.side,
+                       "card": stats.name, "spawned": stats.spawn})
+
+
+def spawn_from_spell(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -> None:
+    """The units a spell brings: Goblins where their barrel lands, a Barbarian
+    where his stops rolling, and Skeletons one by one on the Graveyard's rim."""
+    stats = engine.cards.get(spell.card_name)
+    if stats is None or stats.spawn not in engine.cards:
+        return
+    places = None
+    if stats.spawn_radius > 0:
+        rim = [(engine.rng.uniform(0.0, 2 * math.pi),
+                engine.rng.uniform(stats.spawn_radius, spell.radius))
+               for _ in range(stats.spawn_count)]
+        places = [(r * math.sin(a), r * math.cos(a)) for a, r in rim]
+    engine.spawn_units(engine.cards[stats.spawn], spell.side, spell.x,
+                       spell.y + _ahead(spell.side) * spell.roll_range,
+                       stats.spawn_count, places=places, ready_in=stats.spawn_ready)
+    events.append({"type": "wave", "side": spell.side,
+                   "card": stats.name, "spawned": stats.spawn})
+
+
+def give_elixir(engine: "BattleEngine", side: Side, amount: float, events: list[dict]) -> None:
+    """Elixir from a card; an amount below 0 goes to the enemy."""
+    if not amount:
+        return
+    owner = side if amount > 0 else side.other
+    leak = engine.players[owner].gain(abs(amount))
+    if leak > 0:
+        events.append({"type": "leak", "side": owner, "amount": leak})
 
 
 # ----------------------------------------------------------------- death
 
 
 def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> None:
-    """Death spawns and death damage.
+    """Death spawns, death damage and death elixir, also for a building whose
+    time is up.
 
     Death damage hits *enemies of the dying unit* — a Balloon's payload and a
     Giant Skeleton's bomb are offensive, so they must not clip the owner's own
     push.
     """
     stats = unit.stats
+    give_elixir(engine, unit.side, stats.death_elixir, events)
     if stats.death_spawn and stats.death_spawn in engine.cards:
         spawn = engine.cards[stats.death_spawn]
         count = stats.death_spawn_count or spawn.count
-        engine.spawn_units(spawn, unit.side, unit.x, unit.y, count)
+        places = (_around(count, stats.spawn_radius, unit.side)
+                  if stats.spawn_radius > 0 else None)
+        engine.spawn_units(spawn, unit.side, unit.x, unit.y, count,
+                           places=places, ready_in=stats.spawn_ready)
         events.append({"type": "death_spawn", "side": unit.side,
                        "card": stats.name, "spawned": stats.death_spawn})
 

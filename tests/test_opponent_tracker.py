@@ -6,6 +6,8 @@ when perception is not. Together they prove it derives rather than peeks.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from src.agent.opponent_tracker import (
@@ -16,7 +18,7 @@ from src.agent.opponent_tracker import (
     track_from_events,
 )
 from src.simulator.constants import Side
-from tests.conftest import make_engine
+from tests.conftest import force_hand, make_engine, slot_of
 
 
 @pytest.fixture()
@@ -89,10 +91,31 @@ def test_collector_stops_after_its_payout_budget(tracker):
     assert not tracker._collectors
 
 
+def test_collector_payouts_come_when_the_simulator_pays_them(cards, arena):
+    no_regen = replace(arena, elixir_regen_interval=1e9)
+    engine = make_engine(cards, no_regen)
+    tracker = OpponentTracker(TrackerConfig.from_arena(no_regen), cards)
+    owner = engine.players[Side.TOP]
+    force_hand(owner, cards, ["elixir_collector", "knight", "archers", "giant"])
+    owner.elixir = tracker.elixir = 6.0
+    events = engine.play_card(Side.TOP, slot_of(owner, "elixir_collector"), 9.0, 26.0)
+    track_from_events(tracker, events, engine.time, Side.TOP)
+    apart = 0
+    for _ in range(700):
+        engine.tick()
+        tracker.advance(engine.time)
+        apart += tracker.elixir != pytest.approx(owner.elixir, abs=1e-3)
+    assert owner.elixir == pytest.approx(COLLECTOR_PAYOUTS, abs=1e-3)
+    assert apart <= COLLECTOR_PAYOUTS, "at most one tick for each"
+
+
 def test_our_elixir_golem_death_gifts_them_elixir(tracker):
     tracker.elixir = 4.0
     tracker.observe_our_unit_death("elixir_golem")
     assert tracker.elixir == pytest.approx(5.0)
+    for part in ("elixir_golemite",) * 2 + ("elixir_blob",) * 4:
+        tracker.observe_our_unit_death(part)
+    assert tracker.elixir == pytest.approx(8.0)
 
 
 def test_mirror_costs_the_previous_play_plus_one(tracker):

@@ -336,6 +336,8 @@ hero_barbarian_barrel:
   ability_charge: 18.0
   ability_damage: 120
   ability_radius: 2.0
+  spawn: barbarians
+  spawn_ready: 0.5
 
 hero_magic_archer:
   type: troop
@@ -385,8 +387,13 @@ hero_tombstone:
   range: 0.0
   sight_range: 5.5
   targets: ground
-  lifetime: 50.0
+  lifetime: 30.0
   ability: spawn
   ability_charge: 18.0
   ability_spawn: skeletons
   ability_spawn_count: 2
+  spawn: skeletons
+  spawn_count: 2
+  spawn_interval: 4.0
+  death_spawn: skeletons
+  death_spawn_count: 4

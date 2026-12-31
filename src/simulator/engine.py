@@ -162,6 +162,10 @@ class BattleEngine:
             self.spells.append(self.cast(side, card, x, y))
             return events
         spawned = self.spawn_units(card, side, x, y, card.count)
+        if card.second_unit:
+            behind = y - 1.0 if side == Side.BOTTOM else y + 1.0
+            spawned += self.spawn_units(self.cards[card.second_unit], side, x, behind,
+                                        card.second_count)
         for u in spawned:
             events.append({"type": "spawn", "side": side, "card": card.name, "unit_id": u.id})
         return events
@@ -185,32 +189,52 @@ class BattleEngine:
         y: float,
         count: int | None = None,
         hp_override: float | None = None,
+        places: list[tuple[float, float]] | None = None,
+        ready_in: float | None = None,
     ) -> list[Unit]:
         """Spawn troops/buildings at (x, y). Used by deploy, hero abilities,
-        and Clone (`hp_override` gives Clone's fragile 1-HP copies)."""
+        cards that bring other units, and Clone (`hp_override` gives Clone's
+        fragile 1-HP copies).
+
+        `places` are the steps from (x, y) at which they appear, and
+        `ready_in` is the time until they can act, if it is not the card's own
+        `deploy_time`."""
         count = count if count is not None else card.count
-        offsets = _SWARM_OFFSETS.get(count) or [
+        offsets = places or _SWARM_OFFSETS.get(count) or [
             (float(dx), float(dy)) for dx, dy in self.rng.normal(0, 0.5, (count, 2))
         ]
-        expires = self.time + card.lifetime if card.type == CardType.BUILDING else 0.0
         spawned: list[Unit] = []
         for dx, dy in offsets:
+            ux = min(max(x + dx, 0.0), self.arena.width - 0.01)
+            uy = min(max(y + dy, 0.0), self.arena.height - 0.01)
+            if ready_in is not None and not card.flying:
+                uy = self._ashore(ux, uy)
             u = Unit(
                 id=self._new_id(),
                 stats=card,
                 side=side,
-                x=min(max(x + dx, 0.0), self.arena.width - 0.01),
-                y=min(max(y + dy, 0.0), self.arena.height - 0.01),
+                x=ux,
+                y=uy,
                 hp=hp_override if hp_override is not None else card.hp,
                 cooldown=card.hit_speed,
-                elixir_value=card.cost / max(count, 1),
-                expires_at=expires,
-                deployed_at=self.time,
+                elixir_value=card.cost / max(card.count, 1),
+                expires_at=self.time + card.lifetime if card.lifetime else 0.0,
+                deployed_at=(self.time if ready_in is None
+                             else self.time + ready_in - card.deploy_time),
             )
             self.units.append(u)
             self._by_id[u.id] = u
             spawned.append(u)
         return spawned
+
+    def _ashore(self, x: float, y: float) -> float:
+        """`y`, or the nearer bank if (x, y) is in the water."""
+        a = self.arena
+        if (not a.river_y_min <= y <= a.river_y_max
+                or any(abs(x - bridge) <= a.bridge_half_width for bridge in a.bridge_xs)):
+            return y
+        middle = (a.river_y_min + a.river_y_max) / 2
+        return a.river_y_min - 0.1 if y < middle else a.river_y_max + 0.1
 
     # ------------------------------------------------------------- tick
 
@@ -256,6 +280,7 @@ class BattleEngine:
             if stats is not None and stats.stun_duration > 0:
                 mechanics.apply_stun(self, self.units_of(s.side.other),
                                      s.x, s.y, s.radius, stats.stun_duration)
+            mechanics.spawn_from_spell(s, self, events)
             spell_effects.reschedule(s, self)
 
         # 3. Tower attacks
@@ -313,15 +338,25 @@ class BattleEngine:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
             if targeting.dist(u.x, u.y, tgt.x, tgt.y) <= reach:
-                combat.apply_attack(u, tgt, self.units_of(u.side.other), events,
-                                    damage_scale=mechanics.attack_scale(u))
+                hit = combat.apply_attack(u, tgt, self.units_of(u.side.other), events,
+                                          damage_scale=mechanics.attack_scale(u))
                 mechanics.on_attack(u)
                 u.cooldown = u.stats.hit_speed
+                if u.stats.hit_stun > 0:
+                    for v in hit:
+                        mechanics.stun(v, self.time + u.stats.hit_stun)
+                if u.stats.one_shot:
+                    combat.damage_unit(u, u.hp + u.shield_hp, events)
 
         # 6b. Hero abilities
         heroes.tick_hero_abilities(self, dt, events)
 
-        # 7. Cleanup: deaths, building expiry, king activation
+        # 6c. Waves of Witches, huts and other cards that bring units
+        for u in list(self.units):
+            if u.hp > 0 and not self._is_inactive(u):
+                mechanics.tick_spawner(u, self, dt, events)
+
+        # 7. Cleanup: deaths, time that is up, king activation
         for ev in events:
             if ev["type"] == "tower_fall" and ev["kind"] != "king":
                 self._king_of(ev["side"]).activated = True
@@ -333,7 +368,7 @@ class BattleEngine:
         for u in gone:
             if u.hp <= 0:
                 heroes.on_unit_death(u, self, events)
-                mechanics.on_unit_death(u, self, events)
+            mechanics.on_unit_death(u, self, events)
             self._by_id.pop(u.id, None)
         self.units = [u for u in self.units if u not in gone]
 

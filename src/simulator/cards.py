@@ -16,6 +16,9 @@ CARD_ALIASES: dict[str, str] = {
     "the_log": "log",
 }
 
+# Fields that name another card's unit.
+UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
+
 
 @dataclass(frozen=True)
 class CardStats:
@@ -33,7 +36,7 @@ class CardStats:
     flying: bool = False
     count: int = 1                # units spawned per deploy (swarms)
     splash_radius: float = 0.0    # 0 = single target
-    lifetime: float = 0.0         # buildings only; seconds until self-destruct
+    lifetime: float = 0.0         # seconds until its time is up; 0 = no limit
     # Seconds after placement before this card can target, move, or attack.
     # ~1s covers most of the roster; siege buildings (mortar, x_bow) and a few
     # slow-winding troops take materially longer, which is a real tempo cost
@@ -48,8 +51,12 @@ class CardStats:
     #   ramp_up_*     Inferno Tower/Dragon: damage grows while locked on one
     #                 target and resets on retarget or stun.
     #   death_*       Lava Hound pups, Golem golemites, Balloon/Giant
-    #                 Skeleton death damage.
+    #                 Skeleton death damage. A building also leaves them
+    #                 when its time is up (Tombstone, Goblin Cage).
     #   deploy_anywhere  Miner/Goblin Drill tunnel past placement rules.
+    #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
+    #                 first hit.
+    #   hit_stun      Ice Spirit: seconds that the units it hits stand still.
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 1.6
@@ -60,6 +67,30 @@ class CardStats:
     death_damage: float = 0.0
     death_damage_radius: float = 0.0
     deploy_anywhere: bool = False
+    one_shot: bool = False
+    hit_stun: float = 0.0
+    # Cards that bring other units. Names are keys of cards.yaml.
+    #   spawn         the unit. A troop or building lets `spawn_count` of them
+    #                 out every `spawn_interval` seconds, for the first time
+    #                 `spawn_first` seconds after it can act itself (Witch,
+    #                 Tombstone). A spell brings them where it lands.
+    #   spawn_radius  how far around it they appear, also those it leaves when
+    #                 it dies. 0: in front of a building, else on the spot.
+    #   spawn_ready   seconds until what it brings or leaves can act.
+    #   spawn_elixir  Elixir Collector: elixir for its owner instead of units.
+    #   death_elixir  elixir its end gives its owner; below 0 it goes to the
+    #                 enemy (Elixir Golem).
+    #   second_unit   Goblin Gang: what comes along with the card's own units.
+    spawn: str = ""
+    spawn_count: int = 1
+    spawn_interval: float = 0.0
+    spawn_first: float = 0.0
+    spawn_radius: float = 0.0
+    spawn_ready: float = 0.0
+    spawn_elixir: float = 0.0
+    death_elixir: float = 0.0
+    second_unit: str = ""
+    second_count: int = 0
     # Spell fields
     spell_damage: float = 0.0
     spell_radius: float = 0.0     # a rolling spell: half the width of its lane
@@ -90,8 +121,9 @@ class CardStats:
         if self.is_hero and (not self.ability or self.ability_charge <= 0):
             raise ValueError(f"{self.name}: hero needs ability and ability_charge")
         if self.type == CardType.SPELL:
-            if self.spell_damage <= 0 or self.spell_radius <= 0:
-                raise ValueError(f"{self.name}: spell needs spell_damage and spell_radius")
+            if self.spell_radius <= 0 or (self.spell_damage <= 0 and not self.spawn):
+                raise ValueError(f"{self.name}: spell needs spell_radius, and "
+                                 "spell_damage or a unit to spawn")
         else:
             if self.hp <= 0 or self.damage <= 0:
                 raise ValueError(f"{self.name}: troop/building needs hp and damage")
@@ -147,6 +179,13 @@ def _load_cards_cached(base_path: Path) -> dict[str, CardStats]:
     for alias, canonical in CARD_ALIASES.items():
         if canonical in cards and alias not in cards:
             cards[alias] = replace(cards[canonical], name=alias)
+
+    # A misspelt name would only mean that the card quietly brings nothing.
+    for card in cards.values():
+        for field in UNIT_FIELDS:
+            unit = getattr(card, field)
+            if unit and (unit not in cards or not cards[unit].hp):
+                raise ValueError(f"{card.name}: {field} is {unit!r}, which is not a unit")
 
     return cards
 

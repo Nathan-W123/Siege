@@ -90,8 +90,70 @@ of the game show it open for four tiles behind the river
 (`constants.POCKET_DEPTH`), not up to the tower's own row.
 
 *Simplified:* the whole lane is hit at once instead of over the three seconds
-the roll takes, nothing is pushed back, and the barrel's Barbarian does not
-climb out.
+the roll takes, and nothing is pushed back.
+
+### Cards that bring other units — huts, Witches, Goblin Barrel, Graveyard
+
+The spawner buildings only stood there, Graveyard and Goblin Barrel did a little
+damage where they landed, and the Elixir Collector gave nothing. Now they do what
+they are played for:
+
+| Card | What it brings |
+|---|---|
+| Tombstone | 2 Skeletons every 4 s for 30 s, 4 at its end |
+| Furnace | 1 Fire Spirit every 5 s for 28 s, 1 at its end |
+| Goblin Hut | 3 Spear Goblins every 11 s for 29 s, 1 at its end |
+| Barbarian Hut | 3 Barbarians every 15 s for 30 s, 1 at its end |
+| Goblin Cage | a Goblin Brawler at its end, after 20 s at the latest |
+| Goblin Drill, now a building | 1 Goblin every 3 s for 9 s, 2 at its end |
+| Witch | 4 Skeletons every 7 s |
+| Night Witch | 2 Bats every 5 s, 1 when she falls |
+| Graveyard | 15 Skeletons one by one, 3 to 4 tiles from its middle |
+| Goblin Barrel | 3 Goblins where it lands |
+| Skeleton Barrel, now a flying troop | 7 Skeletons and 52 damage where it bursts |
+| Barbarian Barrel, Royal Delivery | 1 Barbarian, 1 Royal Recruit |
+| Battle Ram, Goblin Giant | 2 Barbarians, 2 Spear Goblins when they fall |
+| Goblin Gang | 3 Spear Goblins behind its 3 Goblins |
+| Elixir Golem | 2 halves, then 4 small ones; the enemy gets 1, 1 and 2 elixir for them |
+| Elixir Collector | 8 elixir in 65 s |
+
+A building leaves its last units also when its time is up, not only when it is
+destroyed, and a freeze or stun delays its next wave.
+
+Spirits, Wall Breakers and the Battle Ram are now gone with their first hit; they used
+to stay and hit again. The Ice Spirit stops what it hits for 1.2 s. What a Golem or a
+Lava Hound leaves acts at once.
+
+*Why it matters:* 51 of the 70 ladder decks hold a card that this changes (23 of them only
+the Ice Spirit), and 10 hold Graveyard, Tombstone, Furnace or Goblin Hut. A policy could
+only learn to keep those four in the hand and to ignore the enemy's.
+
+**Win rates from before and after this change (31 December 2026) cannot be compared.**
+A checkpoint that was trained before it knows none of these effects: train it on, then
+measure it again.
+
+*Where the numbers come from:* counts, pauses, lifetimes, health and costs are those of
+RoyaleAPI's [`cr-api-data`](https://github.com/RoyaleAPI/cr-api-data), the same table as
+in "Card stats" below. The table has the pause between two waves and half a second
+between the units of one; here a whole wave comes out when its first unit is due.
+The table is older than today's game, in which the Furnace walks and the Elixir
+Collector is slower.
+
+Implementation: the `spawn_*`, `death_*`, `second_*`, `one_shot` and `hit_stun` fields in
+`src/simulator/cards.py`; `tick_spawner`, `spawn_from_spell` and `on_unit_death` in
+`src/simulator/mechanics.py`.
+
+*Still simpler than the real game:*
+
+- The Phoenix leaves no egg and the Cannon Cart no cannon. Mother Witch and Goblin Curse
+  turn nobody into a pig or a goblin. The Skeleton King collects no souls. The Suspicious
+  Bush hides nobody. Rascals are three equal units.
+- The Goblin Giant's throwers fight only after his fall, the Goblin Drill does no damage
+  as it comes up, the Heal Spirit hits but does not heal, and a Royal Recruit has no shield.
+- An evolution differs from its card only in numbers: the evolved Goblin Barrel brings
+  one Goblin more for its decoy, the evolved Skeleton Barrel twice as many Skeletons.
+- A unit that a card brings has the level that its own name has in the level file
+  (`configs/card_levels.yaml`), not the level of the card that brings it.
 
 ### Pathing — steer around bodies
 
@@ -115,8 +177,10 @@ So did two cards dropped on one spot. Now a step is allowed if it leads two over
 units apart (`collision.blocked`).
 
 *Why it matters:* 25 of the 70 ladder decks hold at least one of these cards, and a
-policy could only learn that they do nothing. This was so from 31 July to 30 December
-2026, so win rates from that time do not compare with later ones.
+policy could only learn that they do nothing. In 12 matches of the live policy against
+itself, ground units spent 79% of their time locked in each other; now it is 3%. This was
+so from 31 July to 30 December 2026, so win rates from that time do not compare with
+later ones.
 
 *Still simpler than the real game:* units do not push each other. Where a tower is
 crowded, the last ones of a swarm wait behind the others instead of squeezing in (3 of 4
@@ -285,4 +349,4 @@ and the delay is ~1s. Skipped.
    list instead of intuition; every item above was prioritised by argument,
    not by data.
 
-Tests: `tests/test_mechanics.py`.
+Tests: `tests/test_mechanics.py`, `tests/test_spawners.py`.

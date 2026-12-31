@@ -15,6 +15,12 @@
 #   default set it explicitly below. The values here are approximations of
 #   the real game's deploy/wind-up feel, not exact datamined figures — tune
 #   them here rather than in code.
+#
+# spawn, death_spawn, second_unit: other cards' units that this card brings;
+#   src/simulator/cards.py explains the fields that go with them. Numbers,
+#   health, lifetime and cost of the spawner cards are those of the public table
+#   (docs/SIM_FIDELITY.md, "Cards that bring other units"). `spawn_interval` runs
+#   from the first unit of a wave to the first of the next.
 
 knight:
   type: troop
@@ -242,6 +248,8 @@ ice_spirit:
   flying: false
   count: 1
   splash_radius: 1.5
+  one_shot: true
+  hit_stun: 1.2
 
 ice_golem:
   type: troop
@@ -301,6 +309,7 @@ wall_breakers:
   flying: false
   count: 2
   splash_radius: 1.5
+  one_shot: true
 
 royal_hogs:
   type: troop
@@ -333,10 +342,13 @@ royal_giant:
 graveyard:
   type: spell
   cost: 5
-  spell_damage: 1
+  spell_damage: 0
   spell_radius: 4.0
-  spell_delay: 1.0
+  spell_delay: 2.2
   tower_multiplier: 0.0
+  spawn: skeletons
+  spawn_radius: 3.0
+  spawn_ready: 0.4
 
 poison:
   type: spell
@@ -543,6 +555,13 @@ night_witch:
   flying: false
   count: 1
   splash_radius: 0.0
+  spawn: bats
+  spawn_count: 2
+  spawn_interval: 5.0
+  spawn_first: 1.0
+  spawn_radius: 1.5
+  death_spawn: bats
+  death_spawn_count: 1
 
 phoenix:
   type: troop
@@ -686,6 +705,8 @@ goblin_gang:
   flying: false
   count: 3
   splash_radius: 0.0
+  second_unit: spear_goblins
+  second_count: 3
 
 prince:
   type: troop
@@ -717,6 +738,11 @@ witch:
   flying: false
   count: 1
   splash_radius: 1
+  spawn: skeletons
+  spawn_count: 4
+  spawn_interval: 7.0
+  spawn_first: 1.0
+  spawn_radius: 2.0
 
 lava_hound:
   type: troop
@@ -784,14 +810,18 @@ golem:
 tombstone:
   type: building
   cost: 3
-  hp: 260
+  hp: 250
   damage: 1
   hit_speed: 1.0
   range: 0.0
   sight_range: 5.5
   targets: ground
-  lifetime: 40.0
-  deploy_time: 1.5   # spawner: brief wind-up
+  lifetime: 30.0
+  spawn: skeletons
+  spawn_count: 2
+  spawn_interval: 4.0
+  death_spawn: skeletons
+  death_spawn_count: 4
 
 inferno_tower:
   type: building
@@ -835,26 +865,34 @@ x_bow:
 furnace:
   type: building
   cost: 4
-  hp: 500
+  hp: 400
   damage: 1
   hit_speed: 1.0
   range: 0.0
   sight_range: 5.5
   targets: ground
-  lifetime: 50.0
-  deploy_time: 2.0   # spawner: first spawn is delayed
+  lifetime: 28.0
+  spawn: fire_spirits
+  spawn_count: 1
+  spawn_interval: 5.0
+  death_spawn: fire_spirits
+  death_spawn_count: 1
 
 goblin_hut:
   type: building
   cost: 5
-  hp: 600
+  hp: 400
   damage: 1
   hit_speed: 1.0
   range: 0.0
   sight_range: 5.5
   targets: ground
-  lifetime: 40.0
-  deploy_time: 2.0   # spawner: first spawn is delayed
+  lifetime: 29.0
+  spawn: spear_goblins
+  spawn_count: 3
+  spawn_interval: 11.0
+  death_spawn: spear_goblins
+  death_spawn_count: 1
 
 # --- Epic / meta cards (not heroes) ---
 
@@ -881,6 +919,8 @@ barbarian_barrel:
   tower_multiplier: 0.35
   own_ground: true
   roll_range: 4.5
+  spawn: barbarians
+  spawn_ready: 0.5
 
 # --- Evolution base cards (March 2026 meta) ---
 
@@ -900,6 +940,11 @@ battle_ram:
   charge_distance: 3.0
   charge_damage_multiplier: 2.0
   charge_speed_multiplier: 1.8
+  one_shot: true
+  death_spawn: barbarians
+  death_spawn_count: 2
+  spawn_radius: 0.6
+  spawn_ready: 1.0
 
 dart_goblin:
   type: troop
@@ -940,10 +985,13 @@ giant_snowball:
 goblin_barrel:
   type: spell
   cost: 3
-  spell_damage: 50
-  spell_radius: 3.0
+  spell_damage: 0
+  spell_radius: 1.5
   spell_delay: 1.0
   tower_multiplier: 0.35
+  spawn: goblins
+  spawn_count: 3
+  spawn_ready: 1.1
 
 goblin_cage:
   type: building
@@ -954,26 +1002,33 @@ goblin_cage:
   range: 0.0
   sight_range: 5.5
   targets: ground
-  lifetime: 35.0
+  lifetime: 20.0
+  death_spawn: goblin_brawler
+  death_spawn_count: 1
+  spawn_ready: 0.5
 
 goblin_drill:
-  type: troop
+  type: building
   cost: 4
-  hp: 550
-  damage: 90
-  hit_speed: 1.2
-  range: 0.8
+  hp: 900
+  damage: 1
+  hit_speed: 1.1
+  range: 0.0
   sight_range: 5.5
-  speed: 1.5
   targets: ground
-  flying: false
-  count: 1
-  splash_radius: 0.0
+  lifetime: 9.0
   deploy_anywhere: true
+  spawn: goblins
+  spawn_count: 1
+  spawn_interval: 3.0
+  spawn_first: 1.0
+  spawn_ready: 0.5
+  death_spawn: goblins
+  death_spawn_count: 2
 
 goblin_giant:
   type: troop
-  cost: 5
+  cost: 6
   hp: 2085
   damage: 110
   hit_speed: 1.5
@@ -984,6 +1039,10 @@ goblin_giant:
   flying: false
   count: 1
   splash_radius: 0.0
+  death_spawn: spear_goblins
+  death_spawn_count: 2
+  spawn_radius: 0.5
+  spawn_ready: 0.7
 
 inferno_dragon:
   type: troop
@@ -1047,12 +1106,25 @@ royal_recruits:
   splash_radius: 0.0
 
 skeleton_barrel:
-  type: spell
+  type: troop
   cost: 3
-  spell_damage: 40
-  spell_radius: 3.0
-  spell_delay: 1.0
-  tower_multiplier: 0.35
+  hp: 208
+  damage: 1
+  hit_speed: 0.3
+  range: 0.35
+  sight_range: 7.7
+  speed: 1.5
+  targets: buildings_only
+  flying: true
+  count: 1
+  splash_radius: 0.0
+  one_shot: true
+  death_damage: 52.0
+  death_damage_radius: 2.0
+  death_spawn: skeletons
+  death_spawn_count: 7
+  spawn_radius: 1.48
+  spawn_ready: 0.5
 
 # --- Common (missing roster cards) ---
 
@@ -1072,17 +1144,18 @@ spear_goblins:
 
 fire_spirits:
   type: troop
-  cost: 2
-  hp: 27
-  damage: 45
-  hit_speed: 1.0
-  range: 2.5
+  cost: 1
+  hp: 90
+  damage: 81
+  hit_speed: 0.3
+  range: 2.0
   sight_range: 5.5
   speed: 2.0
   targets: both
   flying: false
   count: 1
-  splash_radius: 2.0
+  splash_radius: 2.3
+  one_shot: true
 
 elite_barbarians:
   type: troop
@@ -1143,16 +1216,17 @@ goblin_machine:
 heal_spirit:
   type: troop
   cost: 1
-  hp: 90
-  damage: 1
-  hit_speed: 1.0
+  hp: 109
+  damage: 52
+  hit_speed: 0.3
   range: 2.5
   sight_range: 5.5
   speed: 2.0
   targets: both
   flying: false
   count: 1
-  splash_radius: 2.0
+  splash_radius: 1.5
+  one_shot: true
 
 # --- Rare (missing roster cards) ---
 
@@ -1229,35 +1303,44 @@ suspicious_bush:
 elixir_collector:
   type: building
   cost: 6
-  hp: 320
+  hp: 505
   damage: 1
   hit_speed: 1.0
   range: 0.0
   sight_range: 5.5
   targets: ground
-  lifetime: 70.0
-  deploy_time: 2.0   # pump: first elixir takes a beat
+  lifetime: 65.0
+  spawn_elixir: 1.0
+  spawn_interval: 9.0
+  spawn_first: 9.0
+  death_elixir: 1.0
 
 barbarian_hut:
   type: building
-  cost: 7
+  cost: 6
   hp: 550
   damage: 1
   hit_speed: 1.0
   range: 0.0
   sight_range: 5.5
   targets: ground
-  lifetime: 60.0
-  deploy_time: 2.5   # spawner: heavy, slow to come online
+  lifetime: 30.0
+  spawn: barbarians
+  spawn_count: 3
+  spawn_interval: 15.0
+  death_spawn: barbarians
+  death_spawn_count: 1
 
 royal_delivery:
   type: spell
   cost: 3
   spell_damage: 171
   spell_radius: 3
-  spell_delay: 0.5
+  spell_delay: 2.05
   tower_multiplier: 0.35
   own_ground: true
+  spawn: royal_recruits
+  spawn_ready: 0.25
 
 goblin_curse:
   type: spell
@@ -1315,7 +1398,7 @@ electro_giant:
 
 elixir_golem:
   type: troop
-  cost: 6
+  cost: 3
   hp: 740
   damage: 120
   hit_speed: 1.1
@@ -1326,6 +1409,10 @@ elixir_golem:
   flying: false
   count: 1
   splash_radius: 0.0
+  death_spawn: elixir_golemite
+  death_spawn_count: 2
+  spawn_radius: 0.75
+  death_elixir: -1.0
 
 bomb_tower:
   type: building
@@ -1436,9 +1523,9 @@ ronin:
   count: 1
   splash_radius: 0.0
 
-# Death-spawn products (#36). Not playable on their own — they only exist as
-# what a Lava Hound or Golem leaves behind, which is most of what those cards
-# are actually paying for.
+# Units that other cards leave behind (#36). Not playable on their own — they
+# only exist as what a Lava Hound, Golem, Goblin Cage or Elixir Golem turns
+# into, which is most of what those cards are actually paying for.
 lava_pup:
   type: troop
   cost: 1
@@ -1468,3 +1555,50 @@ golemite:
   splash_radius: 0.0
   death_damage: 60.0
   death_damage_radius: 2.0
+
+goblin_brawler:
+  type: troop
+  cost: 4
+  hp: 485
+  damage: 159
+  hit_speed: 1.1
+  range: 0.8
+  sight_range: 5.5
+  speed: 1.5
+  targets: ground
+  flying: false
+  count: 1
+  splash_radius: 0.0
+
+elixir_golemite:
+  type: troop
+  cost: 1
+  hp: 360
+  damage: 60
+  hit_speed: 1.1
+  range: 0.8
+  sight_range: 7.5
+  speed: 1.0
+  targets: buildings_only
+  flying: false
+  count: 1
+  splash_radius: 0.0
+  death_spawn: elixir_blob
+  death_spawn_count: 2
+  spawn_radius: 0.75
+  death_elixir: -0.5
+
+elixir_blob:
+  type: troop
+  cost: 1
+  hp: 170
+  damage: 30
+  hit_speed: 1.1
+  range: 0.8
+  sight_range: 7.5
+  speed: 1.5
+  targets: buildings_only
+  flying: false
+  count: 1
+  splash_radius: 0.0
+  death_elixir: -0.5

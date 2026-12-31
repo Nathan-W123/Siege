@@ -23,7 +23,7 @@ class Unit:
     cooldown: float               # seconds until next attack allowed
     elixir_value: float           # card cost / spawn count, for trade ledger
     target_id: int | None = None
-    expires_at: float = 0.0       # buildings: sim time of self-destruct; 0 = never
+    expires_at: float = 0.0       # sim time at which its time is up; 0 = never
     radius: float = UNIT_RADIUS
     ability_charge: float = 0.0   # 0–1 progress toward next hero ability
     damage_multiplier: float = 1.0
@@ -39,6 +39,7 @@ class Unit:
     charged: bool = False         # charge complete; next hit is the charged one
     ramp_time: float = 0.0        # seconds locked onto `ramp_target_id`
     ramp_target_id: int | None = None
+    next_wave: float | None = None  # spawners: seconds to the next wave; None = not begun
 
     @property
     def is_building(self) -> bool:

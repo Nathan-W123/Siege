@@ -30,7 +30,9 @@ party-hut rocket-silo tesla tesla-evolution tombstone tombstone-hero x-bow
 # Units the footage names one by one and the project names by the card.
 _CARD_OF_ONE = {
     "archer": "archers", "barbarian": "barbarians", "bat": "bats",
-    "elite-barbarian": "elite_barbarians", "fire-spirit": "fire_spirits",
+    "elite-barbarian": "elite_barbarians", "elixir-golem-big": "elixir_golem",
+    "elixir-golem-mid": "elixir_golemite", "elixir-golem-small": "elixir_blob",
+    "fire-spirit": "fire_spirits",
     "goblin": "goblins", "guard": "guards", "minion": "minions",
     "rascal-boy": "rascals", "rascal-girl": "rascals", "royal-hog": "royal_hogs",
     "royal-recruit": "royal_recruits", "skeleton": "skeletons",
@@ -44,14 +46,12 @@ _CARD_OF_ONE = {
 _STAND_IN = {
     "baby-goblin": "goblins", "barbarian-launcher": "barbarian_hut",
     "berserker": "musketeer", "electro-spirit": "ice_spirit",
-    "elixir-golem-big": "elixir_golem", "elixir-golem-mid": "zappies",
-    "elixir-golem-small": "bomber", "goblin-brawler": "mini_pekka",
     "goblin-demolisher": "hunter", "hog": "royal_hogs",
     "minion-giant": "inferno_dragon", "party-hut": "goblin_hut",
     "phoenix-big": "phoenix", "phoenix-egg": "goblins", "phoenix-small": "minions",
     "raging-prince": "prince", "rocket-silo": "bomb_tower",
     "royal-guardian": "knight", "rune-giant": "royal_giant",
-    "skeleton-barrel": "flying_machine", "spirit-empress": "baby_dragon",
+    "spirit-empress": "baby_dragon",
 }
 
 

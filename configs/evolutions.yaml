@@ -32,6 +32,7 @@ battle_ram:
   hp: 850
   damage: 240
   speed: 1.75
+  one_shot: false       # it bounces back and rams again
 
 bomber:
   hp: 150
@@ -63,25 +64,20 @@ firecracker:
   splash_radius: 2.0
 
 furnace:
-  hp: 600
-  lifetime: 60.0
+  hp: 480
 
 giant_snowball:
   spell_damage: 120
   spell_radius: 3.0
 
 goblin_barrel:
-  spell_damage: 80
-  spell_radius: 3.5
+  spawn_count: 4         # one more goblin for its decoy barrel
 
 goblin_cage:
   hp: 600
-  lifetime: 45.0
 
 goblin_drill:
-  hp: 650
-  damage: 110
-  speed: 1.75
+  hp: 1060
 
 goblin_giant:
   hp: 1700
@@ -161,8 +157,9 @@ skeleton_army:
   damage: 45
 
 skeleton_barrel:
-  spell_damage: 60
-  spell_radius: 3.5
+  hp: 260
+  death_damage: 184.0
+  death_spawn_count: 14  # it carries two barrels
 
 skeletons:
   count: 4

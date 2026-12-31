@@ -41,9 +41,11 @@ class PlayerState:
 
     def regen(self, dt: float, double: bool) -> float:
         """Advance elixir regen by dt seconds. Returns elixir leaked this tick."""
-        rate = (2.0 if double else 1.0) / self.regen_interval
-        gained = rate * dt
-        new = self.elixir + gained
+        return self.gain((2.0 if double else 1.0) / self.regen_interval * dt)
+
+    def gain(self, amount: float) -> float:
+        """Add elixir up to the cap. Returns what was too much for it."""
+        new = self.elixir + amount
         leak = max(0.0, new - self.elixir_max)
         self.elixir = min(new, self.elixir_max)
         self.leaked += leak

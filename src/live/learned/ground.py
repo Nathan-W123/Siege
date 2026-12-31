@@ -44,9 +44,8 @@ BALLOON_DROP = 143.0
 # tiles wide on a corner between tiles.
 TWO_WIDE = frozenset({"tesla", "goblin_drill"})
 
-# Where the card table's type is not what the screen shows: the drill stays
-# where it comes up, and the furnace walks around by now.
-STANDING, WALKING = frozenset({"goblin_drill"}), frozenset({"furnace"})
+# Buildings in the card table that walk around in the game by now.
+WALKING = frozenset({"furnace"})
 
 
 def ground_point(box: tuple[float, float, float, float], card: str,
@@ -83,7 +82,7 @@ def _spot(box: tuple[float, float, float, float], card: str,
 
 
 def _stands_still(plain: str, stats: CardStats) -> bool:
-    return (stats.type is CardType.BUILDING or plain in STANDING) and plain not in WALKING
+    return stats.type is CardType.BUILDING and plain not in WALKING
 
 
 def _on_grid(x: float, y: float, on_corner: bool) -> tuple[float, float]:

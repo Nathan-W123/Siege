@@ -56,10 +56,14 @@ SPECIAL_EFFECTS = frozenset({"freeze", "rage", "tornado", "poison", "clone"})
 #           makes a tornado-into-king-tower activation a real play.
 #   rage    re-applies so units entering the zone later are caught too,
 #           instead of only whoever happened to be standing there at cast.
+#   graveyard lets one Skeleton out each time (`mechanics.spawn_from_spell`):
+#           the public card table has them 0.5 s apart, from 2.2 s
+#           (`spell_delay`) until the spell ends after 9.5 s.
 PERSISTENT_TICKS: dict[str, tuple[int, float]] = {
     "poison": (POISON_TOTAL_TICKS, POISON_TICK_INTERVAL),
     "tornado": (10, TORNADO_DURATION / 10),
     "rage": (12, RAGE_DURATION / 12),
+    "graveyard": (15, 0.5),
 }
 
 
