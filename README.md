@@ -415,7 +415,7 @@ The simulator supports CR-style **heroes** and **evolutions** via config:
 
 | Feature | Config | Rules |
 |---------|--------|-------|
-| **Heroes** | `configs/heroes.yaml` | Max 1 per deck; ability charges on arena, auto-fires at full charge |
+| **Heroes** | `configs/heroes.yaml` | Max 1 per deck; ability charges on arena and fires by itself at full charge, once per hero (Boss Bandit: twice) |
 | **Evolutions** | `configs/evolutions.yaml` | Max 1 per deck; loaded as `{base}_evo` cards with stat overrides |
 
 **Hero abilities** (simplified): `dash` (leap + burst damage), `spawn` (summon troops), `damage_buff` (temporary attack boost).
@@ -591,10 +591,10 @@ left alone and why.
 
 ### Card stats
 
-`configs/cards.yaml` holds **level-1 base Clash Royale values** — the same
-table `configs/arena.yaml`'s towers come from. Troops all scale on one
-per-level curve, so level-1 values preserve every real breakpoint; there is
-nothing to rescale.
+`configs/cards.yaml` holds every card with the numbers of **the first level it has in
+the game**: a Common at level 1, a Rare at 3, an Epic at 6, a Legendary at 9, a Champion
+at 11. The loader takes all of them, like the towers of `configs/arena.yaml`, to one
+common level: level 1, unless the command names other levels (see "Card levels").
 
 Keep it honest with:
 
