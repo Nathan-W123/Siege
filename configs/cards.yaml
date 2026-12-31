@@ -35,6 +35,7 @@ knight:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.7
 
 archers:
   type: troop
@@ -49,6 +50,7 @@ archers:
   flying: false
   count: 2
   splash_radius: 0.0
+  load_time: 0.4
 
 goblins:
   type: troop
@@ -63,6 +65,7 @@ goblins:
   flying: false
   count: 4
   splash_radius: 0.0
+  load_time: 0.7
 
 skeletons:
   type: troop
@@ -77,6 +80,7 @@ skeletons:
   flying: false
   count: 3
   splash_radius: 0.0
+  load_time: 0.5
 
 giant:
   type: troop
@@ -93,6 +97,7 @@ giant:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 1
 
 musketeer:
   type: troop
@@ -107,6 +112,7 @@ musketeer:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.2
 
 minions:
   type: troop
@@ -121,6 +127,7 @@ minions:
   flying: true
   count: 3
   splash_radius: 0.0
+  load_time: 0.5
 
 baby_dragon:
   type: troop
@@ -135,6 +142,7 @@ baby_dragon:
   flying: true
   count: 1
   splash_radius: 1.2
+  load_time: 1.2
 
 mini_pekka:
   type: troop
@@ -149,6 +157,7 @@ mini_pekka:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 1.1
 
 valkyrie:
   type: troop
@@ -163,6 +172,7 @@ valkyrie:
   flying: false
   count: 1
   splash_radius: 2.0
+  load_time: 1.4
 
 hog_rider:
   type: troop
@@ -179,6 +189,7 @@ hog_rider:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 1
 
 fireball:
   type: spell
@@ -215,6 +226,7 @@ cannon:
   sight_range: 5.5
   targets: ground
   lifetime: 30.0
+  load_time: 0
 
 tesla:
   type: building
@@ -226,6 +238,7 @@ tesla:
   sight_range: 5.5
   targets: both
   lifetime: 30.0
+  load_time: 0.7
 
 # --- Meta staple cards (added for ladder deck pool) ---
 
@@ -254,6 +267,7 @@ ice_spirit:
   splash_radius: 1.5
   one_shot: true
   hit_stun: 1.2
+  load_time: 0.1
 
 ice_golem:
   type: troop
@@ -272,6 +286,7 @@ ice_golem:
   splash_radius: 0.0
   death_damage: 40.0
   death_damage_radius: 2.0
+  load_time: 1.5
 
 balloon:
   type: troop
@@ -289,6 +304,7 @@ balloon:
   splash_radius: 0.0
   death_damage: 180.0           # the payload keeps falling after it dies
   death_damage_radius: 2.0
+  load_time: 1.8
 
 miner:
   type: troop
@@ -304,6 +320,7 @@ miner:
   count: 1
   splash_radius: 0.0
   deploy_anywhere: true         # tunnels: any tile on the board is legal
+  load_time: 0.7
 
 wall_breakers:
   type: troop
@@ -319,6 +336,7 @@ wall_breakers:
   count: 2
   splash_radius: 1.5
   one_shot: true
+  load_time: 1
 
 royal_hogs:
   type: troop
@@ -335,6 +353,7 @@ royal_hogs:
   flying: false
   count: 4
   splash_radius: 0.0
+  load_time: 0.8
 
 royal_giant:
   type: troop
@@ -351,6 +370,7 @@ royal_giant:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.8
 
 graveyard:
   type: spell
@@ -425,6 +445,7 @@ barbarians:
   flying: false
   count: 5
   splash_radius: 0.0
+  load_time: 0.9
 
 bomber:
   type: troop
@@ -439,6 +460,7 @@ bomber:
   flying: false
   count: 1
   splash_radius: 1.5
+  load_time: 1.6
 
 ice_wizard:
   type: troop
@@ -453,6 +475,7 @@ ice_wizard:
   flying: false
   count: 1
   splash_radius: 1.0
+  load_time: 1.2
 
 electro_wizard:
   type: troop
@@ -468,6 +491,7 @@ electro_wizard:
   count: 1
   splash_radius: 0.0
   hit_stun: 0.5
+  load_time: 1.2
 
 wizard:
   type: troop
@@ -482,6 +506,7 @@ wizard:
   flying: false
   count: 1
   splash_radius: 1.5
+  load_time: 1
 
 executioner:
   type: troop
@@ -496,6 +521,7 @@ executioner:
   flying: false
   count: 1
   splash_radius: 1
+  load_time: 0.4
 
 bowler:
   type: troop
@@ -510,6 +536,7 @@ bowler:
   flying: false
   count: 1
   splash_radius: 1.8
+  load_time: 2
 
 lumberjack:
   type: troop
@@ -524,6 +551,7 @@ lumberjack:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.4
 
 bandit:
   type: troop
@@ -541,6 +569,7 @@ bandit:
   charge_distance: 4.0          # the dash: long run-up, big burst
   charge_damage_multiplier: 2.0
   charge_speed_multiplier: 2.5
+  load_time: 0.6
 
 pekka:
   type: troop
@@ -555,6 +584,7 @@ pekka:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 1.3
 
 night_witch:
   type: troop
@@ -576,6 +606,7 @@ night_witch:
   spawn_radius: 1.5
   death_spawn: bats
   death_spawn_count: 1
+  load_time: 0.55
 
 phoenix:
   type: troop
@@ -590,6 +621,7 @@ phoenix:
   flying: true
   count: 1
   splash_radius: 0.0
+  load_time: 0.5
 
 bats:
   type: troop
@@ -604,6 +636,7 @@ bats:
   flying: true
   count: 5
   splash_radius: 0.0
+  load_time: 0.7
 
 skeleton_army:
   type: troop
@@ -618,6 +651,7 @@ skeleton_army:
   flying: false
   count: 15
   splash_radius: 0.0
+  load_time: 0.5
 
 fisherman:
   type: troop
@@ -632,6 +666,7 @@ fisherman:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 1.2
 
 hunter:
   type: troop
@@ -646,6 +681,7 @@ hunter:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 1.4
 
 ram_rider:
   type: troop
@@ -663,6 +699,7 @@ ram_rider:
   charge_distance: 3.0
   charge_damage_multiplier: 2.0
   charge_speed_multiplier: 1.7
+  load_time: 1.2
 
 zappies:
   type: troop
@@ -678,6 +715,7 @@ zappies:
   count: 3
   splash_radius: 0.0
   hit_stun: 0.5
+  load_time: 1
 
 firecracker:
   type: troop
@@ -692,6 +730,7 @@ firecracker:
   flying: false
   count: 1
   splash_radius: 1.5
+  load_time: 2.35
 
 mega_minion:
   type: troop
@@ -706,6 +745,7 @@ mega_minion:
   flying: true
   count: 1
   splash_radius: 0.0
+  load_time: 1.1
 
 goblin_gang:
   type: troop
@@ -722,6 +762,7 @@ goblin_gang:
   splash_radius: 0.0
   second_unit: spear_goblins
   second_count: 3
+  load_time: 0.7
 
 prince:
   type: troop
@@ -739,6 +780,7 @@ prince:
   charge_distance: 3.5          # tiles of clear run before the charge lands
   charge_damage_multiplier: 2.0
   charge_speed_multiplier: 1.8
+  load_time: 0.9
 
 witch:
   type: troop
@@ -758,6 +800,7 @@ witch:
   spawn_interval: 7.0
   spawn_first: 1.0
   spawn_radius: 2.0
+  load_time: 0.4
 
 lava_hound:
   type: troop
@@ -774,6 +817,7 @@ lava_hound:
   splash_radius: 0.0
   death_spawn: lava_pup
   death_spawn_count: 3
+  load_time: 0.3
 
 minion_horde:
   type: troop
@@ -788,6 +832,7 @@ minion_horde:
   flying: true
   count: 6
   splash_radius: 0.0
+  load_time: 0.5
 
 dark_prince:
   type: troop
@@ -805,6 +850,7 @@ dark_prince:
   charge_distance: 3.5
   charge_damage_multiplier: 2.0
   charge_speed_multiplier: 1.7
+  load_time: 0.9
 
 golem:
   type: troop
@@ -826,6 +872,7 @@ golem:
   death_damage: 140.0
   death_damage_radius: 2.0
   deploy_time: 3.0
+  load_time: 1.5
 
 tombstone:
   type: building
@@ -856,6 +903,7 @@ inferno_tower:
   deploy_time: 1.0
   ramp_up_time: 3.0             # seconds on one target to reach full beam
   ramp_up_multiplier: 6.0       # ...and 6x damage once it gets there
+  load_time: 1.2
 
 mortar:
   type: building
@@ -869,6 +917,7 @@ mortar:
   lifetime: 30.0
   deploy_time: 3.5   # siege: long wind-up before the first shell
   splash_radius: 2
+  load_time: 4
 
 x_bow:
   type: building
@@ -881,6 +930,7 @@ x_bow:
   targets: ground
   lifetime: 30.0
   deploy_time: 3.5   # siege: long load before it starts firing
+  load_time: 0
 
 furnace:
   type: building
@@ -929,6 +979,7 @@ magic_archer:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.6
 
 barbarian_barrel:
   type: spell
@@ -965,6 +1016,7 @@ battle_ram:
   death_spawn_count: 2
   spawn_radius: 0.6
   spawn_ready: 1.0
+  load_time: 0.05
 
 dart_goblin:
   type: troop
@@ -979,6 +1031,7 @@ dart_goblin:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.35
 
 electro_dragon:
   type: troop
@@ -994,6 +1047,7 @@ electro_dragon:
   count: 1
   splash_radius: 2.0
   hit_stun: 0.5
+  load_time: 1.4
 
 giant_snowball:
   type: spell
@@ -1066,6 +1120,7 @@ goblin_giant:
   death_spawn_count: 2
   spawn_radius: 0.5
   spawn_ready: 0.7
+  load_time: 0.7
 
 inferno_dragon:
   type: troop
@@ -1082,6 +1137,7 @@ inferno_dragon:
   splash_radius: 0.0
   ramp_up_time: 3.0
   ramp_up_multiplier: 6.0
+  load_time: 1.2
 
 mega_knight:
   type: troop
@@ -1096,6 +1152,7 @@ mega_knight:
   flying: false
   count: 1
   splash_radius: 1.3
+  load_time: 1.2
 
 royal_ghost:
   type: troop
@@ -1113,6 +1170,7 @@ royal_ghost:
   charge_distance: 4.0
   charge_damage_multiplier: 1.8
   charge_speed_multiplier: 2.2
+  load_time: 1.2
 
 royal_recruits:
   type: troop
@@ -1127,6 +1185,7 @@ royal_recruits:
   flying: false
   count: 6
   splash_radius: 0.0
+  load_time: 0.8
 
 skeleton_barrel:
   type: troop
@@ -1149,6 +1208,7 @@ skeleton_barrel:
   death_spawn_count: 7
   spawn_radius: 1.48
   spawn_ready: 0.5
+  load_time: 0.2
 
 # --- Common (missing roster cards) ---
 
@@ -1165,6 +1225,7 @@ spear_goblins:
   flying: false
   count: 3
   splash_radius: 0.0
+  load_time: 1.2
 
 fire_spirits:
   type: troop
@@ -1180,6 +1241,7 @@ fire_spirits:
   count: 1
   splash_radius: 2.3
   one_shot: true
+  load_time: 0.1
 
 elite_barbarians:
   type: troop
@@ -1194,6 +1256,7 @@ elite_barbarians:
   flying: false
   count: 2
   splash_radius: 0.0
+  load_time: 0.9
 
 guards:
   type: troop
@@ -1208,6 +1271,7 @@ guards:
   flying: false
   count: 3
   splash_radius: 0.0
+  load_time: 0.6
 
 rascals:
   type: troop
@@ -1222,6 +1286,7 @@ rascals:
   flying: false
   count: 3
   splash_radius: 0.0
+  load_time: 0.5
 
 goblin_machine:
   type: troop
@@ -1251,6 +1316,7 @@ heal_spirit:
   count: 1
   splash_radius: 1.5
   one_shot: true
+  load_time: 0.1
 
 # --- Rare (missing roster cards) ---
 
@@ -1267,6 +1333,7 @@ battle_healer:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 1.2
 
 skeleton_dragons:
   type: troop
@@ -1281,6 +1348,7 @@ skeleton_dragons:
   flying: true
   count: 2
   splash_radius: 0.8
+  load_time: 1.5
 
 flying_machine:
   type: troop
@@ -1295,6 +1363,7 @@ flying_machine:
   flying: true
   count: 1
   splash_radius: 0.0
+  load_time: 0.6
 
 three_musketeers:
   type: troop
@@ -1309,6 +1378,7 @@ three_musketeers:
   flying: false
   count: 3
   splash_radius: 0.0
+  load_time: 0.2
 
 suspicious_bush:
   type: troop
@@ -1391,6 +1461,7 @@ giant_skeleton:
   splash_radius: 0.0
   death_damage: 350.0           # the bomb is the card
   death_damage_radius: 3.0
+  load_time: 1.1
 
 cannon_cart:
   type: troop
@@ -1405,6 +1476,7 @@ cannon_cart:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.4
 
 electro_giant:
   type: troop
@@ -1419,6 +1491,7 @@ electro_giant:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.6
 
 elixir_golem:
   type: troop
@@ -1437,6 +1510,7 @@ elixir_golem:
   death_spawn_count: 2
   spawn_radius: 0.75
   death_elixir: -1.0
+  load_time: 0.3
 
 bomb_tower:
   type: building
@@ -1449,6 +1523,7 @@ bomb_tower:
   targets: ground
   lifetime: 30.0
   splash_radius: 1.5
+  load_time: 1.1
 
 rage:
   type: spell
@@ -1489,6 +1564,7 @@ princess:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 2.5
 
 sparky:
   type: troop
@@ -1504,6 +1580,8 @@ sparky:
   count: 1
   splash_radius: 1.8
   deploy_time: 1.0
+  load_time: 3
+  loads_first: true
 
 mother_witch:
   type: troop
@@ -1518,6 +1596,7 @@ mother_witch:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.7
 
 void:
   type: troop
@@ -1563,6 +1642,7 @@ lava_pup:
   flying: true
   count: 1
   splash_radius: 0.0
+  load_time: 0.7
 
 golemite:
   type: troop
@@ -1581,6 +1661,7 @@ golemite:
   splash_radius: 0.0
   death_damage: 62.0
   death_damage_radius: 2.0
+  load_time: 1.5
 
 goblin_brawler:
   type: troop
@@ -1595,6 +1676,7 @@ goblin_brawler:
   flying: false
   count: 1
   splash_radius: 0.0
+  load_time: 0.9
 
 elixir_golemite:
   type: troop
@@ -1613,6 +1695,7 @@ elixir_golemite:
   death_spawn_count: 2
   spawn_radius: 0.75
   death_elixir: -0.5
+  load_time: 0.3
 
 elixir_blob:
   type: troop
@@ -1628,3 +1711,4 @@ elixir_blob:
   count: 1
   splash_radius: 0.0
   death_elixir: -0.5
+  load_time: 0.3

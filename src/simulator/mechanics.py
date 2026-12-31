@@ -44,12 +44,36 @@ from src.simulator.entities import Tower, Unit
 from src.simulator.targeting import dist
 
 if TYPE_CHECKING:
+    from src.simulator.cards import CardStats, TowerStats
     from src.simulator.engine import BattleEngine
     from src.simulator.entities import PendingSpell
 
 # How far in front of a building's middle its units come out: a building is
 # three tiles deep, and a unit half a tile in radius.
 DOOR = 1.5
+
+
+# ------------------------------------------------------------- first hit
+
+
+def strike_time(stats: "CardStats | TowerStats") -> float:
+    """Seconds from the moment a target is in reach to the hit on it.
+
+    Of the time from one hit to the next, `load_time` can be done ahead. A beam
+    (Inferno Tower) loads for longer than that, and on its target.
+    """
+    load = stats.load_time
+    if load is None:
+        return 0.0
+    return load if load > stats.hit_speed else stats.hit_speed - load
+
+
+def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
+    """Nothing in reach yet, or another target than before: the strike is still
+    to come. Only a charge hits the moment it connects. `ahead` is what this
+    tick still takes off the cooldown."""
+    if not unit.charged:
+        unit.cooldown = max(unit.cooldown, strike_time(unit.stats) + ahead)
 
 
 # --------------------------------------------------------------- charge
@@ -66,6 +90,7 @@ def advance_charge(unit: "Unit", distance_moved: float) -> None:
     unit.charge_progress += distance_moved
     if unit.charge_progress >= unit.stats.charge_distance - 1e-6:   # a sum of small steps
         unit.charged = True
+        unit.cooldown = 0.0
 
 
 def break_charge(unit: "Unit") -> None:
@@ -143,7 +168,7 @@ def on_stun(body: Unit | Tower) -> None:
     if isinstance(body, Unit):
         break_charge(body)
         break_ramp(body)
-    body.cooldown = body.stats.hit_speed
+    body.cooldown = max(body.stats.hit_speed, strike_time(body.stats))
     body.target_id = None
 
 

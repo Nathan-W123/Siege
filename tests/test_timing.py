@@ -1,0 +1,119 @@
+"""When things happen: the first hit of a unit, and what a placed card does
+before and after it stands there.
+
+The times are those of the public card table (docs/SIM_FIDELITY.md).
+"""
+from __future__ import annotations
+
+import pytest
+
+from src.simulator import mechanics
+from src.simulator.constants import Side
+from src.simulator.targeting import dist
+from tests.conftest import dummy_stats, make_engine, spawn_unit
+from tests.test_mechanics import kings_only
+
+
+def seconds_to_a_hit(eng, victim, limit=12.0):
+    """How long it takes until `victim` is hurt the next time."""
+    start, hp = eng.time, victim.hp
+    while victim.hp == hp:
+        assert eng.time < start + limit, "never hit"
+        eng.tick()
+    return eng.time - start
+
+
+def seconds_from_arrival_to_a_hit(eng, walker, victim, limit=12.0):
+    """Counted from the beginning of the tick in which `victim` comes in reach."""
+    hp, reach = victim.hp, walker.stats.range + walker.radius + victim.radius
+    arrived = None
+    while victim.hp == hp:
+        assert eng.time < limit, "never hit"
+        if dist(walker.x, walker.y, victim.x, victim.y) > reach:
+            arrived = eng.time
+        eng.tick()
+    return eng.time - arrived
+
+
+# --------------------------------------------------------------- first hit
+
+FIRST_HITS = {"knight": 0.5, "mini_pekka": 0.5, "valkyrie": 0.1, "barbarians": 0.4, "musketeer": 0.8,
+              "cannon": 0.9, "mortar": 1.0, "inferno_tower": 1.2, "sparky": 4.0}
+
+
+@pytest.mark.parametrize("name,seconds", FIRST_HITS.items())
+def test_a_card_placed_next_to_its_target_only_has_to_strike(cards, arena, name, seconds):
+    eng = kings_only(make_engine(cards, arena))
+    card = cards[name]
+    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 5.0 + card.range + 0.9)
+    eng.spawn_units(card, Side.BOTTOM, 9.0, 5.0, 1)
+    assert seconds_to_a_hit(eng, bag) == pytest.approx(card.deploy_time + seconds, abs=0.01)
+    if name != "sparky":
+        assert seconds_to_a_hit(eng, bag) == pytest.approx(card.hit_speed, abs=0.11)
+
+
+@pytest.mark.parametrize("name", ["knight", "mini_pekka", "valkyrie", "barbarians"])
+def test_a_unit_that_walked_strikes_when_it_arrives(cards, arena, name):
+    eng = kings_only(make_engine(cards, arena))
+    walker = spawn_unit(eng, cards[name], Side.BOTTOM, 9.0, 4.0)
+    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 8.45 + cards[name].range)
+    assert seconds_from_arrival_to_a_hit(eng, walker, bag) == pytest.approx(
+        FIRST_HITS[name], abs=0.01)
+
+
+def test_another_target_takes_another_strike_but_no_loading(cards, arena):
+    eng = kings_only(make_engine(cards, arena))
+    knight = spawn_unit(eng, cards["knight"], Side.BOTTOM, 9.0, 8.0)
+    first, second, third = (spawn_unit(eng, dummy_stats(), Side.TOP, x, 9.0)
+                            for x in (9.0, 9.5, 10.0))
+    first.hp = 1.0
+    seconds_to_a_hit(eng, first)
+    assert seconds_to_a_hit(eng, second) == pytest.approx(1.2, abs=0.01), "its own kill"
+    knight.cooldown = 0.2
+    second.hp = 0.0                     # somebody else's
+    assert seconds_to_a_hit(eng, third) == pytest.approx(0.5, abs=0.11)
+
+
+def test_a_charge_hits_when_it_connects(cards, arena):
+    eng = kings_only(make_engine(cards, arena))
+    prince = spawn_unit(eng, cards["prince"], Side.BOTTOM, 9.0, 4.0)
+    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 12.0)
+    assert seconds_from_arrival_to_a_hit(eng, prince, bag) <= 0.11
+    assert 1_000_000.0 - bag.hp == pytest.approx(2 * cards["prince"].damage)
+
+
+@pytest.mark.parametrize("chaser_first", [True, False])
+def test_a_unit_hits_what_walks_away_from_it(cards, arena, chaser_first):
+    """Its strike goes on while it keeps up, whoever of the two moves first."""
+    eng = kings_only(make_engine(cards, arena))
+    spawn_unit(eng, cards["knight"], Side.BOTTOM, 3.5, 27.0)
+    giant = spawn_unit(eng, cards["giant"], Side.TOP, 3.5, 24.8)
+    if not chaser_first:
+        eng.units.reverse()
+    for _ in range(100):
+        eng.tick()
+    assert giant.y < 18.0, "it walked on"
+    assert cards["giant"].hp - giant.hp >= 6 * cards["knight"].damage
+
+
+@pytest.mark.parametrize("kind,seconds", [("princess_left", 0.8), ("king", 0.5)])
+def test_a_tower_strikes_what_comes_into_its_range(cards, arena, kind, seconds):
+    eng = make_engine(cards, arena)
+    tower = next(t for t in eng.towers if t.side == Side.TOP and t.kind == kind)
+    eng.towers = [tower, *(t for t in eng.towers if t.is_king and t is not tower)]
+    tower.activated = True
+    for _ in range(20):
+        eng.tick()
+    bag = spawn_unit(eng, dummy_stats(), Side.BOTTOM, tower.x, tower.y - 5.0)
+    assert seconds_to_a_hit(eng, bag) == pytest.approx(seconds, abs=0.01)
+    assert seconds_to_a_hit(eng, bag) == pytest.approx(tower.stats.hit_speed, abs=0.01)
+
+
+def test_a_stunned_beam_has_to_load_again(cards, arena):
+    eng = kings_only(make_engine(cards, arena))
+    inferno = spawn_unit(eng, cards["inferno_tower"], Side.BOTTOM, 9.0, 5.0)
+    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 9.0)
+    for _ in range(20):
+        eng.tick()
+    mechanics.stun(inferno, eng.time + 0.5)
+    assert seconds_to_a_hit(eng, bag) == pytest.approx(0.5 + 1.2, abs=0.11)

@@ -13,11 +13,13 @@ towers:
     hp: 1400
     damage: 50
     hit_speed: 0.8
+    load_time: 0.0       # so its first shot takes a whole hit_speed
     range: 7.5
   king:
     hp: 2400
     damage: 50
     hit_speed: 1.0
+    load_time: 0.5
     range: 7.0
   # Bottom-side positions; top side is mirrored (x, height - y).
   positions:

@@ -46,6 +46,11 @@ class CardStats:
     # slow-winding troops take materially longer, which is a real tempo cost
     # the agent should have to plan around. Override per card in cards.yaml.
     deploy_time: float = DEFAULT_DEPLOY_TIME
+    # The part of `hit_speed` that is done before there is a target in reach, on
+    # the way or while the card is placed (mechanics.strike_time). None = not
+    # known. `loads_first`: Sparky, who is placed without it.
+    load_time: float | None = None
+    loads_first: bool = False
     # Some cards see far, but not straight on or to the side: the limit in tiles
     # up and down the board, and across it. 0 = no limit but `sight_range`.
     sight_ahead: float = 0.0
@@ -236,6 +241,7 @@ class TowerStats:
     damage: float
     hit_speed: float
     range: float
+    load_time: float | None = None  # as in CardStats
 
 
 @dataclass(frozen=True)

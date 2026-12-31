@@ -179,11 +179,10 @@ def scale_arena(
 
     def scaled(stats: TowerStats, key: str) -> TowerStats:
         ref = towers.get(key, {})
-        return TowerStats(
+        return replace(
+            stats,
             hp=round(stats.hp * growth(ref.get("hp_per_level"), levels.tower)),
             damage=round(stats.damage * growth(ref.get("damage_per_level"), levels.tower)),
-            hit_speed=stats.hit_speed,
-            range=stats.range,
         )
 
     return replace(arena,
