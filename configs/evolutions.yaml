@@ -14,15 +14,18 @@
 # numbers of its card. What an evolution can do beyond them is not simulated: the Knight's
 # shield, the Goblins of the Mortar's shells, Skeletons that multiply, ...
 # Some had more health than their card at first, or hit faster. By Supercell's balance
-# changes that is over: 5 March 2024 (hits of the Knight), 7 May 2024 (health of six cards),
-# 16 June 2024 (health of the Knight), 24 October 2025 (health of Valkyrie and Goblin
+# changes most of that is over: 5 March 2024 (hits of the Knight), 7 May 2024 (health of six
+# cards), 16 June 2024 (health of the Knight), 24 October 2025 (health of Valkyrie and Goblin
 # Cage), 4 August 2026 (health of the Barbarians, hits of the Mortar). Skeletons are 3 like
 # the card's since 7 January 2025.
 
 archers:
+  range: 6.0
+  sight_range: 6.0      # it has to cover the range; no source has it
 baby_dragon:
 barbarians:
 bats:
+  hp: 48
 battle_ram:
   one_shot: false       # it bounces back and rams again
   recoil: 3.5   # far enough to charge again; no source says how far
@@ -55,6 +58,7 @@ royal_hogs:
 royal_recruits:
 skeleton_army:
 skeleton_barrel:
+  hp: 260
   death_damage: 127.5   # it carries two barrels
   death_spawn_count: 14
 skeletons:
@@ -63,4 +67,5 @@ valkyrie:
 wall_breakers:
 witch:
 wizard:
+  shield: 83
 zap:

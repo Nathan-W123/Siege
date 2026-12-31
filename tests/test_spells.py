@@ -66,11 +66,12 @@ def tower_of(engine, side, kind="princess_left"):
 # ------------------------------------------------------------ how often and whom
 
 # How often a spell hurts one that stays in it, and what a tower takes of what a troop takes:
-# Supercell's numbers of December 2026 for level 11. No page has the Tornado's share.
-HITS = {"arrows": (3, 75 / 366), "earthquake": (3, 147 / 246), "poison": (8, 21 / 91),
-        "tornado": (1, 0.17), "lightning": (1, 265 / 1056), "freeze": (1, 37 / 148),
+# Supercell's numbers of December 2026 for level 11. Those of Poison, Tornado and Goblin Curse
+# are the whole ones of level 1 behind the 20 of 92, 23 of 84 and 10 of 35 at level 11.
+HITS = {"arrows": (3, 75 / 366), "earthquake": (3, 147 / 246), "poison": (8, 8 / 36),
+        "tornado": (1, 9 / 33), "lightning": (1, 265 / 1056), "freeze": (1, 37 / 148),
         "zap": (1, 48 / 192), "giant_snowball": (1, 45 / 179), "rage": (1, 45 / 179),
-        "fireball": (1, 159 / 689), "rocket": (1, 342 / 1484), "log": (1, 35 / 266)}
+        "fireball": (1, 159 / 689), "rocket": (1, 342 / 1484), "log": (1, 35 / 268)}
 
 
 @pytest.mark.parametrize("name", HITS)

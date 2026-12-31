@@ -422,7 +422,7 @@ def test_a_short_stun_does_not_end_a_long_freeze(quiet, cards):
 @pytest.mark.parametrize("name, hp, hit, cost", [
     ("tombstone", 250, None, 3), ("furnace", 343, 84.5, 4), ("goblin_hut", 400, None, 5),
     ("barbarian_hut", 550, None, 6), ("goblin_cage", 368, None, 4),
-    ("goblin_drill", 819, None, 4), ("skeleton_barrel", 208, 64, 3),
+    ("goblin_drill", 820, None, 4), ("skeleton_barrel", 208, 64, 3),
     ("goblin_brawler", 529, 159, 4), ("fire_spirits", 84, 84, 1), ("heal_spirit", 101.5, 52, 1),
     ("elixir_golem", 740, 120, 3), ("elixir_golemite", 360, 60, 1), ("elixir_blob", 170, 30, 1)])
 def test_what_they_hold_and_how_hard_they_hit(name, hp, hit, cost):

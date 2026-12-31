@@ -35,7 +35,7 @@
 
 card_levels:
   # The level of every card not listed under `overrides`, the opponent's
-  # included. 1-15. The 11 here and below is only a placeholder.
+  # included. 1-16. The 11 here and below is only a placeholder.
   default: 11
 
   # The King Tower's level, which sets the health and damage of all towers:

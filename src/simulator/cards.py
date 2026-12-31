@@ -28,9 +28,11 @@ DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "dash_damage", "land_
 # numbers of its own first level; `load_cards` takes all of them down to level 1.
 FIRST_LEVEL = {"common": 1, "rare": 3, "epic": 6, "legendary": 9, "champion": 11}
 # Health and damage at level 1, 2, 3, ... as multiples of level 1. All cards follow this
-# one ladder: whatever their first level is, the next has 1.1 times its numbers, the one
-# after it 1.21 times, ... without the fraction.
-GROWTH = (1.0, 1.1, 1.21, 1.33, 1.46, 1.6, 1.76, 1.93, 2.12, 2.33, 2.56, 2.81, 3.09, 3.39, 3.72)
+# one ladder. Since its update of 31 March 2025 the game has one whole number for each of
+# them, that of level 1 even if the card begins later; at any other level it is times this,
+# without the fraction.
+GROWTH = (1.0, 1.1, 1.21, 1.33, 1.46, 1.6, 1.76, 1.93, 2.12, 2.33, 2.56, 2.81, 3.09, 3.39, 3.72,
+          4.09)
 
 
 def _strike(stats: CardStats | TowerStats) -> float:
@@ -329,30 +331,26 @@ class CardStats:
                 raise ValueError(f"{self.name}: sight_range must cover attack range")
 
 
-def scaled(card: CardStats, by: float, whole: bool = False) -> CardStats:
+def scaled(card: CardStats, by: float, nearest: bool = False) -> CardStats:
     """`card` with all its health and damage times `by`."""
     amounts = HEALTH_FIELDS + DAMAGE_FIELDS
     if card.ability in ("dash", "shield"):      # for the other abilities it is a factor
         amounts += ("ability_damage",)
     return replace(card, **{
-        f: times(getattr(card, f), by, whole) for f in amounts if getattr(card, f)})
+        f: times(getattr(card, f), by, nearest) for f in amounts if getattr(card, f)})
 
 
 def at_level(card: CardStats, level: int) -> CardStats:
-    """`card`, as `load_cards` has it, at `level`: from its first level on with the very
-    numbers of the game. Below that the game has no such card, and it keeps its fractions."""
-    first = FIRST_LEVEL[card.rarity]
-    if level < first:
-        return scaled(card, GROWTH[level - 1])
-    return scaled(scaled(card, GROWTH[first - 1]), GROWTH[level - first], whole=True)
+    """`card`, as `load_cards` has it, at `level`."""
+    return scaled(card, GROWTH[level - 1])
 
 
-def times(amount: float, by: float, whole: bool = False) -> float:
-    """In 64ths, near enough to keep the ratios between small numbers. `whole` drops the
-    fraction like the game; `amount` is then a number of the files, but for its 64ths."""
-    if whole:
-        return float(int(round(amount, 1) * by))
-    return round(amount * by * 64) / 64
+def times(amount: float, by: float, nearest: bool = False) -> float:
+    """A whole number: without the fraction, or the `nearest`, which is 1 at least. The
+    millionth is for products like 1.1 * 50 that come out a hair too small."""
+    if nearest:
+        return max(1.0, float(int(amount * by + 0.5)))
+    return float(int(amount * by + 1e-6))
 
 
 def _parse_card(name: str, spec: dict, cards: dict[str, CardStats]) -> CardStats:
@@ -422,7 +420,8 @@ def _load_cards_cached(base_path: Path) -> dict[str, CardStats]:
     ~1500 lines of YAML per reset was a large share of training wall-clock for
     data that never changes within a run.
     """
-    return {name: scaled(card, 1 / GROWTH[FIRST_LEVEL[card.rarity] - 1])
+    # By way of level 11: from there the numbers of level 1 were made.
+    return {name: scaled(card, GROWTH[11 - FIRST_LEVEL[card.rarity]] / GROWTH[10], nearest=True)
             for name, card in read_cards(base_path).items()}
 
 

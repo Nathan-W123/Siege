@@ -46,14 +46,14 @@ def test_ground_splash_does_not_hit_air(cards, arena):
 
 def test_a_princess_hits_all_within_two_tiles_of_her_target(arena):
     """Flyers too. In the table her damage is on one of five arrows, where the sync script
-    does not look: 140 at level 9, at which she begins."""
+    does not look. There it is 140 at level 9, at which she begins, in the game 139 by now."""
     cards, _ = scaled_tables(level=9)
     eng = make_engine(cards, arena)
     princess = spawn_unit(eng, cards["princess"], Side.BOTTOM, 9.0, 10.0)
     bags = [spawn_unit(eng, dummy_stats(f"bag{x}", flying=x == 10.9), Side.TOP, x, 18.5)
             for x in (9.0, 10.9, 12.0)]
     combat.apply_attack(princess, bags[0], eng.units_of(Side.TOP), [])
-    assert [1_000_000.0 - bag.hp for bag in bags] == [140, 140, 0]
+    assert [1_000_000.0 - bag.hp for bag in bags] == [139, 139, 0]
 
 
 def test_spell_delay_and_tower_multiplier(cards, arena):

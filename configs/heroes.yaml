@@ -81,7 +81,7 @@ archer_queen:
   splash_radius: 0.0
   ability: damage_buff
   ability_charge: 24.0
-  ability_duration: 4.0
+  ability_duration: 3.5
   ability_damage: 1.5
   load_time: 0.9
 
@@ -205,7 +205,7 @@ hero_goblins:
   ability: spawn
   ability_charge: 20.0
   ability_spawn: goblins
-  ability_spawn_count: 3
+  ability_spawn_count: 2
 
 hero_musketeer:
   base: musketeer
@@ -237,7 +237,7 @@ hero_wizard:
   is_hero: true
   ability: damage_buff
   ability_charge: 20.0
-  ability_duration: 5.0
+  ability_duration: 3.5
   ability_damage: 1.5
 
 hero_ice_golem:
@@ -277,7 +277,7 @@ hero_mega_minion:
   is_hero: true
   ability: dash
   ability_charge: 20.0
-  ability_damage: 150
+  ability_damage: 199.1
   ability_radius: 2.0
 
 hero_tombstone:

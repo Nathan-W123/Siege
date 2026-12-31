@@ -13,7 +13,10 @@
 #             the card's rarity, as in cards.yaml, with a decimal where that is needed to
 #             come out right. `null`: the card no longer has it.
 #   level_11  what Supercell writes: its pages give the numbers of level 11 (`level_1` where
-#             a page has those of level 1). Missing where a page has only a percentage.
+#             a page has those of level 1). Missing where a page has only a percentage. On
+#             31 March 2025 every number of level 1 became a whole one, from which all
+#             other levels follow (page 2025-04-update). What was written before can be up to
+#             3 off since; then this is the number of today, and a note has the page's.
 #   changed   the months in which it changed; `pages` says where.
 #   note      how a number was worked out that stands on no page as it is here
 #
@@ -21,10 +24,10 @@
 # Where a page changes only the hit speed, the first hit stays what it was, so load_time has
 # moved with it.
 
-pages:   # below https://supercell.com/en/games/clashroyale/blog/
+pages:   # below https://supercell.com/en/games/clashroyale/blog/ if it is no whole address
   2023-10: release-notes/balance-changes-october-2023/
   2024-01: release-notes/january-balance-changes/
-  2024-03: https://mobilematters.gg/news/clash-royale/clash-royale-balance-changes-march-2024   # not Supercell's, whose page could not be found; its numbers fit those of later months
+  2024-03: https://supercell.com/en/games/clashroyale/zh/blog/release-notes/2024年3月平衡性調整/   # the English page is gone
   2024-05: release-notes/may-balance-changes/
   2024-06: release-notes/june-balance-changes/
   2024-07: news/july-balance-changes/
@@ -34,14 +37,17 @@ pages:   # below https://supercell.com/en/games/clashroyale/blog/
   2025-01: release-notes/january-balance-changes-2/
   2025-02: release-notes/february-balance-changes/
   2025-03: release-notes/march-balance-changes/
+  2025-04-update: release-notes/april-update/
   2025-04: release-notes/april-balance-changes/
   2025-05: release-notes/may-balance-changes-2/
   2025-06: release-notes/june-balance-changes-2/
   2025-07: release-notes/july-balance-changes-2/
   2025-08: release-notes/august-balance-changes-2/
+  2025-09-season: release-notes/new-season-back-to-drool/
   2025-09: release-notes/september-balance-changes/
   2025-10: release-notes/october-balance-changes-2/
   2025-11: release-notes/november-balance-changes-2/
+  2025-12-update: release-notes/december-update-2025/
   2025-12: release-notes/december-balance-changes/
   2026-01: release-notes/january-balance-changes-26/
   2026-02: news/february-balance-changes-26/
@@ -54,6 +60,8 @@ pages:   # below https://supercell.com/en/games/clashroyale/blog/
   2026-09: release-notes/september-balance-changes-2027/
   2026-10: release-notes/october-balance-changes-2026/
   2026-12: release-notes/december-2026-balance-changes/
+  # Not Supercell's: the cards as they are today, for what none of its pages names.
+  deckai: https://deckai.app/wiki/cards/
 
 cards:
   # --- Common ---
@@ -136,7 +144,7 @@ cards:
   zap:
     tower_multiplier: {table: 0.3, today: 0.25, changed: [2026-06], note: 48 of 192}
   giant_snowball:
-    spell_damage: {table: 75, today: 70, changed: [2023-10], note: the page has only -7%}
+    spell_damage: {table: 75, today: 70, level_11: 179, changed: [2023-10, deckai], note: the page has only -7%}
     tower_multiplier: {table: 0.3, today: 0.2515, changed: [2026-06], note: 45 of 179}
     hit_slow: {table: 2.5, today: 3.0, changed: [2023-10]}
     slow_walk: {table: 0.35, today: 0.3, changed: [2025-10]}
@@ -151,14 +159,14 @@ cards:
     load_time: {table: 0.2, today: 0.3, changed: [2025-02]}
   mini_pekka:
     hp: {table: 642, today: 656, level_11: 1390, changed: [2025-07, 2026-01]}
-    damage: {table: 340, today: 356, level_11: 754, changed: [2025-01]}
+    damage: {table: 340, today: 356, level_11: 755, changed: [2025-01], note: 754 on the page}
   ice_golem:
     hp: {table: 565, today: 579.5, level_11: 1228, changed: [2025-07, 2026-09]}
     slow_walk: {table: 0.35, today: 0.3, changed: [2025-10]}
     slow_hits: {table: 0.35, today: 0.3, changed: [2025-10]}
     death_slow: {table: 1.5, today: 2.5, changed: [2023-10, 2026-09]}
   wizard:
-    hp: {table: 340, today: 356, level_11: 754, changed: [2024-08]}
+    hp: {table: 340, today: 356, level_11: 755, changed: [2024-08], note: 754 on the page}
     damage: {table: 133, today: 143.5, level_11: 304, changed: [2026-09]}
     load_time: {table: 1.0, today: 0.9, changed: [2026-09]}
   zappies:
@@ -175,6 +183,7 @@ cards:
     hp: {table: 340, today: 427.5, level_11: 906, changed: [2025-11, 2026-10]}
     hit_speed: {table: 1.0, today: 1.3, changed: [2025-11, 2026-02]}
     load_time: {table: 0.2, today: 0.6, changed: [2025-02, 2025-11, 2026-02]}
+    damage: {table: 103, today: 96.4, level_11: 204, changed: [2025-11, deckai]}
   battle_ram:
     sight_range: {table: 5.5, today: 6.5, changed: [2026-09]}
   battle_healer:
@@ -200,13 +209,12 @@ cards:
     lifetime: {table: 65, today: 110, changed: [2024-05, 2025-11, 2026-10]}
   furnace:
     # Until August 2025 it was a building. The page of the rework, release-notes/new-season-fired-up/,
-    # has no numbers. Its damage is from two other sites that fit each other and the health that
-    # Supercell names: 260 at level 15 with a hit every 1.8 s
-    # (mumuplayer.com/blog/clash-royale-reworked-furnace-guide.html), 99 a second at level 11
-    # (hindi3.sportskeeda.com/mobile-games/furnace-clash-royale-rework-explored).
+    # has no numbers. Its damage is from deckai and two other sites that agree: 260 at level 15 with
+    # a hit every 1.8 s (mumuplayer.com/blog/clash-royale-reworked-furnace-guide.html), 99 a second at
+    # level 11 (hindi3.sportskeeda.com/mobile-games/furnace-clash-royale-rework-explored).
     type: {table: building, today: troop, changed: [2025-08]}
     hp: {table: 400, today: 343, level_11: 727, changed: [2025-08]}
-    damage: {table: 0, today: 84.5, level_11: 179, changed: [2025-08]}
+    damage: {table: 0, today: 84.5, level_11: 179, changed: [2025-08, deckai]}
     hit_speed: {table: 6.0, today: 1.7, changed: [2025-08, 2026-01], note: the table's 6 s are those between two Fire Spirits}
     range: {table: 0, today: 5.5, changed: [2025-08, 2026-06]}
     speed: {table: 0, today: 1.0, changed: [2025-08, 2025-10]}
@@ -240,7 +248,7 @@ cards:
     damage: {table: 510, today: 542, level_11: 867, changed: [2026-07, 2026-12]}
     sight_range: {table: 5.0, today: 5.5, changed: [2026-12]}
   hunter:
-    hp: {table: 524, today: 553, level_11: 884, changed: [2024-08]}
+    hp: {table: 524, today: 553, level_11: 885, changed: [2024-08], note: 884 on the page}
     load_time: {table: 1.4, today: 1.5, changed: [2025-06]}
   prince:
     charge_distance: {table: 3.0, today: 2.5, changed: [2024-06, 2024-07, 2025-10]}
@@ -253,7 +261,7 @@ cards:
     splash_radius: {table: 1.0, today: 1.5, changed: [2025-01]}
   guards:
     damage: {table: 76, today: 73.2, level_11: 117, changed: [2025-05]}
-    shield: {table: 150, today: 160, changed: [2024-01], note: the page has only +7%}
+    shield: {table: 150, today: 160, level_11: 256, changed: [2024-01, deckai], note: the page has only +7%}
     load_time: {table: 0.6, today: 0.5, changed: [2025-10]}
   golem:
     sight_range: {table: 7.0, today: 7.5, changed: [2026-09]}
@@ -290,16 +298,19 @@ cards:
     damage: {table: 26, today: 38.2, level_11: 61, changed: [2026-08, 2026-10]}
     hit_speed: {table: 0.3, today: 0.4, changed: [2026-08]}
   goblin_drill:
-    hp: {table: 900, today: 819, changed: [2024-03], note: the page has only -9%}
+    hp: {table: 900, today: 820, level_11: 1313, changed: [2024-03, deckai], note: the page has only -9%}
     lifetime: {table: 9, today: 10, changed: [2024-03]}
-    land_tower_multiplier: {table: 0.3, today: 0.247, changed: [2026-08, 2026-10], note: 20 of 81}
+    land_tower_multiplier: {table: 0.3, today: 0.2424, changed: [2026-08, 2026-10], note: 20 of 84}
+    land_damage: {table: 51, today: 52, level_11: 84, changed: [deckai]}
   goblin_barrel:
     spawn_ready: {table: 1.1, today: 0.8, changed: [2025-04, 2026-10], note: "its Goblins hit 0.3 s after they are ready, the card's 0.6 s: both bring the first hit after 1.4 s"}
   barbarian_barrel:
     spell_damage: {table: 151, today: 134.5, level_11: 215, changed: [2025-12, 2026-02, 2026-10]}
     spawn_ready: {table: 0.5, today: 1.0, changed: [2025-12]}
   poison:
-    tower_multiplier: {table: 0.3, today: 0.231, changed: [2024-05, 2026-06], note: 21 of 91 a second}
+    tower_multiplier: {table: 0.3, today: 0.2222, changed: [2024-05, 2026-06, 2026-08], note: "20 of 92 a second: on 26 August 2026 it was put right to that"}
+  tornado:   # that it hurts once stands below, under `rules`
+    tower_multiplier: {today: 0.2727, changed: [2025-12-update, deckai], note: "23 of 84; the update took off what it did too much"}
   lightning:
     tower_multiplier: {table: 0.3, today: 0.251, changed: [2025-06, 2026-06], note: 265 of 1056}
   freeze:
@@ -314,14 +325,14 @@ cards:
     crowd_stages: {today: [[2, 0.4815, 0.1525], [5, 0.2415, 0.2085]], changed: [2026-08, 2026-10, 2026-12], note: "335 on each of two to four and 168 on more; towers take 51 and 35"}
     spell_delay: {today: 0.8, changed: [2026-12]}
   vines:   # estimates on the scale of a Common until now
-    spell_damage: {today: 119.6, level_11: 306, changed: [2025-10]}
+    spell_damage: {today: 119.6, level_11: 307, changed: [2025-10], note: 306 on the page}
     tower_multiplier: {today: 0.229, changed: [2026-06], note: 70 of 306}
     spell_delay: {today: 0.9, changed: [2026-03]}
 
   # --- Legendary ---
   log:
-    spell_damage: {table: 240, today: 220, level_11: 266, changed: [2025-07]}
-    tower_multiplier: {table: 0.2, today: 0.1316, changed: [2025-03, 2026-06], note: 35 of 266}
+    spell_damage: {table: 240, today: 222, level_11: 268, changed: [2025-07, 2025-09-season], note: "266 in July, put right to 268 in September"}
+    tower_multiplier: {table: 0.2, today: 0.1306, changed: [2025-03, 2026-06], note: 35 of 268}
   miner:
     hit_speed: {table: 1.2, today: 1.3, changed: [2025-08]}
     load_time: {table: 0.7, today: 0.8, changed: [2025-08]}
@@ -331,7 +342,7 @@ cards:
     slow_walk: {table: 0.35, today: 0.3, changed: [2025-10]}
     slow_hits: {table: 0.35, today: 0.3, changed: [2025-10]}
   electro_wizard:
-    damage: {table: 91, today: 96, level_11: 116, changed: [2025-03]}
+    damage: {table: 91, today: 97, level_11: 117, changed: [2025-03], note: 116 on the page}
     land_radius: {table: 2.5, today: 3.0, changed: [2024-08]}
   lumberjack:
     damage: {table: 200, today: 212, level_11: 256, changed: [2025-01]}
@@ -360,19 +371,19 @@ cards:
     rider_hit_speed: {table: 1.1, today: 1.0, changed: [2026-12]}
     rider_load_time: {table: 0.7, today: 0.6, changed: [2026-12]}
   lava_hound:
-    hp: {table: 3150, today: 2961, changed: [2023-10], note: the page has only -6%}
+    hp: {table: 3150, today: 2960, level_11: 3581, changed: [2023-10, deckai], note: the page has only -6%}
     damage: {table: 45, today: 59, level_11: 71, changed: [2026-10]}
     hit_speed: {table: 1.3, today: 1.5, changed: [2026-10]}
     load_time: {table: 0.3, today: 0.5, changed: [2026-10]}
   lava_pup:
     hp: {table: 179, today: 178, level_11: 215, changed: [2025-12]}
-    damage: {table: 75, today: 70, level_11: 84, changed: [2025-02]}
+    damage: {table: 75, today: 67, level_11: 81, changed: [2025-02, deckai], note: 84 on the page}
   magic_archer:
-    hp: {table: 440, today: 439, level_11: 531, changed: [2024-10]}
+    hp: {table: 440, today: 439, level_11: 529, changed: [2024-10], note: 531 on the page}
     damage: {table: 111, today: 112, level_11: 135, changed: [2025-12, 2026-08]}
     load_time: {table: 0.6, today: 0.4, changed: [2023-10, 2024-03]}
   mother_witch:
-    hp: {table: 440, today: 439, level_11: 531, changed: [2024-10]}
+    hp: {table: 440, today: 439, level_11: 529, changed: [2024-10], note: 531 on the page}
   royal_ghost:
     hp: {table: 1000, today: 952.5, level_11: 1152, changed: [2026-10]}
     damage: {table: 216, today: 218, level_11: 263, changed: [2026-10]}
@@ -389,6 +400,7 @@ cards:
     damage: {table: 205, today: 222, level_11: 222, changed: [2026-12]}
   archer_queen:
     damage: {table: 225, today: 232, level_11: 232, changed: [2026-08]}
+    ability_duration: {today: 3.5, changed: [2024-01]}
   mighty_miner:
     damage: {table: 40, today: 43, level_11: 43, changed: [2026-08]}
     ramp_stages: {table: [[2.25, 5.0], [4.5, 10.0]], today: [[2.0, 4.6512], [4.0, 9.3023]], changed: [2025-01, 2026-08], note: "sooner; its later stages still do 200 and 400"}
@@ -409,13 +421,33 @@ cards:
     hp: {today: 884.8, level_11: 2265, changed: [2024-07, 2024-10, 2025-10, 2026-08]}
     damage: {today: 90.7, level_11: 232, changed: [2025-01, 2026-08]}
     hit_speed: {today: 1.2, changed: [2025-01]}
-  ronin:
+    speed: {today: 1.0, changed: [deckai]}
+    range: {today: 1.2, changed: [deckai]}
+  ronin:   # without the blows that he parries
+    cost: {today: 5, changed: [deckai]}
+    hp: {today: 695, level_11: 1779, changed: [deckai]}
+    damage: {today: 145, level_11: 371, changed: [deckai]}
+    speed: {today: 1.5, changed: [deckai]}
+    range: {today: 1.2, changed: [deckai]}
     hit_speed: {today: 1.3, changed: [2026-09]}
     load_time: {today: 0.9, changed: [2026-08, 2026-09]}
 
-  # --- Evolutions: what they have beyond the changes of their cards ---
+  # --- Hero troops and Evolutions: what they have beyond the changes of their cards ---
+  hero_goblins:
+    ability_spawn_count: {today: 2, changed: [2026-02, 2026-08]}
+  hero_wizard:
+    ability_duration: {today: 3.5, changed: [2026-09]}
+  hero_mega_minion:
+    ability_damage: {today: 199.1, level_11: 422, changed: [2026-08, 2026-09]}
+  archers_evo:
+    range: {today: 6.0, changed: [2024-01]}
+  bats_evo:
+    hp: {today: 48, level_11: 122, changed: [deckai]}
+  wizard_evo:
+    shield: {today: 83, level_11: 176, changed: [2026-09]}
   skeleton_barrel_evo:
-    death_damage: {table: 104, today: 127.5, level_11: 326, changed: [2025-08, 2026-01, 2026-04, 2026-10], note: two barrels of 163}
+    death_damage: {table: 104, today: 127.5, level_11: 327, changed: [2025-08, 2026-01, 2026-04, 2026-10], note: two barrels of 163}
+    hp: {today: 260, level_11: 665, changed: [deckai]}
 
 # Numbers that belong to a rule in src/simulator and not to a field of a card.
 rules:

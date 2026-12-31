@@ -97,7 +97,7 @@ def test_a_charge_and_a_dash_need_no_strike(cards, arena, name, way):
     run_up = card.charge_distance + card.range if name == "prince" else card.dash_from
     bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 4.5 + runner.radius + run_up + way)
     assert seconds_from_arrival_to_a_hit(eng, runner, bag) <= 0.11
-    assert 1_000_000.0 - bag.hp >= 2 * card.damage
+    assert 1_000_000.0 - bag.hp >= (card.dash_damage or 2 * card.damage)
 
 
 @pytest.mark.parametrize("chaser_first", [True, False])

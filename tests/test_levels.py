@@ -60,11 +60,11 @@ def test_explicit_evolution_override_wins():
 
 
 def test_levels_outside_the_real_range_are_rejected():
-    with pytest.raises(ValueError, match="outside 1-15"):
-        CardLevels(default=16)
-    with pytest.raises(ValueError, match="outside 1-15"):
+    with pytest.raises(ValueError, match="outside 1-16"):
+        CardLevels(default=17)
+    with pytest.raises(ValueError, match="outside 1-16"):
         CardLevels(default=0)
-    with pytest.raises(ValueError, match="outside 1-15"):
+    with pytest.raises(ValueError, match="outside 1-16"):
         CardLevels(default=11, overrides={"knight": 99})
 
 
@@ -90,8 +90,8 @@ def test_tower_defaults_to_the_card_level():
 
 def test_loads_the_shipped_config():
     levels = load_card_levels(path="configs/card_levels.yaml")
-    assert 1 <= levels.default <= 15
-    assert 1 <= levels.tower <= 15
+    assert 1 <= levels.default <= 16
+    assert 1 <= levels.tower <= 16
 
 
 # --------------------------------------------------- one level for all cards
@@ -104,7 +104,7 @@ def test_all_cards_follow_one_ladder_from_their_first_level_on(table):
         first = FIRST_LEVEL[row["rarity"]]
         for amounts in (v for k, v in row.items() if k.endswith("_per_level")):
             for level in range(first, len(GROWTH) + 1):
-                expected = times(amounts[0], GROWTH[level - first], whole=True)
+                expected = times(amounts[0], GROWTH[level - first])
                 assert amounts[level - first] == expected, f"{name}, level {level}"
                 checked += 1
     assert checked > 1_000
@@ -114,24 +114,40 @@ def test_all_cards_follow_one_ladder_from_their_first_level_on(table):
 def test_cards_of_one_level_have_the_numbers_of_the_game(table, level):
     """A Rare begins at level 3, an Epic at 6, a Legendary at 9: read side by side, their
     first numbers made them 1.2, 1.6 and 2.1 times as strong as a Common. What Supercell
-    changed since the table was made is for test_balance_changes.py."""
+    changed since the table was made is for test_balance_changes.py, and that it rounds
+    otherwise by now for the test below."""
     raw, (cards, _), checked = read_cards(), scaled_tables(level), 0
     for name, row in table.items():
         for field in ("hp", "damage", "spell_damage"):
             amounts = row.get(f"{field}_per_level")
             if name in raw and amounts and getattr(raw[name], field) == amounts[0]:
                 theirs = amounts[level - FIRST_LEVEL[row["rarity"]]]
-                assert getattr(cards[name], field) == theirs, (name, field)
+                ours = getattr(cards[name], field)
+                assert ours == pytest.approx(theirs, rel=0.005, abs=2), (name, field)
                 checked += 1
     assert checked > 100
 
 
-def test_commons_keep_their_first_numbers(cards):
+@pytest.mark.parametrize("name, field, at_11, at_14, at_16", [
+    ("musketeer", "hp", 721, 955, 1153), ("hog_rider", "hp", 1697, 2247, 2711),
+    ("electro_wizard", "damage", 117, 155, 188), ("bandit", "hp", 906, 1200, 1447),
+    ("lava_hound", "hp", 3581, 4742, 5721), ("fireball", "spell_damage", 688, 911, 1100),
+    ("log", "spell_damage", 268, 355, 429), ("archer_queen", "hp", 1000, 1325, 1599)])
+def test_one_whole_number_gives_a_card_all_its_levels(name, field, at_11, at_14, at_16):
+    """The numbers of December 2026 on deckai.app/wiki/cards. With the fraction that a
+    card's own first level leaves at level 1, or with a ladder that begins there, some of
+    them come out otherwise."""
+    shown = [getattr(scaled_tables(level)[0][name], field) for level in (11, 14, 16)]
+    assert shown == [at_11, at_14, at_16]
+
+
+def test_at_level_1_all_amounts_are_whole(cards):
+    """They come from those of level 11: 282 for the 721 of a Musketeer."""
     raw = read_cards()
     assert (cards["knight"].hp, cards["knight"].damage) == (690, 79)
-    for name, by in (("musketeer", 1.21), ("golem", 1.6), ("miner", 2.12)):
-        assert cards[name].hp == pytest.approx(raw[name].hp / by, abs=0.01)
-    assert cards["golem"].death_damage == pytest.approx(raw["golem"].death_damage / 1.6)
+    for name, by in (("musketeer", 2.12), ("golem", 1.6), ("miner", 1.21), ("monk", 1.0)):
+        assert cards[name].hp == round(raw[name].hp * by / 2.56)
+    assert cards["golem"].death_damage == round(raw["golem"].death_damage * 1.6 / 2.56)
 
 
 def test_breakpoints_across_rarities(cards):
@@ -198,7 +214,7 @@ def test_only_level_dependent_fields_move(cards):
 
 def test_spell_damage_scales(cards):
     scaled = scale_cards(cards, CardLevels(default=11))
-    assert scaled["fireball"].spell_damage == 689
+    assert scaled["fireball"].spell_damage == 688
     assert scaled["fireball"].spell_radius == cards["fireball"].spell_radius
 
 
@@ -214,8 +230,7 @@ def test_an_ability_scales_where_it_is_an_amount(cards):
     an Archer Queen a factor."""
     scaled = scale_cards(cards, CardLevels(default=11))
     knight, queen = cards["golden_knight"], cards["archer_queen"]
-    assert scaled["golden_knight"].ability_damage == pytest.approx(knight.ability_damage * 2.56,
-                                                                   abs=0.01)
+    assert scaled["golden_knight"].ability_damage == int(knight.ability_damage * 2.56)
     assert scaled["hero_giant"].ability_damage > 2.5 * cards["hero_giant"].ability_damage
     assert scaled["archer_queen"].ability_damage == queen.ability_damage
 

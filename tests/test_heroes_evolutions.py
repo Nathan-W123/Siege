@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from scripts.sync_card_stats import load_reference
+from scripts.sync_card_stats import balance_changes, load_reference
 from src.decks.catalog import DeckCatalog
 from src.simulator.cards import load_cards
 from src.simulator.constants import Side
@@ -23,21 +23,23 @@ def test_load_cards_includes_heroes_and_evolutions():
 @pytest.mark.parametrize("name", ["golden_knight", "skeleton_king", "archer_queen",
                                   "mighty_miner", "monk"])
 def test_champions_have_the_numbers_of_the_table(name):
-    """They begin at level 11, so that is the level at which the table has them."""
+    """They begin at level 11, so that is the level at which the table has them. Since the
+    game has whole numbers of level 1, 1800 health came out as 1799."""
     table = load_reference()["cards"][name]
     champion = scaled_tables(level=11)[0][name]
     for field in ("hp", "damage", "hit_speed", "range", "sight_range", "speed", "splash_radius"):
-        assert getattr(champion, field) == pytest.approx(table[field]), field
+        off = 2 if field in ("hp", "damage") else 1e-9
+        assert getattr(champion, field) == pytest.approx(table[field], abs=off), field
     assert champion.deploy_time == 1.0
 
 
 def test_dash_and_bomb_have_the_damage_of_the_table():
     """Two more of its numbers that the reference does not hold: the Golden Knight's
-    `dash_damage` and the `MightyMinerBomb`."""
+    `dash_damage` and the `MightyMinerBomb`, whose 334 are 332 by now."""
     champions = scaled_tables(level=11)[0]
     miner = champions["mighty_miner"]
     assert champions["golden_knight"].ability_damage == 368
-    assert (miner.ability_damage, miner.ability_radius) == (334, 3.0)
+    assert (miner.ability_damage, miner.ability_radius) == (332, 3.0)
 
 
 def test_a_hero_troop_is_its_card_with_an_ability(cards):
@@ -52,14 +54,18 @@ def test_a_hero_troop_is_its_card_with_an_ability(cards):
 def test_an_evolution_has_the_numbers_of_its_card(cards):
     """They were not renewed with the cards: an evolved Royal Giant had 1.7 times the health
     of a Royal Giant, evolved Wall Breakers less than Wall Breakers. What Knight, Barbarians
-    and Mortar really had on top of their card at first is gone from the game."""
+    and Mortar really had on top of their card at first is gone from the game. What is
+    different today stands in configs/balance_changes.yaml."""
+    own = {(name, field) for name, fields in balance_changes()["cards"].items()
+           for field in fields if name.endswith("_evo")}
     evolutions = [c for c in cards.values() if c.is_evolution]
     assert len(evolutions) == 40
     for evo in evolutions:
         card = cards[evo.evolution_of]
         for field in ("hp", "damage", "spell_damage", "hit_speed", "range", "speed", "count",
                       "splash_radius"):
-            assert getattr(evo, field) == getattr(card, field), (evo.name, field)
+            same = getattr(evo, field) == getattr(card, field)
+            assert same == ((evo.name, field) not in own), (evo.name, field)
 
 
 def test_deck_validation_one_hero(cards):

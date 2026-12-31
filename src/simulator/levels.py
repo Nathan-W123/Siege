@@ -18,11 +18,12 @@ win condition needs to connect.
 
 How it scales
 -------------
-By one ladder for everything, `cards.GROWTH`. In the game's table every card has its
-own list, but all of them are the card's first number times this ladder, without the
-fraction. So from its first level on a card has the very numbers of the game. Towers
-follow the ladder within 0.5% from level 9 on. Below that the real ones are stronger
-beside the troops than here (a level-1 princess tower by 17%).
+By one ladder for everything, `cards.GROWTH`. Every amount of the game is a whole number
+at level 1, also for a card that begins later, and at any other level it is this number
+times the ladder, without the fraction. `load_cards()` has these whole numbers, so a card
+has the very numbers of the game at every level. Towers follow the ladder within 0.5%
+from level 9 on. Below that the real ones are stronger beside the troops than here (a
+level-1 princess tower by 17%).
 
 It is a factor on what the files say, so a hand-tuned card stays as it is tuned.
 

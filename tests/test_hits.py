@@ -166,7 +166,7 @@ def test_a_lone_target_takes_both_beams(cards, arena):
     ("electro_wizard", 3.0, True, 0.0, 0.0, 0.0),
     ("ice_wizard", 3.0, True, 0.0, 0.0, 0.0),
     ("mega_knight", 2.2, False, 1.0, 0.3, 1.0),
-    ("goblin_drill", 2.0, False, 0.247, 0.0, 1.0),
+    ("goblin_drill", 2.0, False, 0.2424, 0.0, 1.0),
 ])
 def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_share, delay,
                                          push):
@@ -351,8 +351,8 @@ def test_how_much_is_healed():
     """At level 11, where most players know the cards."""
     eleven, _ = scaled_tables(11)
     healer, spirit = eleven["battle_healer"], eleven["heal_spirit"]
-    assert (healer.heal_hit, healer.land_heal) == (101.0, 201.0)
-    assert spirit.heal_hit == 400.0
+    assert (healer.heal_hit, healer.land_heal) == (102.0, 202.0)
+    assert spirit.heal_hit == 401.0
 
 
 def test_nobody_heals_a_clone(cards, arena):
