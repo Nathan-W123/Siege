@@ -20,7 +20,7 @@ class Hook:
     caught: bool = False          # it has hold of its target
 
 
-@dataclass
+@dataclass(slots=True)      # of more than 29 attributes Python makes a slower dictionary
 class Unit:
     id: int
     stats: CardStats

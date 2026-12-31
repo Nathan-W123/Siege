@@ -646,3 +646,10 @@ def test_a_shot_throws_nobody_into_the_water_or_off_the_board(cards, arena):
         bag(engine, Side.BOTTOM, 9.0, target_y)
         strike(engine, shooter)
         assert 0.0 <= shooter.y < 0.5 or shooter.y > arena.river_y_max
+
+
+def test_the_attributes_of_a_unit_are_quick_to_read(cards, arena):
+    """The engine reads them all the time. In a dictionary of its own for every unit, which
+    Python makes for more than 29 of them, a match takes a tenth longer."""
+    unit = spawn_unit(quiet(cards, arena), cards["knight"], Side.BOTTOM, 9.0, 9.0)
+    assert not hasattr(unit, "__dict__")
