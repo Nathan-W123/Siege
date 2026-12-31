@@ -70,19 +70,24 @@ def _spot(box: tuple[float, float, float, float], card: str,
     x0, y0, x1, y1 = box
     x, height = (x0 + x1) / 2.0, y1 - y0
     stats = cards.get(card)
-    plain = card.removeprefix("hero_").removesuffix("_evo")
+    plain = plain_name(card)
     if stats is not None and stats.flying:
         if plain == "balloon":
             return frame_to_tile(x, y0 + BALLOON_DROP)
         return frame_to_tile(x, (y0 + y1) / 2.0 + LIFT.get(plain, FLYER_LIFT))
-    if stats is not None and _stands_still(plain, stats):
+    if stats is not None and stands_still(stats):
         share = LOW_SHARE if height < LOW_BUILDING else BUILDING_SHARE
         return _on_grid(*frame_to_tile(x, y1 - share * height), plain in TWO_WIDE)
     return frame_to_tile(x, y1 - SHARE.get(plain, TROOP_SHARE) * height)
 
 
-def _stands_still(plain: str, stats: CardStats) -> bool:
-    return stats.type is CardType.BUILDING and plain not in WALKING
+def plain_name(card: str) -> str:
+    """The card that a hero or an evolution is a form of."""
+    return card.removeprefix("hero_").removesuffix("_evo")
+
+
+def stands_still(stats: CardStats) -> bool:
+    return stats.type is CardType.BUILDING and plain_name(stats.name) not in WALKING
 
 
 def _on_grid(x: float, y: float, on_corner: bool) -> tuple[float, float]:

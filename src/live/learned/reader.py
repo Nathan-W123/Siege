@@ -20,7 +20,7 @@ from src.live.homography import Homography
 from src.live.learned.bars import assign_bars, bar_fill
 from src.live.learned.cardnet import CardNamer, Named, load_cardnet
 from src.live.learned.frame import FRAME_H, rectify
-from src.live.learned.ground import tile_of
+from src.live.learned.ground import plain_name, tile_of
 from src.live.learned.towers import TowerReading, TowerTracker, read_towers
 from src.live.learned.track import Sighting, UnitTracker
 from src.live.learned.unitnet import (KIND_BAR, KIND_UNIT, Found, UnitNet, decode,
@@ -60,9 +60,9 @@ class ArenaReader:
         self.net = units.eval()
         self.namer = namer
         self.cards = cards
-        ours = {_plain(c) for c in deck}
+        ours = {plain_name(c) for c in deck}
         self.weight_of_ours = np.array(
-            [1.0 if not ours or _plain(c) in ours else NOT_IN_DECK for c in namer.cards])
+            [1.0 if not ours or plain_name(c) in ours else NOT_IN_DECK for c in namer.cards])
         self.tracker = UnitTracker()
         self.towers = TowerTracker()
 
@@ -122,8 +122,3 @@ class ArenaReader:
 def _logit(p: float) -> float:
     p = min(max(p, 0.02), 0.98)
     return math.log(p / (1.0 - p))
-
-
-def _plain(card: str) -> str:
-    """A hero or an evolution is played from the slot of its plain card."""
-    return card.removeprefix("hero_").removesuffix("_evo")

@@ -431,6 +431,7 @@ class LiveMatchRunner:
             self.device.tap(*target)
             # Only when the tap actually went out: on a dry run the card stays
             # where it is.
+            self.driver.played(action)
             self.hand.play(action.slot)
             self.seen_hand.forget(action.slot)
             self._sent = (action.slot, observation.hand[action.slot], action.tile,

@@ -22,9 +22,10 @@ from src.live.bridge import (
     PolicyDriver,
     ShadowEngine,
     check_tier,
+    _free_tile,
     restrict_to_the_game,
 )
-from src.simulator.constants import HAND_SIZE, Side
+from src.simulator.constants import HAND_SIZE, PLACE_COLS, Side
 
 DECK = ["knight", "archers", "goblins", "giant",
         "musketeer", "minions", "fireball", "cannon"]
@@ -237,11 +238,7 @@ def _drops(cards, arena, observation, slot):
     net.card_head.bias.data[0] = -100.0
     driver = PolicyDriver(net, list(cards), cards, arena, DECK, deterministic=False)
     observation.playable = tuple(i == slot for i in range(HAND_SIZE))
-    tiles = []
-    for _ in range(150):
-        observation.match_time += 10.0      # a building of the last round is forgotten
-        tiles.append(driver.decide(observation).tile)
-    return tiles
+    return [driver.decide(observation).tile for _ in range(150)]
 
 
 def test_troops_are_not_put_on_top_of_a_building(cards, arena):
@@ -298,9 +295,47 @@ def test_what_stood_in_the_last_match_is_forgotten(cards, arena):
 def test_a_building_just_played_is_in_the_way_before_it_is_seen(cards, arena):
     observation = _obs(hand=["cannon", "archers", "goblins", "giant"], match_time=20.0)
     driver = _always_plays(cards, arena, 0, observation)
-    tile = driver.decide(observation).tile
+    action = driver.decide(observation)
     after = _obs(hand=["knight", "archers", "goblins", "giant"], match_time=21.5)
-    assert not _allowed(driver, after, tile)
+    assert _allowed(driver, after, action.tile), "on a dry run nothing was placed"
+    driver.played(action)
+    assert not _allowed(driver, after, action.tile)
+
+
+def test_a_furnace_walks_and_blocks_nothing(cards, arena):
+    furnace = PerceivedUnit(card="furnace", tile_x=9.5, tile_y=10.5, hostile=False)
+    driver = _always_plays(cards, arena, 0, _obs())
+    assert _allowed(driver, _obs(match_time=10.0, units=[furnace]), (9.5, 10.5))
+
+
+@pytest.mark.parametrize("fallen", [
+    (), ("princess_left",), ("princess_right",), ("princess_left", "princess_right")])
+@pytest.mark.parametrize("card", ["knight", "cannon", "miner"])
+def test_a_tap_in_an_open_cell_is_one_the_game_takes(cards, arena, card, fallen):
+    """Also at the edge of the ground that a fallen tower opens, and between buildings."""
+    observation = _obs(hand=[card, "archers", "goblins", "giant"], units=[
+        CANNON, PerceivedUnit(card="tesla", tile_x=6.5, tile_y=12.5, hostile=False)],
+        towers={(True, kind): (False, 0.0) for kind in fallen})
+    driver = PolicyDriver(make_network(len(cards), SMALL), list(cards), cards, arena, DECK)
+    engine = driver.shadow.build(observation)
+    standing = driver._standing(engine)
+    own = 1.5 if card == "cannon" else 0.5
+
+    def taken(x, y):
+        return engine.legal_deploy(Side.BOTTOM, cards[card], x, y) and all(
+            abs(x - bx) >= half + own or abs(y - by) >= half + own for bx, by, half in standing)
+
+    place = masking.build_action_masks(engine, Side.BOTTOM)["place"]
+    restrict_to_the_game(place, engine, observation, standing)
+    open_cells = np.flatnonzero(place[0])
+    assert len(open_cells) > 20
+    for cell in open_cells:
+        row, col = divmod(int(cell), PLACE_COLS)
+        x, y = _free_tile(cards[card], *masking.cell_to_xy(Side.BOTTOM, col, row, arena.height),
+                          engine, standing)
+        # On the corner of four tiles the game may take any of them.
+        steps = (0.0,) if x % 1 else (-0.5, 0.5)
+        assert all(taken(x + dx, y + dy) for dx in steps for dy in steps), (x, y)
 
 
 def test_spells_may_land_on_buildings(cards, arena):

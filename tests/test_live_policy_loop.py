@@ -54,13 +54,16 @@ class _Driver:
 
     def __init__(self, cards, act=True):
         self.shadow = SimpleNamespace(cards=cards)
-        self.seen, self.act = [], act
+        self.seen, self.act, self.sent = [], act, []
 
     def decide(self, observation):
         self.seen.append(observation)
         if not self.act:
             return None
         return LiveAction(1, observation.hand[1], (9.0, 9.0))
+
+    def played(self, action):
+        self.sent.append(action.card)
 
 
 class _Clock:
@@ -303,6 +306,14 @@ def test_the_arena_is_followed_between_two_actions(play, clock):
         runner.step()
         clock.now += 0.4
     assert len(reads) == 3 and len(driver.seen) == 1 and len(game.taps) == 2
+
+
+def test_only_a_card_that_was_tapped_counts_as_played(play, clock):
+    for armed in (True, False):
+        game, driver, _, runner = play(armed=armed)
+        runner.step()
+        assert len(driver.seen) == 1
+        assert bool(game.taps) == bool(driver.sent) == armed
 
 
 # ------------------------------------------------------- what stops the taps
