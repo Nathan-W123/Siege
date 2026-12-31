@@ -635,7 +635,7 @@ hunter:
 
 ram_rider:
   type: troop
-  cost: 4
+  cost: 5
   hp: 1461
   damage: 220
   hit_speed: 1.8
@@ -1384,7 +1384,7 @@ cannon_cart:
 
 electro_giant:
   type: troop
-  cost: 8
+  cost: 7
   hp: 2410
   damage: 102
   hit_speed: 2.1
