@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from src.agent.obs_layout import SPELL_CHANNELS, encode_spatial
 from src.bots.base import spell_value
 from src.simulator import mechanics, movement
 from src.simulator.constants import Side
@@ -119,6 +120,32 @@ def test_an_earthquake_shakes_buildings_hardest(quiet, cards):
     cast(quiet, "earthquake", 9.0, 10.0)
     second = 3.5 * cards["earthquake"].spell_damage
     assert losses(quiet, cannon) == [(1.0, second), (2.0, second), (3.0, second)]
+
+
+# ----------------------------------------------------------------------- flight
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("name, speed", [("fireball", 600), ("rocket", 350), ("arrows", 1100),
+                                         ("giant_snowball", 800), ("goblin_barrel", 400)])
+@pytest.mark.parametrize("x, y", [(3.5, 25.5), (9.0, 8.0)])
+def test_a_spell_flies_from_the_king_tower(quiet, cards, arena, side, name, speed, x, y):
+    """At the speed of the card table, in tiles a minute."""
+    spell = cast(quiet, name, x, y, side)
+    way = dist(*arena.king_pos, x, y)
+    assert spell.resolve_at == pytest.approx(way / (speed / 60), abs=0.001)
+
+
+def test_both_players_see_a_spell_on_its_way(quiet, cards, arena):
+    cast(quiet, "rocket", 3.5, 25.5)
+    seen = []
+    while quiet.time < 5.0:
+        quiet.tick()
+        mine, theirs = (encode_spatial(quiet, side) for side in Side)
+        seen.append((mine[SPELL_CHANNELS[0]].max() > 0, theirs[SPELL_CHANNELS[1]].max() > 0))
+    way = dist(*arena.king_pos, 3.5, 25.5)
+    ticks = round(way / (350 / 60) / arena.dt)
+    assert seen == [(True, True)] * ticks + [(False, False)] * (len(seen) - ticks)
 
 
 # ------------------------------------------------------------------------- slow

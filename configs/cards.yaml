@@ -185,16 +185,18 @@ fireball:
   cost: 4
   spell_damage: 325
   spell_radius: 2.5
-  spell_delay: 1.0
+  spell_delay: 0.0
   tower_multiplier: 0.3
+  flight_speed: 10.0
 
 arrows:
   type: spell
   cost: 3
   spell_damage: 48   # each of three waves
   spell_radius: 4.0
-  spell_delay: 0.6
+  spell_delay: 0.0
   tower_multiplier: 0.3
+  flight_speed: 18.3333
 
 zap:
   type: spell
@@ -390,8 +392,9 @@ rocket:
   cost: 6
   spell_damage: 700
   spell_radius: 2.0
-  spell_delay: 1.0
+  spell_delay: 0.0
   tower_multiplier: 0.25
+  flight_speed: 5.8333
 
 tornado:
   type: spell
@@ -1012,17 +1015,19 @@ giant_snowball:
   slow_walk: 0.35
   slow_hits: 0.35
   hit_slow: 2.5
+  flight_speed: 13.3333
 
 goblin_barrel:
   type: spell
   cost: 3
   spell_damage: 0
   spell_radius: 1.5
-  spell_delay: 1.0
+  spell_delay: 0.0
   tower_multiplier: 0.35
   spawn: goblins
   spawn_count: 3
   spawn_ready: 1.1
+  flight_speed: 6.6667
 
 goblin_cage:
   type: building

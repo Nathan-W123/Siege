@@ -172,12 +172,17 @@ class BattleEngine:
 
     def cast(self, side: Side, card: CardStats, x: float, y: float) -> PendingSpell:
         """The spell `card` becomes when it is played at (x, y) now."""
-        zone_until = (self.time + card.spell_delay + spell_effects.RAGE_DURATION
-                      if card.name == "rage" else 0.0)
+        lands = self.time + card.spell_delay
+        if card.flight_speed > 0:
+            king_x, king_y = self.arena.king_pos
+            if side == Side.TOP:
+                king_x, king_y = self.mirror(king_x, king_y)
+            lands += targeting.dist(king_x, king_y, x, y) / card.flight_speed
+        zone_until = lands + spell_effects.RAGE_DURATION if card.name == "rage" else 0.0
         return PendingSpell(
             side=side, x=x, y=y, radius=card.spell_radius, damage=card.spell_damage,
             tower_multiplier=card.tower_multiplier,
-            resolve_at=self.time + card.spell_delay, card_name=card.name,
+            resolve_at=lands, card_name=card.name,
             ticks_left=spell_effects.total_ticks(card.name), zone_until=zone_until,
             roll_range=card.roll_range, building_multiplier=card.building_multiplier,
             ground_only=card.ground_only)
