@@ -4,17 +4,22 @@ The simulator's generic move/target/hit loop covers most of the roster, but a
 handful of cards are *defined* by a mechanic outside it, and those mechanics
 are exactly the ones that drive card choice:
 
-**Charge** (Prince, Dark Prince, Battle Ram, Ram Rider; the Royal Ghost).
-Moving unimpeded for a few tiles makes the unit faster and its
-next hit far harder. Without it, "throw a Skeleton in front of the Prince" —
-one of the cheapest positive trades in the game — is worth nothing, and the
-policy has no reason to learn it.
+**Charge** (Prince, Dark Prince, Battle Ram, Ram Rider). Moving unimpeded for
+a few tiles makes the unit faster and its next hit far harder. Without it,
+"throw a Skeleton in front of the Prince" — one of the cheapest positive
+trades in the game — is worth nothing, and the policy has no reason to learn
+it.
+
+**Hiding** (Royal Ghost, Tesla). Nobody can aim at them while they have
+nothing to hit, so a Ghost reaches the bridge unhurt and an X-Bow cannot
+shoot a Tesla from afar. The simulator still lets splash and spells hurt
+both; in the game they spare a Tesla that is down.
 
 **Ramp-up** (Inferno Tower, Inferno Dragon, Mighty Miner). Damage grows in
 stages while locked on a single target and resets on retarget or stun. Without
-it, Inferno is just a
-mediocre single-target tower and the entire "swarm/zap the inferno" and
-"never tank with a Golem into an unzapped Inferno" layer of play disappears.
+it, Inferno is just a mediocre single-target tower and the entire "swarm/zap
+the inferno" and "never tank with a Golem into an unzapped Inferno" layer of
+play disappears.
 
 **Stun resets wind-ups.** Zap on a Sparky and Lightning on an Inferno are
 skill-defining plays *because* the stun resets the charge, the ramp, and the
@@ -41,7 +46,7 @@ from typing import TYPE_CHECKING
 
 from src.simulator import combat, movement
 from src.simulator.constants import TIME_EPS, Side
-from src.simulator.entities import UNIT_RADIUS, Blow, Hook, PendingSpell, Tower, Unit
+from src.simulator.entities import Blow, Hook, PendingSpell, Tower, Unit
 from src.simulator.targeting import dist, edge_dist, unit_keeps_lock
 
 if TYPE_CHECKING:
@@ -236,7 +241,7 @@ def _tick_rider(unit: "Unit", engine: "BattleEngine", dt: float, events: list[di
         return
     near = [(is_slowed(e, now, stats.slow_walk), d, e.id, e)
             for e in engine.units if e.side != unit.side and e.hp > 0 and not e.is_building
-            and (d := edge_dist(unit, e)) <= stats.rider_range]
+            and not e.hidden and (d := edge_dist(unit, e)) <= stats.rider_range]
     if not near:
         return
     body = min(near)[-1]
@@ -451,7 +456,7 @@ def ring(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
 def formation(card: CardStats, count: int, side: Side) -> list[tuple[float, float]]:
     """Where `count` units of `card` stand around the point where it is played: in a
     line across the board if it has a `summon_width`, otherwise in a ring."""
-    radius = card.summon_radius or UNIT_RADIUS
+    radius = card.summon_radius or card.radius
     if card.summon_width > 0 and count > 1:
         step = card.summon_width / (count - 1)
         return [(k * step - card.summon_width / 2, _ahead(side) * radius * (k % 2 - 0.5))
@@ -510,27 +515,32 @@ def comes_up(spell: PendingSpell, engine: "BattleEngine", events: list[dict]) ->
     card = engine.cards.get(spell.card_name)
     if card is None or not card.dig_speed:
         return False
-    for u in engine.spawn_units(card, spell.side, spell.x, spell.y):
+    for u in engine.spawn_units(card, spell.side, spell.x, spell.y, paid=card.cost / card.count):
         land(u, engine)
         events.append({"type": "spawn", "side": u.side, "card": card.name, "unit_id": u.id})
     return True
 
 
-def spawn_from_spell(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -> None:
+def spawn_from_spell(spell: "PendingSpell", engine: "BattleEngine", events: list[dict],
+                     times: int) -> None:
     """The units a spell brings: Goblins where their barrel lands, a Barbarian
-    where his stops rolling, and Skeletons one by one on the Graveyard's rim."""
+    where his stops rolling, and Skeletons one by one on the Graveyard's rim. It
+    brings them so many `times` in all."""
     stats = engine.cards.get(spell.card_name)
     if stats is None or stats.spawn not in engine.cards:
         return
+    unit = engine.cards[stats.spawn]
+    # The price of a spell that does damage as well is not only that of its unit.
+    paid = unit.cost / unit.count if stats.spell_damage else stats.cost / stats.spawn_count / times
     places = None
     if stats.spawn_radius > 0:
         rim = [(engine.rng.uniform(0.0, 2 * math.pi),
                 engine.rng.uniform(stats.spawn_radius, spell.radius))
                for _ in range(stats.spawn_count)]
         places = [(r * math.sin(a), r * math.cos(a)) for a, r in rim]
-    engine.spawn_units(engine.cards[stats.spawn], spell.side, spell.x,
+    engine.spawn_units(unit, spell.side, spell.x,
                        spell.y + _ahead(spell.side) * spell.roll_range,
-                       stats.spawn_count, places=places, ready_in=stats.spawn_ready)
+                       stats.spawn_count, places=places, ready_in=stats.spawn_ready, paid=paid)
     events.append({"type": "wave", "side": spell.side,
                    "card": stats.name, "spawned": stats.spawn})
 
@@ -572,10 +582,11 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
     if stats.death_spawn and stats.death_spawn in engine.cards:
         spawn = engine.cards[stats.death_spawn]
         count = stats.death_spawn_count or spawn.count
-        places = (_around(count, stats.spawn_radius, unit.side)
-                  if stats.spawn_radius > 0 else None)
+        radius, ready = stats.death_spawn_radius, stats.death_spawn_ready
+        radius = stats.spawn_radius if radius is None else radius
         engine.spawn_units(spawn, unit.side, unit.x, unit.y, count,
-                           places=places, ready_in=stats.spawn_ready)
+                           places=_around(count, radius, unit.side) if radius > 0 else None,
+                           ready_in=stats.spawn_ready if ready is None else ready)
         events.append({"type": "death_spawn", "side": unit.side,
                        "card": stats.name, "spawned": stats.death_spawn})
 
@@ -591,8 +602,8 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
         if stats.death_delay > 0:
             engine.spells.append(blast)
         else:
-            enemies = engine.units_of(unit.side.other) + engine.towers_of(unit.side.other)
-            combat.resolve_spell(blast, [b for b in enemies if blast.hits(b)], events)
+            combat.resolve_spell(blast, engine.units_of(unit.side.other),
+                                 engine.towers_of(unit.side.other), events)
         events.append({"type": "death_damage", "side": unit.side,
                        "card": stats.name, "amount": stats.death_damage})
 

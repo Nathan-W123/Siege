@@ -20,7 +20,7 @@ from src.simulator import (
 )
 from src.simulator.cards import ArenaConfig, CardStats, load_cards
 from src.simulator.constants import POCKET_DEPTH, TIME_EPS, CardType, MatchResult, Side
-from src.simulator.entities import UNIT_RADIUS, Blow, PendingSpell, Tower, Unit
+from src.simulator.entities import Blow, PendingSpell, Tower, Unit
 from src.simulator.player import PlayerState
 
 
@@ -165,13 +165,14 @@ class BattleEngine:
         if card.dig_speed:
             self.spells.append(mechanics.dig(self, side, card, x, y))
             return events
-        spawned = self.spawn_units(card, side, x, y, card.count)
+        paid = card.cost / (card.count + card.second_count)
+        spawned = self.spawn_units(card, side, x, y, card.count, paid=paid)
         mechanics.land(spawned[0], self)
         if card.second_unit:
             # Both kinds stand in one ring, the first one in its front half.
             behind = [(dx, -dy) for dx, dy in mechanics.formation(card, card.count, side)]
             spawned += self.spawn_units(self.cards[card.second_unit], side, x, y,
-                                        card.second_count, places=behind)
+                                        card.second_count, places=behind, paid=paid)
         for u in spawned:
             events.append({"type": "spawn", "side": side, "card": card.name, "unit_id": u.id})
         return events
@@ -203,6 +204,7 @@ class BattleEngine:
         hp_override: float | None = None,
         places: list[tuple[float, float]] | None = None,
         ready_in: float | None = None,
+        paid: float = 0.0,
     ) -> list[Unit]:
         """Spawn troops/buildings at (x, y). Used by deploy, hero abilities,
         cards that bring other units, and Clone (`hp_override` gives Clone's
@@ -210,10 +212,11 @@ class BattleEngine:
 
         `places` are the steps from (x, y) at which they appear, and
         `ready_in` is the time until they can act, if it is not the card's own
-        `deploy_time`."""
+        `deploy_time`. `paid` is the elixir that each of them cost its owner."""
         count = count if count is not None else card.count
+        ready = self.time + (card.deploy_time if ready_in is None else ready_in)
         if places is None and ready_in is not None:
-            places = mechanics.ring(count, UNIT_RADIUS, side)
+            places = mechanics.ring(count, card.radius, side)
         elif places is None:
             places = mechanics.formation(card, count, side)
             # A line across the board is moved until all of it fits on.
@@ -236,9 +239,10 @@ class BattleEngine:
                 cooldown=(card.hit_speed if card.loads_first or card.load_time is None
                           else mechanics.strike_time(card)),
                 elixir_value=card.cost / max(card.count, 1),
+                elixir_paid=paid,
                 expires_at=self.time + card.lifetime if card.lifetime else 0.0,
-                deployed_at=(self.time if ready_in is None
-                             else self.time + ready_in - card.deploy_time),
+                deployed_at=ready - card.deploy_time,
+                hides_at=ready + card.hides_after,
             )
             self.units.append(u)
             self._by_id[u.id] = u
@@ -284,7 +288,10 @@ class BattleEngine:
         if self.blows:
             mechanics.deal_blows(self, events)
 
-        # 3. Tower attacks
+        # 3. Who hides now, and tower attacks
+        for u in self.units:
+            if u.stats.hides_after:
+                u.hidden = self.time > u.hides_at + TIME_EPS
         for t in self.towers:
             if t.hp <= 0 or not t.activated or self._is_frozen(t):
                 continue
@@ -318,7 +325,7 @@ class BattleEngine:
             if tgt is None:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
-            away = targeting.dist(u.x, u.y, tgt.x, tgt.y) - reach
+            away = u.way_left = targeting.dist(u.x, u.y, tgt.x, tgt.y) - reach
             if ((away > 0 or movement.goes_ashore(u, tgt.y, self.arena))
                     and not u.is_building and u.rooted_until <= self.time + TIME_EPS):
                 if u.stats.dash_to:
@@ -340,6 +347,8 @@ class BattleEngine:
                     mechanics.advance_charge(u, moved)
             if away > 0:
                 mechanics.hold_strike(u, dt)
+            elif u.stats.hides_after:
+                u.hides_at = self.time + u.stats.hides_after
 
         # 6. Unit attacks
         for u in self.units:
@@ -371,12 +380,6 @@ class BattleEngine:
                 mechanics.tick_spawner(u, self, dt, events)
 
         # 7. Cleanup: deaths, time that is up, king activation
-        for ev in events:
-            if ev["type"] == "tower_fall" and ev["kind"] != "king":
-                self._king_of(ev["side"]).activated = True
-        for t in self.towers:
-            if t.is_king and t.hp < t.stats.hp:
-                t.activated = True
         gone = [u for u in self.units
                 if u.hp <= 0 or (u.expires_at and mechanics.wears_out(u, self.time, dt))]
         for u in gone:
@@ -385,6 +388,12 @@ class BattleEngine:
             mechanics.on_unit_death(u, self, events)
             self._by_id.pop(u.id, None)
         self.units = [u for u in self.units if u not in gone]
+        for ev in events:
+            if ev["type"] == "tower_fall" and ev["kind"] != "king":
+                self._king_of(ev["side"]).activated = True
+        for t in self.towers:
+            if t.is_king and t.hp < t.stats.hp:
+                t.activated = True
 
         # 8. Clock + win check
         self.time += dt

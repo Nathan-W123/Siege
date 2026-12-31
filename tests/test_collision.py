@@ -19,6 +19,7 @@ import pytest
 from src.simulator.constants import Side
 from src.simulator.targeting import dist
 from tests.conftest import dummy_stats, make_engine, spawn_unit
+from tests.test_mechanics import kings_only
 
 
 def test_a_body_in_the_way_diverts_rather_than_walls_off(cards, arena):
@@ -77,9 +78,10 @@ def test_a_wall_of_bodies_blocks_the_lane_outright(cards, arena):
     assert mover.y > 21.0, "mover should still be stuck on the far side"
 
 
-def test_collision_prevents_any_overlap_during_a_converging_swarm(cards, arena):
+def test_a_converging_swarm_spreads_around_its_target(cards, arena):
     """Several units converging on the same point funnel around it rather
-    than stacking exactly on top of each other or of the target."""
+    than stacking exactly on top of each other or of the target. On their way the
+    one in front may squeeze past the others."""
     eng = make_engine(cards, arena)
     # Both below the river (no bridge detour) and far enough from every tower
     # that one doesn't snipe a skeleton mid-test (towers gate on edge
@@ -102,7 +104,7 @@ def test_collision_prevents_any_overlap_during_a_converging_swarm(cards, arena):
         alive = [m for m in movers if m.hp > 0]
         for i, a in enumerate(alive):
             for b in alive[i + 1:]:
-                assert dist(a.x, a.y, b.x, b.y) >= a.radius + b.radius - 1e-6
+                assert dist(a.x, a.y, b.x, b.y) >= 0.8 * (a.radius + b.radius) - 1e-6
             assert dist(a.x, a.y, target.x, target.y) >= a.radius + target.radius - 1e-6
 
     # They actually converged (funneled in) rather than stalling far from the target.
@@ -231,6 +233,26 @@ def test_two_that_ignore_each_other_pass_on_a_bridge(cards, arena, mine, theirs)
 
     assert min(u.y for u in up) > arena.river_y_max + 2.0
     assert max(u.y for u in down) < arena.river_y_min - 2.0
+
+
+@pytest.mark.parametrize("side", list(Side))
+@pytest.mark.parametrize("bridge", [3.5, 14.5])
+def test_a_swarm_squeezes_over_a_bridge(cards, arena, side, bridge):
+    """Everybody made for the middle of the bridge and waited for the others there: a
+    Skeleton Army could stand before an empty bridge for the rest of the match."""
+    eng = kings_only(make_engine(cards, arena))
+    swarm = []
+    for name, x, back in (("skeleton_army", bridge, 4.0), ("goblin_gang", bridge - 1.5, 5.0),
+                          ("barbarians", bridge + 1.0, 6.5)):
+        y = arena.river_y_min - back
+        swarm += eng.spawn_units(cards[name], side, x, y if side == Side.BOTTOM else 32.0 - y)
+
+    for _ in range(160):  # 16s
+        eng.tick()
+
+    assert len(swarm) == 23
+    for u in swarm:
+        assert u.y > arena.river_y_max if side == Side.BOTTOM else u.y < arena.river_y_min
 
 
 def test_a_unit_leaves_a_bridge_at_its_end(cards, arena):

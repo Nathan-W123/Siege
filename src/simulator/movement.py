@@ -31,28 +31,27 @@ def waypoint_toward(unit: Unit, tx: float, ty: float, arena: ArenaConfig) -> tup
     here, there = _bank(unit.y, arena), _bank(ty, arena)
     if here == there != 0 or unit.crosses_river:
         return tx, ty
-    bx = min(arena.bridge_xs, key=lambda b: abs(b - unit.x))
+    bx, half = min(arena.bridge_xs, key=lambda b: abs(b - unit.x)), arena.bridge_half_width
+    # Over a bridge everybody keeps to the side on which he comes. If all of them made
+    # for its middle, those of a swarm would stand in each other's way there for good.
+    lane = min(max(unit.x, bx - half), bx + half)
     if here == 0:
         # On a bridge: leave it at its end, not over its side into the water, and
         # stay on it while somebody jumps over beside it.
-        half = arena.bridge_half_width
         if there == 0:
             return min(max(tx, bx - half), bx + half), ty
         exit_y = arena.river_y_max + 0.1 if there > 0 else arena.river_y_min - 0.1
         if in_the_river(unit.x, unit.y, arena):
             return unit.x, exit_y
-        return min(max(unit.x, bx - half), bx + half), exit_y
+        return lane, exit_y
     if in_the_river(tx, ty, arena):
         # It jumps over: meet it at the bank.
         return tx, arena.river_y_min - 0.1 if here < 0 else arena.river_y_max + 0.1
-    on_bridge_line = abs(unit.x - bx) <= arena.bridge_half_width
-    if on_bridge_line:
+    if abs(unit.x - lane) < 1e-6:
         # Walk straight through the river band along the bridge.
-        exit_y = arena.river_y_max + 0.1 if unit.y < arena.river_y_min else arena.river_y_min - 0.1
-        return bx, exit_y
+        return lane, arena.river_y_max + 0.1 if here < 0 else arena.river_y_min - 0.1
     # Walk along own side to the bridge entrance first (no corner-cutting into water).
-    entry_y = arena.river_y_min - 0.1 if unit.y < arena.river_y_min else arena.river_y_max + 0.1
-    return bx, entry_y
+    return lane, arena.river_y_min - 0.1 if here < 0 else arena.river_y_max + 0.1
 
 
 def next_position(unit: Unit, wx: float, wy: float, dt: float,

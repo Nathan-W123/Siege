@@ -38,6 +38,7 @@ golden_knight:
   ability_damage: 310
   ability_radius: 2.0
   load_time: 0.7
+  radius: 0.8
 
 skeleton_king:
   type: troop
@@ -60,6 +61,7 @@ skeleton_king:
   ability_spawn_count: 3
   load_time: 1.3
   steady: true
+  radius: 1.0
 
 archer_queen:
   type: troop

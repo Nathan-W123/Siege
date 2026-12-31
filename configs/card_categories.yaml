@@ -27,6 +27,8 @@ categories:
     - pekka_evo
     - goblin_drill
     - goblin_drill_evo
+    - skeleton_barrel
+    - skeleton_barrel_evo
     - hero_tombstone
 
   spell:
@@ -45,8 +47,6 @@ categories:
     - giant_snowball_evo
     - goblin_barrel
     - goblin_barrel_evo
-    - skeleton_barrel
-    - skeleton_barrel_evo
     - barbarian_barrel
 
   building:

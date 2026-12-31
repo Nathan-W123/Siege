@@ -33,6 +33,11 @@ class DeckCatalog:
         self.pools = pools or _load_pools()
         self.templates = templates or _load_templates()
 
+    @property
+    def playable(self) -> list[str]:
+        """Every card that can be in a deck."""
+        return [name for name, card in self.cards.items() if not card.no_card]
+
     def resolve(self, deck_name: str) -> list[CardStats]:
         if deck_name not in self.decks:
             raise KeyError(f"unknown deck: {deck_name}")
@@ -43,7 +48,7 @@ class DeckCatalog:
             raise ValueError("deck contains duplicate cards")
         if len(names) < 5:
             raise ValueError(f"deck needs at least 5 cards, got {len(names)}")
-        missing = [n for n in names if n not in self.cards]
+        missing = [n for n in names if n not in self.cards or self.cards[n].no_card]
         if missing:
             raise ValueError(f"unknown cards: {missing}")
         heroes = [n for n in names if self.cards[n].is_hero]

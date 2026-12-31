@@ -237,7 +237,8 @@ def quick_eval(net, card_names, stage, catalog, arena, training_cfg,
             report = run_match_detailed(
                 arena, catalog.resolve(name_b), catalog.resolve(deck_t_name),
                 policy, bot, seed=int(rng.integers(2**31)),
-                lanes=stage.single_lane or "both", regulation=stage.match_time)
+                lanes=stage.single_lane or "both", regulation=stage.match_time,
+                cards=catalog.cards)
             won = report.agent_won(Side.BOTTOM)
             score += 0.5 if won is None else float(won)
         out[bot_name] = score / matches

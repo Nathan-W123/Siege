@@ -4,10 +4,11 @@ import pytest
 from src.bots.archetypes import RusherBot
 from src.bots.base import affordable_slots, best_spell_action
 from src.bots.champion import ChampionBot, RandomBot
+from src.bots.counters import generic_counter
 from src.bots.registry import get_bot
 from src.decks.catalog import DeckCatalog
 from src.simulator.constants import Side
-from tests.conftest import make_engine, spawn_unit
+from tests.conftest import force_hand, make_engine, spawn_unit
 
 
 def test_champion_bot_returns_legal_action(cards, arena):
@@ -41,6 +42,15 @@ def test_random_bot_sometimes_waits(cards, arena, rng):
     player.elixir = 10.0
     waits = sum(1 for _ in range(50) if bot.decide(engine, Side.BOTTOM) is None)
     assert waits > 10
+
+
+def test_what_has_to_dig_first_is_no_answer_to_an_attack(cards, arena):
+    eng = make_engine(cards, arena)
+    player = eng.players[Side.TOP]
+    force_hand(player, cards, ["goblin_drill", "miner", "skeletons", "fireball"])
+    player.elixir = 10.0
+    threat = spawn_unit(eng, cards["musketeer"], Side.BOTTOM, 9.0, 19.0)
+    assert generic_counter(threat, player) == 2
 
 
 def test_affordable_slots_respects_elixir(cards, arena, rng):

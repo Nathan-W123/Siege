@@ -44,8 +44,9 @@ class CardStats:
     hp: float = 0.0
     damage: float = 0.0
     hit_speed: float = 1.0
-    range: float = 0.5
-    sight_range: float = 5.5
+    radius: float = 0.5           # of its body
+    range: float = 0.5            # from the edge of its body to that of its target
+    sight_range: float = 5.5      # the same
     speed: float = 0.0            # tiles/sec; buildings don't move
     targets: TargetType = TargetType.GROUND
     flying: bool = False
@@ -107,10 +108,11 @@ class CardStats:
     land_tower_multiplier: float = 1.0
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
-    #   charge_*      Prince/Battle Ram/Dark Prince/Ram Rider, and the
-    #                 Royal Ghost: move `charge_distance` tiles
-    #                 unimpeded, then hit harder and move faster until the
-    #                 charge is spent or broken.
+    #   charge_*      Prince/Battle Ram/Dark Prince/Ram Rider: move
+    #                 `charge_distance` tiles unimpeded, then hit harder and move
+    #                 faster until the charge is spent or broken.
+    #   hides_after   Royal Ghost, Tesla: nobody can aim at it any more when it has
+    #                 had no target in reach for this many seconds.
     #   dash_*        Bandit: a target `dash_from` to `dash_to` tiles away is
     #                 reached at `dash_speed`, unhurt and over the river, and
     #                 takes `dash_damage`.
@@ -139,7 +141,8 @@ class CardStats:
     #   death_spell   Lumberjack: the spell that is cast where he falls.
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
-    charge_speed_multiplier: float = 1.6
+    charge_speed_multiplier: float = 2.0
+    hides_after: float = 0.0
     dash_from: float = 0.0
     dash_to: float = 0.0
     dash_speed: float = 0.0
@@ -183,9 +186,11 @@ class CardStats:
     #                 out every `spawn_interval` seconds, for the first time
     #                 `spawn_first` seconds after it can act itself (Witch,
     #                 Tombstone). A spell brings them where it lands.
-    #   spawn_radius  how far around it they appear, also those it leaves when
-    #                 it dies. 0: in front of a building, else on the spot.
-    #   spawn_ready   seconds until what it brings or leaves can act.
+    #   spawn_radius  how far around it they appear. 0: in front of a building,
+    #                 else on the spot.
+    #   spawn_ready   seconds until what it brings can act.
+    #   death_spawn_* the same two for what it leaves when it dies; None = as
+    #                 for what it brings.
     #   spawn_elixir  Elixir Collector: elixir for its owner instead of units.
     #   death_elixir  elixir its end gives its owner; below 0 it goes to the
     #                 enemy (Elixir Golem).
@@ -196,6 +201,8 @@ class CardStats:
     spawn_first: float = 0.0
     spawn_radius: float = 0.0
     spawn_ready: float = 0.0
+    death_spawn_radius: float | None = None
+    death_spawn_ready: float | None = None
     spawn_elixir: float = 0.0
     death_elixir: float = 0.0
     second_unit: str = ""
@@ -221,6 +228,8 @@ class CardStats:
     #   ground_only        Earthquake: does nothing to flyers.
     building_multiplier: float = 1.0
     ground_only: bool = False
+    # Not a card, only what others leave behind (Golemite): in nobody's deck.
+    no_card: bool = False
     # Hero / evolution metadata
     is_hero: bool = False
     is_evolution: bool = False
@@ -383,6 +392,7 @@ class TowerStats:
     damage: float
     hit_speed: float
     range: float
+    radius: float = 1.0
     load_time: float | None = None  # as in CardStats
 
 

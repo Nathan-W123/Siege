@@ -66,12 +66,15 @@ UPSTREAM = "https://royaleapi.github.io/cr-api-data/json/cards_stats.json"
 # genuinely does not map are handled per-field by FIELD_EXCLUSIONS rather
 # than by holding back the whole category.
 #
-# REVIEW — still genuinely ambiguous. `range`/`sight_range` differ by
-# convention: upstream measures to the target's edge, this simulator adds
-# both body radii in `BattleEngine.tick`, so the two are not the same
-# quantity and a blind copy would silently change every engagement distance.
-SAFE_UNIT_FIELDS = ("hp", "damage", "hit_speed", "speed", "count", "splash_radius")
-REVIEW_UNIT_FIELDS = ("range", "sight_range")
+# `range` and `sight_range` were in REVIEW because nobody knew from where to where
+# upstream measures. On recordings of real matches troops stop where the edge of
+# their body is `range` away from the edge of their target, with upstream's
+# `collision_radius` as body, and that is how `BattleEngine.tick` measures too.
+#
+# REVIEW — still genuinely ambiguous. Nothing at present.
+SAFE_UNIT_FIELDS = ("hp", "damage", "hit_speed", "speed", "count", "splash_radius",
+                    "range", "sight_range", "radius")
+REVIEW_UNIT_FIELDS = ()
 SAFE_SPELL_FIELDS = ("spell_damage", "spell_radius", "tower_multiplier")
 REVIEW_SPELL_FIELDS = ()
 
@@ -243,6 +246,7 @@ def distil(raw: dict) -> dict:
             "speed": (c.get("speed") or 0) / 60.0,
             "count": troop.get("summon_number") or 1,
             "splash_radius": _splash(c, projectiles),
+            "radius": c["collision_radius"] / 1000,
             **_ladders(c, projectiles),
         }
     for key, b in buildings.items():
@@ -257,6 +261,7 @@ def distil(raw: dict) -> dict:
             "speed": 0.0,
             "count": 1,
             "splash_radius": _splash(b, projectiles),
+            "radius": b["collision_radius"] / 1000,
             **_ladders(b, projectiles),
         }
     for key, s in spells.items():
@@ -277,6 +282,7 @@ def distil(raw: dict) -> dict:
                 "damage": _damage(row, projectiles),
                 "hit_speed": (row.get("hit_speed") or 0) / 1000,
                 "range": (row.get("range") or 0) / 1000,
+                "radius": row["collision_radius"] / 1000,
                 **_ladders(row, projectiles),
             }
     return {"_source": UPSTREAM,
@@ -420,7 +426,8 @@ def report(rows: list[dict], reference: dict) -> None:
         print("\ntowers at level 1 (configs/arena.yaml explains why it has others):")
         for label, t in towers.items():
             print(f"  {label:<10} hp={t['hp']:g} damage={t['damage']:g} "
-                  f"hit_speed={t['hit_speed']:g} range={t['range']:g}")
+                  f"hit_speed={t['hit_speed']:g} range={t['range']:g} "
+                  f"radius={t['radius']:g}")
 
 
 # ------------------------------------------------------------------ apply

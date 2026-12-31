@@ -4,6 +4,7 @@ from src.simulator import mechanics, targeting
 from src.simulator.constants import Side
 from src.simulator.entities import Tower
 from tests.conftest import dummy_stats, make_engine, spawn_unit
+from tests.test_mechanics import kings_only
 
 
 def test_giant_ignores_troops_walks_to_tower(cards, arena):
@@ -110,16 +111,20 @@ def test_a_stunned_unit_looks_for_the_nearest_again(cards, arena):
 
 
 def test_a_hog_rider_sees_farthest_at_an_angle(cards, arena):
-    """9.5 tiles, but no more than 5.5 of them ahead or to one side."""
+    """9.5 tiles, but no more than 5.5 of them ahead or to one side, from the edge of
+    his body to that of the other."""
+    bodies = cards["hog_rider"].radius + cards["cannon"].radius
+
     def sees(dx, dy):
         eng = make_engine(cards, arena)
         hog = spawn_unit(eng, cards["hog_rider"], Side.BOTTOM, 9.0, 20.0)
         cannon = spawn_unit(eng, cards["cannon"], Side.TOP, 9.0 + dx, 20.0 + dy)
         return targeting.unit_acquire(hog, [cannon], []) == cannon.id
 
-    assert sees(0.0, 6.4) and not sees(0.0, 6.6)
-    assert sees(6.4, 0.0) and not sees(-6.6, 0.0)
-    assert sees(6.4, 6.4) and sees(-6.4, -6.4)
+    near, far = bodies + 5.4, bodies + 5.6
+    assert sees(0.0, near) and not sees(0.0, far)
+    assert sees(near, 0.0) and not sees(-far, 0.0)
+    assert sees(near, near) and sees(-near, -near)
 
 
 def test_retarget_on_target_death(cards, arena):
@@ -151,3 +156,60 @@ def test_buildings_only_pulled_by_building_in_sight(cards, arena):
     cannon = spawn_unit(eng, cards["cannon"], Side.TOP, 9.0, 23.0)
     eng.tick()
     assert giant.target_id == cannon.id
+
+
+# ------------------------------------------------------------------- hiding
+
+
+def _shooter(eng, side, x, y, reach=5.0):
+    """Stands there, aims and does no harm."""
+    return spawn_unit(eng, dummy_stats("shooter", range=reach, sight_range=reach,
+                                       hit_speed=0.5, damage=1e-6), side, x, y)
+
+
+def test_nobody_aims_at_a_royal_ghost_before_he_is_with_him(cards, arena):
+    eng = kings_only(make_engine(cards, arena))
+    ghost = spawn_unit(eng, cards["royal_ghost"], Side.BOTTOM, 9.0, 5.0)
+    shooter = _shooter(eng, Side.TOP, 9.0, 10.0)
+    knight = spawn_unit(eng, cards["knight"], Side.TOP, 13.0, 10.0)
+    eng.tick()
+    while targeting.edge_dist(ghost, shooter) > ghost.stats.range:
+        eng.tick()
+        assert eng.time < 5.0
+        assert ghost.id not in (shooter.target_id, knight.target_id)
+    _run(eng, 0.2)
+    assert shooter.target_id == ghost.id == knight.target_id
+    shooter.hp = knight.hp = 0.0
+    watcher = _shooter(eng, Side.TOP, 9.0, 20.0, reach=30.0)
+    _run(eng, 1.7)
+    assert watcher.target_id == ghost.id, "he is seen for 1.8 seconds more"
+    _run(eng, 0.3)
+    assert watcher.target_id != ghost.id
+
+
+def test_a_tower_leaves_a_royal_ghost_that_vanishes(cards, arena):
+    eng = make_engine(cards, arena)
+    ghost = eng.spawn_units(cards["royal_ghost"], Side.TOP, 14.5, 12.0)[0]
+    ghost.rooted_until = 100.0
+    tower = next(t for t in eng.towers_of(Side.BOTTOM) if t.kind == "princess_right")
+    seen = []
+    while eng.time < 4.0:
+        eng.tick()
+        seen.append((round(eng.time, 1), tower.target_id == ghost.id))
+    assert [s for _, s in seen] == [when <= 2.9 for when, _ in seen], (
+        "one second until he stands, and 1.8 more")
+    before = ghost.hp
+    eng.spells.append(eng.cast(Side.BOTTOM, cards["zap"], ghost.x, ghost.y))
+    _run(eng, 0.5)
+    assert ghost.hp == before - cards["zap"].spell_damage, "a spell still finds him"
+
+
+def test_an_x_bow_cannot_shoot_a_tesla_that_is_down(cards, arena):
+    eng = kings_only(make_engine(cards, arena))
+    tesla = spawn_unit(eng, cards["tesla"], Side.TOP, 9.0, 20.0)
+    bow = spawn_unit(eng, cards["x_bow"], Side.BOTTOM, 9.0, 11.0)
+    _run(eng, 1.0)
+    assert bow.target_id != tesla.id
+    spawn_unit(eng, dummy_stats(), Side.BOTTOM, 12.0, 20.0)
+    _run(eng, 0.3)
+    assert bow.target_id == tesla.id, "it is up while it has something to shoot at"

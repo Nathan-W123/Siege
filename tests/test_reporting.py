@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+import pytest
 
 from src.bots.registry import get_bot
 from src.decks.catalog import DeckCatalog
@@ -8,8 +9,11 @@ from src.eval.benchmark import load_benchmark_opponents, run_benchmark
 from src.eval.metrics import MatchRecord, WinLossRecord, card_usage_entropy
 from src.eval.reporter import TrainingReporter
 from src.simulator.constants import Side
+from src.training.config import load_training_config
+from src.training.curriculum import load_curriculum, stage_by_name
 from src.training.match_runner import run_match_detailed
 from src.training.session import run_episodes
+from tests.conftest import scaled_tables
 
 
 def test_win_loss_record():
@@ -90,6 +94,30 @@ def test_match_report_agent_perspective(cards, arena):
     )
     assert report.duration_sec > 0
     assert report.agent_won(Side.BOTTOM) in (True, False, None)
+
+
+def test_the_matches_of_a_run_use_the_table_of_its_decks(monkeypatch):
+    """Or a Tombstone of level 11 lets out Skeletons of level 1."""
+    from src.agent import train
+    from src.training import session
+
+    class Asked(Exception):
+        pass
+
+    def match(*_, cards=None, **__):
+        raise Asked(cards)
+
+    cards, arena = scaled_tables(level=11)
+    cat = DeckCatalog(cards=cards)
+    stage = stage_by_name(load_curriculum(), "full_pool")
+    for module, play in (
+            (session, lambda: run_episodes(get_bot("generic"), 1, stage=stage, catalog=cat)),
+            (train, lambda: train.quick_eval(None, [], stage, cat, arena,
+                                             load_training_config(), ["generic"], 1, 0))):
+        monkeypatch.setattr(module, "run_match_detailed", match)
+        with pytest.raises(Asked) as asked:
+            play()
+        assert asked.value.args[0] is cat.cards
 
 
 def test_run_episodes_produces_report(cards, arena):

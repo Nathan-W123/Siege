@@ -25,6 +25,11 @@ Units can start out overlapping: a swarm is dropped within half a tile, and two
 cards may land on one spot. Between those only steps that do not lead further
 apart are rejected. Rejecting every step would lock them in place for good.
 
+Friends squeeze past each other, as they push one another aside in the game: past one
+who stands and fights, and past one who has farther to go to his own target, so that
+somebody can always go on. Without it a swarm got stuck for good where it had to
+squeeze onto a bridge, and nobody passed a friend who stood there and shot.
+
 Two enemies that both walk only to buildings (Hog Rider, Giant, Golem) pass
 through each other. In the game they push past one another. Here nobody pushes,
 and nobody would ever clear the way either: four Royal Hogs that met four others
@@ -34,6 +39,14 @@ from __future__ import annotations
 
 from src.simulator.constants import TargetType
 from src.simulator.entities import Unit
+
+
+SQUEEZE = 0.64      # how near two friends come then: 0.8 of the distance they keep, squared
+
+
+def _lets_past(friend: Unit, mover: Unit) -> bool:
+    return (friend.stats.speed > 0 and mover.way_left > 0
+            and not 0 < friend.way_left <= mover.way_left)
 
 
 def _only_buildings(a: Unit, b: Unit) -> bool:
@@ -69,7 +82,10 @@ def blocked(mover: Unit, nx: float, ny: float, all_units: list[Unit]) -> bool:
             continue
         gap = dx * dx + dy * dy
         if gap < reach * reach:
-            if other.side != mover.side and _only_buildings(mover, other):
+            if other.side == mover.side:
+                if gap >= SQUEEZE * reach * reach and _lets_past(other, mover):
+                    continue
+            elif _only_buildings(mover, other):
                 continue
             # Two that overlap already (dropped on one spot) may still part.
             ox, oy = mover.x - other.x, mover.y - other.y

@@ -204,6 +204,8 @@ class AdaptiveDeckBuilder:
             if name not in catalog.cards or name in chosen:
                 return False
             card = catalog.cards[name]
+            if card.no_card:
+                return False
             if card.is_hero:
                 if has_hero:
                     return False

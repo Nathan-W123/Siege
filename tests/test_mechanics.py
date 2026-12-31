@@ -98,11 +98,14 @@ def test_a_cheap_blocker_eats_the_charge(cards, arena):
     assert not prince.charged
 
 
-def test_charge_speeds_the_unit_up(cards):
-    prince = _fake(cards["prince"])
-    assert mechanics.charge_speed(prince) == 1.0
-    prince.charged = True
-    assert mechanics.charge_speed(prince) == cards["prince"].charge_speed_multiplier
+@pytest.mark.parametrize("name, run_up", [("prince", 3.0), ("dark_prince", 3.5),
+                                          ("battle_ram", 3.0), ("ram_rider", 3.0)])
+def test_who_charges_runs_twice_as_fast_after_a_run_up(cards, name, run_up):
+    unit = _fake(cards[name])
+    mechanics.advance_charge(unit, run_up - 0.1)
+    assert mechanics.charge_speed(unit) == 1.0
+    mechanics.advance_charge(unit, 0.1)
+    assert mechanics.charge_speed(unit) == 2.0
 
 
 # -------------------------------------------------------------- inferno ramp

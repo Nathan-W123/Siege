@@ -33,7 +33,8 @@ def unit_acquire(unit: Unit, enemies: list[Unit], enemy_towers: list[Tower]) -> 
     best_id, best_d = None, float("inf")
     for e in enemies:
         d = _in_sight(unit, e)
-        if d is not None and d < best_d and unit.can_target(e.flying, e.is_building):
+        if (d is not None and d < best_d and not e.hidden
+                and unit.can_target(e.flying, e.is_building)):
             best_id, best_d = e.id, d
     seen = best_id is not None
     for t in enemy_towers:
@@ -49,7 +50,7 @@ def unit_keeps_lock(unit: Unit, target: Unit | Tower | None) -> bool:
     One that it can hit is kept until it is dead or out of reach. On its way a unit
     turns to whatever comes nearer: that is how a cheap troop distracts an attack,
     and how a building pulls a Hog Rider off the tower."""
-    if target is None or target.hp <= 0:
+    if target is None or target.hp <= 0 or target.hidden:
         return False
     d = edge_dist(unit, target)
     return d <= unit.stats.range and unit.stats.min_range <= d + target.radius
@@ -60,12 +61,12 @@ def tower_acquire(tower: Tower, enemies: list[Unit]) -> int | None:
     best_id, best_d = None, float("inf")
     for e in enemies:
         d = edge_dist(tower, e)
-        if d <= tower.stats.range and d < best_d:
+        if d <= tower.stats.range and d < best_d and not e.hidden:
             best_id, best_d = e.id, d
     return best_id
 
 
 def tower_keeps_lock(tower: Tower, target: Unit | None) -> bool:
-    if target is None or target.hp <= 0:
+    if target is None or target.hp <= 0 or target.hidden:
         return False
     return edge_dist(tower, target) <= tower.stats.range

@@ -49,6 +49,7 @@ def run_episodes(
             regulation=setup.match_time,
             bottom_deck_name=setup.agent_deck_name,
             top_deck_name=setup.opponent_deck_name,
+            cards=catalog.cards,
         )
         reporter.record_report(
             report,
@@ -130,6 +131,7 @@ def run_focused_training(
             regulation=setup.match_time,
             bottom_deck_name=setup.agent_deck_name,
             top_deck_name=setup.opponent_deck_name,
+            cards=catalog.cards,
         )
         won = report.agent_won(Side.BOTTOM)
         rotation_mgr.record_result(bool(won))

@@ -25,6 +25,7 @@ barbarians:
 bats:
 battle_ram:
   one_shot: false       # it bounces back and rams again
+  recoil: 3.5   # far enough to charge again; no source says how far
 bomber:
 cannon:
 dart_goblin:

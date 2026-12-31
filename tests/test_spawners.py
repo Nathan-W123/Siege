@@ -12,7 +12,7 @@ import pytest
 from src.bots.archetypes import GenericChampionBot
 from src.simulator import targeting
 from src.simulator.cards import CONFIG_DIR, load_cards
-from src.simulator.constants import Side
+from src.simulator.constants import MatchResult, Side
 from src.simulator.engine import BattleEngine
 from src.simulator.entities import PendingSpell
 from tests.conftest import dummy_stats, force_hand, make_engine, scaled_tables, slot_of, spawn_unit
@@ -176,7 +176,7 @@ def test_what_a_goblin_cage_holds_waits_half_a_second(quiet, cards):
 
 
 @pytest.mark.parametrize("name, wait", [
-    ("tombstone", 0.0), ("witch", 0.0), ("goblin_drill", 0.5), ("graveyard", 0.4),
+    ("tombstone", 0.0), ("witch", 0.0), ("goblin_drill", 0.0), ("graveyard", 0.4),
     ("goblin_barrel", 1.1), ("barbarian_barrel", 0.5), ("royal_delivery", 0.25)])
 def test_how_soon_they_can_act(quiet, cards, name, wait):
     put = place if cards[name].dig_speed else play
@@ -209,6 +209,16 @@ def test_goblins_climb_out_of_their_barrel_before_they_hit(cards, arena):
     assert len(engine.units) == 3 and tower.hp == tower.stats.hp
     run(engine, 1.5)
     assert tower.hp < tower.stats.hp
+
+
+def test_a_tower_alone_stops_most_of_a_goblin_barrel(cards, arena):
+    """It has shot all three after a few seconds, and they have hit it a few times."""
+    engine = make_engine(cards, arena)
+    tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
+    play(engine, cards, Side.BOTTOM, "goblin_barrel", tower.x, tower.y)
+    run(engine, 13.0)
+    assert not engine.units
+    assert 0 < tower.stats.hp - tower.hp < 0.35 * tower.stats.hp
 
 
 @BOTH_SIDES
@@ -317,10 +327,11 @@ def test_the_evolved_battle_ram_goes_on(cards, arena):
     engine = make_engine(cards, arena)
     tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
     tower.activated = False
-    ram = spawn_unit(engine, cards["battle_ram_evo"], Side.BOTTOM, 3.5, 22.0)
-    run(engine, 6.0)
+    ram = spawn_unit(engine, cards["battle_ram_evo"], Side.BOTTOM, 3.5, 18.0)
+    charged = 2 * ram.stats.damage
+    hits = [e["amount"] for e in run(engine, 10.0) if e["type"] == "tower_damage"]
     assert ram in engine.units
-    assert tower.stats.hp - tower.hp >= 2 * cards["battle_ram_evo"].damage
+    assert len(hits) >= 3 and set(hits) == {charged}, "it bounces off far enough to charge again"
 
 
 @pytest.mark.parametrize("name", ["ice_spirit", "fire_spirits", "heal_spirit", "wall_breakers"])
@@ -393,6 +404,14 @@ def test_what_a_fallen_troop_leaves(quiet, cards, name, unit, count):
     assert Counter(u.stats.name for u in quiet.units) == {unit: count}
 
 
+def test_the_last_ones_may_come_nearer_or_later_than_the_waves(quiet, cards):
+    drill = spawn_unit(quiet, cards["goblin_drill"], Side.TOP, 9.0, 20.0)
+    drill.hp = 0.0
+    quiet.tick()
+    assert [abs(u.x - 9.0) for u in quiet.units] == [0.5, 0.5]
+    assert [u.deployed_at + u.stats.deploy_time for u in quiet.units] == [pytest.approx(0.5)] * 2
+
+
 @pytest.mark.parametrize("x, y, bank", [(9.0, 15.4, 14.9), (9.0, 16.6, 17.1), (3.5, 16.0, 16.0)])
 def test_nobody_is_left_in_the_river(quiet, cards, x, y, bank):
     ram = spawn_unit(quiet, cards["battle_ram"], Side.BOTTOM, x, y)
@@ -406,7 +425,21 @@ def test_bats_may_be_left_over_the_river(quiet, cards):
     witch.hp = 0.0
     quiet.tick()
     bat, = quiet.units
-    assert bat.y == pytest.approx(16.0)
+    assert bat.y == pytest.approx(17.0), "half a tile ahead, not 1.5 like those she calls"
+
+
+@pytest.mark.parametrize("name, each", [
+    ("skeleton_army", 3 / 15), ("goblin_gang", 3 / 6), ("miner", 3),    # cards themselves
+    ("goblin_barrel", 3 / 3), ("goblin_barrel_evo", 3 / 4), ("graveyard", 5 / 15),
+    ("barbarian_barrel", 5 / 5), ("royal_delivery", 7 / 6),     # its damage has a price too
+    ("tombstone", 0), ("goblin_hut", 0), ("furnace", 0)])       # paid with the building
+def test_a_brought_unit_counts_for_what_was_paid_for_it(quiet, cards, name, each):
+    play(quiet, cards, Side.BOTTOM, name, 9.0, 12.0)
+    standing = {u.id for u in quiet.units if u.is_building}
+    assert {u.elixir_paid for u in quiet.units if u.id in standing} <= {cards[name].cost}
+    run(quiet, 12.0)
+    ledger = [u.elixir_paid for u in quiet.units if u.id not in standing]
+    assert ledger and ledger == [pytest.approx(each)] * len(ledger)
 
 
 # --------------------------------------------------------------- other effects
@@ -447,15 +480,39 @@ def test_a_full_bar_cannot_take_more_elixir(quiet, cards):
     assert [e["amount"] for e in events if e["type"] == "leak"] == [pytest.approx(0.75)]
 
 
-def test_brought_units_take_their_level_from_the_same_table(arena):
+@pytest.mark.parametrize("name, unit", [
+    ("tombstone", "skeletons"), ("goblin_gang", "spear_goblins"),
+    ("goblin_barrel", "goblins"), ("graveyard", "skeletons")])
+def test_brought_units_take_their_level_from_the_same_table(name, unit):
     cards, arena = scaled_tables(level=11)
     deck = [cards[n] for n in ("tombstone", "knight", "archers", "giant", "goblins")]
     engine = BattleEngine(deck, list(deck), arena, cards=cards)
-    spawn_unit(engine, cards["tombstone"], Side.BOTTOM, 9.0, 8.0)
-    engine.tick()
-    skeletons = [u for u in engine.units if u.stats.name == "skeletons"]
-    assert {u.hp for u in skeletons} == {cards["skeletons"].hp}
-    assert cards["skeletons"].hp > load_cards()["skeletons"].hp
+    play(engine, cards, Side.BOTTOM, name, 9.0, 8.0)
+    run(engine, 4.0)
+    brought = [u for u in engine.units if u.stats.name == unit]
+    assert brought and {u.hp for u in brought} == {cards[unit].hp}
+    assert cards[unit].hp > load_cards()[unit].hp
+
+
+def test_two_decks_full_of_such_cards_do_not_flood_the_board(cards, arena):
+    decks = [[cards[n] for n in names] for names in (
+        ("witch", "tombstone", "goblin_hut", "furnace", "barbarian_hut", "night_witch",
+         "goblin_barrel", "graveyard"),
+        ("goblin_drill", "skeleton_army", "goblin_gang", "battle_ram", "goblin_cage",
+         "skeleton_barrel", "witch", "graveyard"))]
+    engine = BattleEngine(*decks, arena, seed=5, cards=cards)
+    bots = {side: GenericChampionBot() for side in Side}
+    most = 0
+    while engine.result == MatchResult.ONGOING:
+        assert engine.time < 301.0
+        for side, bot in bots.items():
+            action = bot.decide(engine, side)
+            if action is not None:
+                engine.play_card(side, action.slot, action.x, action.y)
+        for _ in range(5):
+            engine.tick()
+        most = max(most, len(engine.units))
+    assert 10 < most < 80
 
 
 def test_a_misspelt_unit_is_refused(tmp_path):

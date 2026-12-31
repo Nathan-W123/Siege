@@ -137,7 +137,7 @@ def resolve(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -
             spell.resolve_at += engine.arena.dt
             engine.spells.append(spell)
             return
-    mechanics.spawn_from_spell(spell, engine, events)
+    mechanics.spawn_from_spell(spell, engine, events, max(total_ticks(spell.card_name), 1))
     reschedule(spell, engine)
 
 

@@ -1,8 +1,9 @@
 import pytest
 
+from src.simulator import combat
 from src.simulator.constants import MatchResult, Side
 from src.simulator.entities import PendingSpell
-from tests.conftest import make_engine
+from tests.conftest import make_engine, spawn_unit
 
 
 def princess(eng, side, kind="princess_left"):
@@ -119,6 +120,17 @@ def test_king_activates_on_princess_fall(cards, arena):
     eng.tick()
     assert king(eng, Side.TOP).activated
     assert not king(eng, Side.BOTTOM).activated
+
+
+def test_king_activates_when_a_golem_falls_on_the_princess_tower(cards, arena):
+    eng = make_engine(cards, arena)
+    p = princess(eng, Side.TOP)
+    golem = spawn_unit(eng, cards["golem"], Side.BOTTOM, p.x, p.y - 2.0)
+    p.hp = golem.hp = 1.0
+    combat.damage_unit(golem, 1.0, [])
+    eng.tick()
+    assert p.hp <= 0
+    assert king(eng, Side.TOP).activated
 
 
 def test_king_activates_on_chip_damage(cards, arena):

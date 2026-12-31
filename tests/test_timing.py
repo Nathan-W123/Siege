@@ -139,7 +139,8 @@ def test_a_bandit_dashes_to_what_is_3_5_to_6_tiles_away(cards, arena, gap, dashe
     """For more damage, and nobody can hurt her on the way."""
     eng = kings_only(make_engine(cards, arena))
     bandit = spawn_unit(eng, cards["bandit"], Side.BOTTOM, 9.0, 5.0)
-    victim = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 6.0 + gap)
+    victim = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0,
+                        5.0 + bandit.radius + gap + dummy_stats().radius)
     eng.tick()
     damage_unit(bandit, 10.0, [])
     assert (bandit.hp == bandit.stats.hp) == dashes

@@ -52,6 +52,7 @@ def spawn_unit(engine, stats, side, x, y, hp=None):
     u = Unit(id=engine._new_id(), stats=stats, side=side, x=x, y=y,
              hp=hp if hp is not None else stats.hp,
              cooldown=stats.hit_speed, elixir_value=stats.cost / stats.count,
+             elixir_paid=stats.cost / stats.count,
              deployed_at=engine.time - stats.deploy_time)
     engine.units.append(u)
     engine._by_id[u.id] = u

@@ -35,6 +35,8 @@ def generic_counter(threat, player) -> int | None:
             continue
         if c.type == CardType.TROOP and c.targets == TargetType.BUILDINGS_ONLY:
             continue  # never burn a win condition on defense
+        if c.dig_speed:
+            continue  # it would only come up long after the attack
         if threat.flying and c.targets not in (TargetType.AIR, TargetType.BOTH):
             continue
         dps = c.damage * c.count / max(c.hit_speed, 0.1)

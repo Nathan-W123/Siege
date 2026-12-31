@@ -31,7 +31,7 @@ knight:
   hp: 690
   damage: 79
   hit_speed: 1.2
-  range: 0.8
+  range: 1.2
   sight_range: 5.5
   speed: 1.0
   targets: ground
@@ -94,7 +94,7 @@ giant:
   hp: 1930
   damage: 120
   hit_speed: 1.5
-  range: 1.0
+  range: 1.2
   sight_range: 7.5
   sight_ahead: 5.5
   sight_aside: 5.5
@@ -105,6 +105,7 @@ giant:
   splash_radius: 0.0
   load_time: 1
   steady: true
+  radius: 0.75
 
 musketeer:
   type: troop
@@ -128,7 +129,7 @@ minions:
   hp: 90
   damage: 46
   hit_speed: 1.0
-  range: 1.0
+  range: 1.6
   sight_range: 5.5
   speed: 1.5
   targets: both
@@ -168,6 +169,7 @@ mini_pekka:
   count: 1
   splash_radius: 0.0
   load_time: 1.1
+  radius: 0.45
 
 valkyrie:
   type: troop
@@ -176,7 +178,7 @@ valkyrie:
   hp: 900
   damage: 126
   hit_speed: 1.5
-  range: 1.0
+  range: 1.2
   sight_range: 5.5
   speed: 1.0
   targets: ground
@@ -204,6 +206,7 @@ hog_rider:
   splash_radius: 0.0
   load_time: 1
   jumps_river: true
+  radius: 0.6
 
 fireball:
   type: spell
@@ -245,6 +248,7 @@ cannon:
   targets: ground
   lifetime: 30.0
   load_time: 0
+  radius: 0.6
 
 tesla:
   type: building
@@ -257,6 +261,7 @@ tesla:
   targets: both
   lifetime: 30.0
   load_time: 0.7
+  hides_after: 0.8
 
 # --- Meta staple cards (added for ladder deck pool) ---
 
@@ -289,6 +294,7 @@ ice_spirit:
   one_shot: true
   hit_stun: 1.2
   load_time: 0.1
+  radius: 0.4
 
 ice_golem:
   type: troop
@@ -297,7 +303,7 @@ ice_golem:
   hp: 565
   damage: 40
   hit_speed: 2.5
-  range: 0.8
+  range: 0.75
   sight_range: 7.0
   sight_ahead: 5.0
   sight_aside: 5.0
@@ -312,6 +318,7 @@ ice_golem:
   slow_hits: 0.35
   death_slow: 1.5
   load_time: 1.5
+  radius: 0.7
 
 balloon:
   type: troop
@@ -320,7 +327,7 @@ balloon:
   hp: 1050
   damage: 400
   hit_speed: 2
-  range: 0.2
+  range: 0.1
   sight_range: 7.7
   sight_aside: 5.7
   speed: 1
@@ -340,7 +347,7 @@ miner:
   hp: 1000
   damage: 160
   hit_speed: 1.2
-  range: 0.8
+  range: 1.2
   sight_range: 5.5
   speed: 1.5
   targets: ground
@@ -369,6 +376,7 @@ wall_breakers:
   one_shot: true
   load_time: 1
   summon_radius: 0.75
+  radius: 0.4
 
 royal_hogs:
   type: troop
@@ -377,7 +385,7 @@ royal_hogs:
   hp: 395
   damage: 35
   hit_speed: 1.2
-  range: 0.8
+  range: 0.75
   sight_range: 9.5
   sight_ahead: 5.5
   sight_aside: 5.5
@@ -390,6 +398,7 @@ royal_hogs:
   jumps_river: true
   summon_radius: 0.001
   summon_width: 3.5
+  radius: 0.6
 
 royal_giant:
   type: troop
@@ -408,6 +417,7 @@ royal_giant:
   splash_radius: 0.0
   load_time: 0.8
   steady: true
+  radius: 0.75
 
 graveyard:
   type: spell
@@ -490,7 +500,7 @@ barbarians:
   hp: 262
   damage: 75
   hit_speed: 1.3
-  range: 0.8
+  range: 0.7
   sight_range: 5.5
   speed: 1
   targets: ground
@@ -594,6 +604,7 @@ executioner:
   lane_start: 0.6
   lane_return: 1.5
   load_time: 0.4
+  radius: 0.6
 
 bowler:
   type: troop
@@ -614,6 +625,7 @@ bowler:
   load_time: 2
   push_back: 1.0
   steady: true
+  radius: 0.75
 
 lumberjack:
   type: troop
@@ -622,7 +634,7 @@ lumberjack:
   hp: 1060
   damage: 200
   hit_speed: 0.8
-  range: 0.8
+  range: 0.7
   sight_range: 5.5
   speed: 2
   targets: ground
@@ -639,7 +651,7 @@ bandit:
   hp: 750
   damage: 160
   hit_speed: 1.0
-  range: 0.8
+  range: 0.75
   sight_range: 6.0
   speed: 1.5
   targets: ground
@@ -651,6 +663,7 @@ bandit:
   dash_to: 6
   dash_speed: 8.33   # 500 tiles per minute
   dash_damage: 320
+  radius: 0.6
 
 pekka:
   type: troop
@@ -659,7 +672,7 @@ pekka:
   hp: 2350
   damage: 510
   hit_speed: 1.8
-  range: 0.8
+  range: 1.2
   sight_range: 5.0
   speed: 0.75
   targets: ground
@@ -668,6 +681,7 @@ pekka:
   splash_radius: 0.0
   load_time: 1.3
   steady: true
+  radius: 0.75
 
 night_witch:
   type: troop
@@ -676,7 +690,7 @@ night_witch:
   hp: 750
   damage: 260
   hit_speed: 1.3
-  range: 1.0
+  range: 1.6
   sight_range: 5.5
   speed: 1.0
   targets: ground
@@ -691,6 +705,7 @@ night_witch:
   death_spawn: bats
   death_spawn_count: 1
   load_time: 0.55
+  death_spawn_radius: 0.5
 
 phoenix:
   type: troop
@@ -714,7 +729,7 @@ bats:
   hp: 32
   damage: 32
   hit_speed: 1.3
-  range: 0.5
+  range: 1.2
   sight_range: 5.5
   speed: 2.0
   targets: both
@@ -747,7 +762,7 @@ fisherman:
   hp: 720
   damage: 160
   hit_speed: 1.3
-  range: 0.8
+  range: 1.2
   sight_range: 7.5
   speed: 1.0
   targets: ground
@@ -781,6 +796,7 @@ hunter:
   shots: 10
   fan: 7.0
   load_time: 1.4
+  radius: 0.6
 
 ram_rider:
   type: troop
@@ -798,7 +814,6 @@ ram_rider:
   splash_radius: 0.0
   charge_distance: 3.0
   charge_damage_multiplier: 2.0
-  charge_speed_multiplier: 1.7
   rider_damage: 86
   rider_range: 5.5
   rider_hit_speed: 1.1
@@ -806,6 +821,7 @@ ram_rider:
   slow_walk: 0.7
   load_time: 1.2
   jumps_river: true
+  radius: 0.6
 
 zappies:
   type: troop
@@ -824,6 +840,7 @@ zappies:
   hit_stun: 0.5
   load_time: 1
   summon_radius: 1.0
+  radius: 0.6
 
 firecracker:
   type: troop
@@ -851,7 +868,7 @@ mega_minion:
   hp: 395
   damage: 147
   hit_speed: 1.5
-  range: 1.5
+  range: 1.6
   sight_range: 5.5
   speed: 1
   targets: both
@@ -859,6 +876,7 @@ mega_minion:
   count: 1
   splash_radius: 0.0
   load_time: 1.1
+  radius: 0.6
 
 goblin_gang:
   type: troop
@@ -885,19 +903,19 @@ prince:
   hp: 1200
   damage: 245
   hit_speed: 1.4
-  range: 1.2
+  range: 1.6
   sight_range: 5.5
   speed: 1
   targets: ground
   flying: false
   count: 1
   splash_radius: 0.0
-  charge_distance: 3.5          # tiles of clear run before the charge lands
+  charge_distance: 3.0   # tiles of clear run before the charge lands
   charge_damage_multiplier: 2.0
-  charge_speed_multiplier: 1.8
   load_time: 0.9
   jumps_river: true
   steady: true
+  radius: 0.6
 
 witch:
   type: troop
@@ -939,6 +957,7 @@ lava_hound:
   spawn_radius: 2.5
   load_time: 0.3
   steady: true
+  radius: 0.75
 
 minion_horde:
   type: troop
@@ -946,7 +965,7 @@ minion_horde:
   hp: 90
   damage: 46
   hit_speed: 1.0
-  range: 1.0
+  range: 1.6
   sight_range: 5.5
   speed: 1.5
   targets: both
@@ -972,11 +991,11 @@ dark_prince:
   splash_radius: 1.1
   charge_distance: 3.5
   charge_damage_multiplier: 2.0
-  charge_speed_multiplier: 1.7
   load_time: 0.9
   jumps_river: true
   shield: 150
   steady: true
+  radius: 0.6
 
 golem:
   type: troop
@@ -985,7 +1004,7 @@ golem:
   hp: 3200
   damage: 195
   hit_speed: 2.5
-  range: 1.0
+  range: 0.75
   sight_range: 7.0
   sight_ahead: 5.0
   sight_aside: 5.1
@@ -1002,6 +1021,7 @@ golem:
   spawn_radius: 1.5
   load_time: 1.5
   steady: true
+  radius: 0.75
 
 tombstone:
   type: building
@@ -1019,6 +1039,7 @@ tombstone:
   spawn_interval: 4.0
   death_spawn: skeletons
   death_spawn_count: 4
+  radius: 1.0
 
 inferno_tower:
   type: building
@@ -1034,6 +1055,7 @@ inferno_tower:
   deploy_time: 1.0
   ramp_stages: [[2.0, 3.75], [4.0, 20.0]]   # 20, then 75, then 400 a hit
   load_time: 1.2
+  radius: 0.6
 
 mortar:
   type: building
@@ -1049,6 +1071,7 @@ mortar:
   splash_radius: 2
   min_range: 3.5
   load_time: 4
+  radius: 0.6
 
 x_bow:
   type: building
@@ -1063,6 +1086,7 @@ x_bow:
   lifetime: 30.0
   deploy_time: 3.5   # siege: long load before it starts firing
   load_time: 0
+  radius: 0.6
 
 furnace:
   type: building
@@ -1080,6 +1104,7 @@ furnace:
   spawn_interval: 5.0
   death_spawn: fire_spirits
   death_spawn_count: 1
+  radius: 1.0
 
 goblin_hut:
   type: building
@@ -1097,6 +1122,7 @@ goblin_hut:
   spawn_interval: 11.0
   death_spawn: spear_goblins
   death_spawn_count: 1
+  radius: 1.0
 
 # --- Epic / meta cards (not heroes) ---
 
@@ -1117,6 +1143,7 @@ magic_archer:
   lane: 11.0
   lane_start: 0.8
   load_time: 0.6
+  radius: 0.6
 
 barbarian_barrel:
   type: spell
@@ -1140,7 +1167,7 @@ battle_ram:
   hp: 456
   damage: 135
   hit_speed: 0.4
-  range: 0.8
+  range: 0.5
   sight_range: 5.5
   speed: 1
   targets: buildings_only
@@ -1149,13 +1176,13 @@ battle_ram:
   splash_radius: 0.0
   charge_distance: 3.0
   charge_damage_multiplier: 2.0
-  charge_speed_multiplier: 1.8
   one_shot: true
   death_spawn: barbarians
   death_spawn_count: 2
   spawn_radius: 0.6
   spawn_ready: 1.0
   load_time: 0.05
+  radius: 0.75
 
 dart_goblin:
   type: troop
@@ -1189,6 +1216,7 @@ electro_dragon:
   splash_radius: 2.0
   hit_stun: 0.5
   load_time: 1.4
+  radius: 0.6
 
 giant_snowball:
   type: spell
@@ -1230,6 +1258,7 @@ goblin_cage:
   death_spawn: goblin_brawler
   death_spawn_count: 1
   spawn_ready: 0.5
+  radius: 1.0
 
 goblin_drill:
   type: building
@@ -1247,13 +1276,15 @@ goblin_drill:
   spawn_count: 1
   spawn_interval: 3.0
   spawn_first: 1.0
-  spawn_ready: 0.5
+  spawn_ready: 0.0
   death_spawn: goblins
   death_spawn_count: 2
   land_damage: 51
   land_radius: 2.0
   land_tower_multiplier: 0.3
   dig_speed: 5
+  death_spawn_radius: 0.5
+  death_spawn_ready: 0.5
 
 goblin_giant:
   type: troop
@@ -1262,7 +1293,7 @@ goblin_giant:
   hp: 2085
   damage: 110
   hit_speed: 1.5
-  range: 1.0
+  range: 1.2
   sight_range: 7.5
   sight_ahead: 5.5
   sight_aside: 5.5
@@ -1277,6 +1308,7 @@ goblin_giant:
   spawn_ready: 0.7
   load_time: 0.7
   steady: true
+  radius: 0.75
 
 inferno_dragon:
   type: troop
@@ -1302,7 +1334,7 @@ mega_knight:
   hp: 3300
   damage: 222
   hit_speed: 1.7
-  range: 1.0
+  range: 1.2
   sight_range: 5.5
   speed: 1
   targets: ground
@@ -1314,6 +1346,7 @@ mega_knight:
   land_delay: 0.3
   load_time: 1.2
   steady: true
+  radius: 0.75
 
 royal_ghost:
   type: troop
@@ -1322,17 +1355,16 @@ royal_ghost:
   hp: 1000
   damage: 216
   hit_speed: 1.8
-  range: 0.8
+  range: 1.2
   sight_range: 5.5
   speed: 1.5
   targets: ground
   flying: false
   count: 1
   splash_radius: 1
-  charge_distance: 4.0
-  charge_damage_multiplier: 1.8
-  charge_speed_multiplier: 2.2
   load_time: 1.2
+  radius: 0.6
+  hides_after: 1.8
 
 royal_recruits:
   type: troop
@@ -1340,7 +1372,7 @@ royal_recruits:
   hp: 208
   damage: 52
   hit_speed: 1.3
-  range: 0.8
+  range: 1.6
   sight_range: 5.5
   speed: 1.0
   targets: ground
@@ -1407,6 +1439,7 @@ fire_spirits:
   splash_radius: 2.3
   one_shot: true
   load_time: 0.1
+  radius: 0.4
 
 elite_barbarians:
   type: troop
@@ -1414,7 +1447,7 @@ elite_barbarians:
   hp: 524
   damage: 150
   hit_speed: 1.4
-  range: 0.8
+  range: 1.2
   sight_range: 6.0
   speed: 1.5
   targets: ground
@@ -1431,7 +1464,7 @@ guards:
   hp: 51
   damage: 76
   hit_speed: 1
-  range: 0.8
+  range: 1.6
   sight_range: 5.5
   speed: 1.5
   targets: ground
@@ -1487,6 +1520,7 @@ heal_spirit:
   splash_radius: 1.5
   one_shot: true
   load_time: 0.1
+  radius: 0.4
 
 # --- Rare (missing roster cards) ---
 
@@ -1497,7 +1531,7 @@ battle_healer:
   hp: 810
   damage: 70
   hit_speed: 1.5
-  range: 1.0
+  range: 1.6
   sight_range: 5.5
   speed: 1.0
   targets: ground
@@ -1521,6 +1555,7 @@ skeleton_dragons:
   splash_radius: 0.8
   load_time: 1.5
   summon_radius: 1.5
+  radius: 0.9
 
 flying_machine:
   type: troop
@@ -1584,6 +1619,7 @@ elixir_collector:
   spawn_interval: 9.0
   spawn_first: 9.0
   death_elixir: 1.0
+  radius: 1.0
 
 barbarian_hut:
   type: building
@@ -1601,6 +1637,7 @@ barbarian_hut:
   spawn_interval: 15.0
   death_spawn: barbarians
   death_spawn_count: 1
+  radius: 1.0
 
 royal_delivery:
   type: spell
@@ -1630,7 +1667,7 @@ giant_skeleton:
   hp: 2140
   damage: 167
   hit_speed: 1.4
-  range: 1.0
+  range: 0.8
   sight_range: 5.0
   speed: 1.0
   targets: ground
@@ -1642,6 +1679,7 @@ giant_skeleton:
   load_time: 1.1
   death_delay: 3
   steady: true
+  radius: 1.0
 
 cannon_cart:
   type: troop
@@ -1659,6 +1697,7 @@ cannon_cart:
   splash_radius: 0.0
   load_time: 0.4
   steady: true
+  radius: 0.6
 
 electro_giant:
   type: troop
@@ -1676,6 +1715,7 @@ electro_giant:
   splash_radius: 0.0
   load_time: 0.6
   steady: true
+  radius: 0.75
 
 elixir_golem:
   type: troop
@@ -1684,7 +1724,7 @@ elixir_golem:
   hp: 740
   damage: 120
   hit_speed: 1.1
-  range: 1.0
+  range: 0.8
   sight_range: 7.5
   speed: 0.75
   targets: buildings_only
@@ -1697,6 +1737,7 @@ elixir_golem:
   death_elixir: -1.0
   load_time: 0.3
   steady: true
+  radius: 0.6
 
 bomb_tower:
   type: building
@@ -1711,6 +1752,7 @@ bomb_tower:
   lifetime: 30.0
   splash_radius: 1.5
   load_time: 1.1
+  radius: 0.6
 
 rage:
   type: spell
@@ -1775,6 +1817,7 @@ sparky:
   load_time: 3
   loads_first: true
   steady: true
+  radius: 1.0
 
 mother_witch:
   type: troop
@@ -1838,6 +1881,8 @@ lava_pup:
   count: 1
   splash_radius: 0.0
   load_time: 0.7
+  radius: 0.45
+  no_card: true
 
 golemite:
   type: troop
@@ -1846,7 +1891,7 @@ golemite:
   hp: 650
   damage: 31
   hit_speed: 2.5
-  range: 1.0
+  range: 0.25
   sight_range: 7.0
   sight_ahead: 5.0
   sight_aside: 5.0
@@ -1858,6 +1903,7 @@ golemite:
   death_damage: 62.0
   death_damage_radius: 2.0
   load_time: 1.5
+  no_card: true
 
 goblin_brawler:
   type: troop
@@ -1874,6 +1920,7 @@ goblin_brawler:
   count: 1
   splash_radius: 0.0
   load_time: 0.9
+  no_card: true
 
 elixir_golemite:
   type: troop
@@ -1894,6 +1941,7 @@ elixir_golemite:
   spawn_radius: 0.75
   death_elixir: -0.5
   load_time: 0.3
+  no_card: true
 
 elixir_blob:
   type: troop
@@ -1911,3 +1959,5 @@ elixir_blob:
   splash_radius: 0.0
   death_elixir: -0.5
   load_time: 0.3
+  radius: 0.4
+  no_card: true

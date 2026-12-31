@@ -26,7 +26,7 @@ def generate_from_template(
             break
         chosen.append(card)
     if len(chosen) < DECK_SIZE:
-        extras = [n for n in catalog.cards if n not in chosen]
+        extras = [n for n in catalog.playable if n not in chosen]
         rng.shuffle(extras)
         for card in extras:
             if len(chosen) >= DECK_SIZE:
@@ -45,7 +45,7 @@ def generate_deck(
     if template_name:
         names = generate_from_template(catalog, template_name, rng)
     else:
-        names = list(rng.choice(list(catalog.cards), size=DECK_SIZE, replace=False))
+        names = list(rng.choice(catalog.playable, size=DECK_SIZE, replace=False))
     return catalog.validate_names(names)
 
 
@@ -82,7 +82,7 @@ class DeckSearch:
 
     def mutate(self, names: list[str], swaps: int = 1) -> list[str]:
         out = list(names)
-        unused = [n for n in self.catalog.cards if n not in out]
+        unused = [n for n in self.catalog.playable if n not in out]
         if not unused:
             return out
         for _ in range(swaps):

@@ -2,14 +2,12 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import ClassVar
 
 from src.simulator.cards import CardStats, TowerStats
 from src.simulator.constants import CardType, Side, TargetType
 
-UNIT_RADIUS = 0.5
-TOWER_RADIUS = 1.0
 ROLL_DEPTH = 0.6    # half of what The Log covers from front to back
 
 
@@ -30,10 +28,12 @@ class Unit:
     y: float
     hp: float
     cooldown: float               # seconds until next attack allowed
-    elixir_value: float           # card cost / spawn count, for trade ledger
+    elixir_value: float           # what a card of these costs for each of them
+    elixir_paid: float = 0.0      # what its owner paid for it: 0 if it came along
     target_id: int | None = None
+    way_left: float = 0.0         # tiles until its target is in reach
     expires_at: float = 0.0       # sim time at which its time is up; 0 = never
-    radius: float = UNIT_RADIUS
+    radius: float = field(init=False)   # of its body
     ability_charge: float = 0.0   # 0–1 progress toward next hero ability
     damage_multiplier: float = 1.0
     buff_until: float = 0.0       # sim time when the damage buff expires
@@ -56,6 +56,11 @@ class Unit:
     hook: Hook | None = None      # Fisherman
     rider_cooldown: float = 0.0   # Ram Rider
     next_wave: float | None = None  # spawners: seconds to the next wave; None = not begun
+    hides_at: float = 0.0         # Royal Ghost, Tesla: sim time after which it is hidden
+    hidden: bool = False          # nobody can aim at it; splash and spells still hurt it
+
+    def __post_init__(self) -> None:
+        self.radius = self.stats.radius
 
     @property
     def is_building(self) -> bool:
@@ -105,8 +110,12 @@ class Tower:
     slow_hits: float = 0.0
     slowed_until: float = 0.0
     raged_until: float = 0.0
-    radius: float = TOWER_RADIUS
+    radius: float = field(init=False)
     flying: ClassVar[bool] = False
+    hidden: ClassVar[bool] = False
+
+    def __post_init__(self) -> None:
+        self.radius = self.stats.radius
 
     @property
     def is_king(self) -> bool:

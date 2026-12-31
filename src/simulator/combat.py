@@ -4,7 +4,7 @@ All damage flows through these helpers so the event log stays consistent.
 Events are dicts consumed by rewards/metrics:
   {"type": "tower_damage", "side": <tower side>, "amount": float}
   {"type": "tower_fall",   "side": <tower side>, "kind": str}
-  {"type": "death",        "side": <unit side>,  "value": float}   # elixir value
+  {"type": "death",        "side": <unit side>,  "value": float}   # elixir paid for it
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def damage_unit(unit: Unit, amount: float, events: list[dict]) -> None:
         return
     unit.hp -= amount
     if unit.hp <= 0:
-        events.append({"type": "death", "side": unit.side, "value": unit.elixir_value})
+        events.append({"type": "death", "side": unit.side, "value": unit.elixir_paid})
 
 
 def deal(body: Unit | Tower, amount: float, events: list[dict], tower_share: float = 1.0) -> None:
@@ -68,7 +68,7 @@ def _beam_targets(attacker: Unit, target: Unit | Tower,
     """Where the beams of one attack go: to the target, then to the nearest others in
     reach. Those that find nobody else hit the target as well."""
     beams = attacker.stats.targets_at_once
-    in_reach = [b for b in others if b is not target
+    in_reach = [b for b in others if b is not target and not b.hidden
                 and edge_dist(attacker, b) <= attacker.stats.range]
     hit = [target, *sorted(in_reach, key=lambda b: edge_dist(attacker, b))[:beams - 1]]
     return hit + [target] * (beams - len(hit))
