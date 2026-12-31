@@ -34,6 +34,7 @@ class Unit:
     way_left: float = 0.0         # tiles until its target is in reach
     expires_at: float = 0.0       # sim time at which its time is up; 0 = never
     radius: float = field(init=False)   # of its body
+    max_hp: float = field(init=False)   # nobody heals it beyond this
     ability_charge: float = 0.0   # 0–1 progress toward next hero ability
     damage_multiplier: float = 1.0
     buff_until: float = 0.0       # sim time when the damage buff expires
@@ -50,21 +51,31 @@ class Unit:
     charge_progress: float = 0.0  # tiles moved unimpeded toward a target
     charged: bool = False         # charge complete; next hit is the charged one
     dash_target_id: int | None = None  # whom it dashes to
+    dash_aim_id: int | None = None     # whom it will dash to ...
+    dash_wait: float = 0.0             # ... after so many seconds
     ramp_time: float = 0.0        # seconds locked onto `ramp_target_id`
     ramp_target_id: int | None = None
     rooted_until: float = 0.0     # sim time until which its own attack keeps it in place
     hook: Hook | None = None      # Fisherman
     rider_cooldown: float = 0.0   # Ram Rider
+    heals_at: float = 0.0         # Battle Healer: sim time from which she heals herself
     next_wave: float | None = None  # spawners: seconds to the next wave; None = not begun
     hides_at: float = 0.0         # Royal Ghost, Tesla: sim time after which it is hidden
-    hidden: bool = False          # nobody can aim at it; splash and spells still hurt it
+    hidden: bool = False          # nobody can aim at it; whether splash hurts it: `underground`
 
     def __post_init__(self) -> None:
         self.radius = self.stats.radius
+        self.max_hp = self.stats.hp
 
     @property
     def is_building(self) -> bool:
         return self.stats.type == CardType.BUILDING
+
+    @property
+    def underground(self) -> bool:
+        """A Tesla that is down: splash and most spells pass it by. A hidden Royal Ghost
+        they hurt like anybody else."""
+        return self.hidden and self.is_building
 
     @property
     def is_hero(self) -> bool:
@@ -114,6 +125,7 @@ class Tower:
     radius: float = field(init=False)
     flying: ClassVar[bool] = False
     hidden: ClassVar[bool] = False
+    underground: ClassVar[bool] = False
 
     def __post_init__(self) -> None:
         self.radius = self.stats.radius
@@ -150,10 +162,12 @@ class PendingSpell:
     roll_range: float = 0.0       # tiles it still rolls forward (0 = hits a circle)
     building_multiplier: float = 1.0
     ground_only: bool = False
+    reaches_hidden: bool = False  # also hits a Tesla that is down
     struck: tuple[int, ...] = ()  # ids of those that it will not hit again
     crowd_stages: tuple[tuple[int, float, float], ...] = ()     # as in CardStats
     crowd: int = 1                # how many it hits at once
     digs: CardStats | None = None  # no spell, but this card on its way underground
+    left_by: CardStats | None = None  # no spell, but what this unit left when it fell
 
     def damage_to(self, body: "Unit | Tower") -> float:
         """What one hit of it does to `body`."""
@@ -170,7 +184,7 @@ class PendingSpell:
         all the way before it, or only the next `stretch` tiles."""
         reach = self.radius + body.radius
         dx, dy = body.x - self.x, body.y - self.y
-        if self.ground_only and body.flying:
+        if (self.ground_only and body.flying) or (body.underground and not self.reaches_hidden):
             return False
         if self.roll_range <= 0:
             return math.hypot(dx, dy) <= reach

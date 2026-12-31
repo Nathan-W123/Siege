@@ -1,6 +1,6 @@
 import pytest
 
-from src.simulator import mechanics, targeting
+from src.simulator import heroes, mechanics, spell_effects, targeting
 from src.simulator.constants import Side
 from src.simulator.entities import Tower
 from tests.conftest import dummy_stats, make_engine, spawn_unit
@@ -213,3 +213,66 @@ def test_an_x_bow_cannot_shoot_a_tesla_that_is_down(cards, arena):
     spawn_unit(eng, dummy_stats(), Side.BOTTOM, 12.0, 20.0)
     _run(eng, 0.3)
     assert bow.target_id == tesla.id, "it is up while it has something to shoot at"
+
+
+def _tesla_down(cards, arena):
+    """Nobody is in its reach."""
+    eng = kings_only(make_engine(cards, arena))
+    tesla = spawn_unit(eng, cards["tesla"], Side.TOP, 9.0, 20.0)
+    _run(eng, 0.5)
+    assert tesla.hidden
+    return eng, tesla
+
+
+@pytest.mark.parametrize("name, reaches", [
+    ("fireball", False), ("rocket", False), ("lightning", False), ("arrows", False),
+    ("zap", False), ("poison", False), ("tornado", False), ("log", False),
+    ("earthquake", True), ("freeze", True), ("rage", True)])
+def test_few_spells_reach_a_tesla_that_is_down(cards, arena, name, reaches):
+    eng, tesla = _tesla_down(cards, arena)
+    spell = eng.cast(Side.BOTTOM, cards[name], 9.0, 20.0)
+    assert spell_effects.victims(spell, [tesla]) == [tesla] * reaches
+    eng.spells.append(spell)
+    _run(eng, 5.0)
+    assert (tesla.hp < tesla.stats.hp) == reaches
+
+
+def test_a_shot_flies_over_a_tesla_that_is_down(cards, arena):
+    eng, tesla = _tesla_down(cards, arena)
+    in_front = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 16.0)
+    spawn_unit(eng, cards["magic_archer"], Side.BOTTOM, 9.0, 10.0)
+    _run(eng, 3.0)
+    assert in_front.hp < in_front.stats.hp
+    assert tesla.hp == tesla.stats.hp
+
+
+def test_a_champion_does_not_dash_to_a_tesla_that_is_down(cards, arena):
+    eng, tesla = _tesla_down(cards, arena)
+    knight = spawn_unit(eng, cards["golden_knight"], Side.BOTTOM, 9.0, 10.0)
+    heroes.trigger_ability(knight, eng, [])
+    assert knight.y > 25.0, "the king tower is what he sees"
+    assert tesla.hp == tesla.stats.hp
+
+
+def test_a_tesla_has_to_come_up_before_it_strikes(cards, arena):
+    eng, tesla = _tesla_down(cards, arena)
+    for wait in (1.2, 0.4):             # from below, and while it is still up
+        enemy = spawn_unit(eng, dummy_stats(), Side.BOTTOM, 9.0, 16.0)
+        began = eng.time
+        while enemy.hp == enemy.stats.hp:
+            eng.tick()
+            assert eng.time - began < 3.0
+        assert eng.time - began == pytest.approx(wait)
+        enemy.hp = 0.0
+        _run(eng, 0.7)
+        assert not tesla.hidden
+
+
+def test_a_frozen_tesla_does_not_go_down(cards, arena):
+    eng = kings_only(make_engine(cards, arena))
+    tesla = spawn_unit(eng, cards["tesla"], Side.TOP, 9.0, 20.0)
+    spawn_unit(eng, dummy_stats(), Side.BOTTOM, 9.0, 16.0)
+    _run(eng, 1.0)
+    eng.spells.append(eng.cast(Side.BOTTOM, cards["freeze"], 9.0, 20.0))
+    _run(eng, 3.0)
+    assert not tesla.hidden, "it is stuck where a Fireball gets it"

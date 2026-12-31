@@ -20,9 +20,9 @@ CARD_ALIASES: dict[str, str] = {
 UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
 # Fields that hold an amount of health or damage: they grow with a card's level.
-HEALTH_FIELDS = ("hp", "shield")
+HEALTH_FIELDS = ("hp", "shield", "heal_hit", "heal_self", "land_heal")
 DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "dash_damage", "land_damage",
-                 "rider_damage")
+                 "rider_damage", "reflect_damage", "reflect_tower_damage")
 
 # The level at which the cards of a rarity begin. The files give every card with the
 # numbers of its own first level; `load_cards` takes all of them down to level 1.
@@ -115,11 +115,15 @@ class CardStats:
     min_range: float = 0.0
     # What a card does to the enemies around where it is played, `land_delay` seconds
     # after that: long before it can act itself. It reaches whom the card may attack.
+    # `land_push` is in tiles, like `push_back` below. `land_heal` is for the own troops
+    # there instead.
     land_damage: float = 0.0
     land_radius: float = 0.0
     land_delay: float = 0.0
     land_stun: float = 0.0
     land_slow: float = 0.0
+    land_push: float = 0.0
+    land_heal: float = 0.0
     land_tower_multiplier: float = 1.0
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
@@ -127,23 +131,28 @@ class CardStats:
     #                 `charge_distance` tiles unimpeded, then hit harder and move
     #                 faster until the charge is spent or broken.
     #   hides_after   Royal Ghost, Tesla: nobody can aim at it any more when it has
-    #                 had no target in reach for this many seconds.
+    #                 had no target in reach for this many seconds. A building is
+    #                 under the ground then, where only a spell that `reaches_hidden`
+    #                 hits it, and needs `up_time` seconds before its strike begins.
     #   dash_*        Bandit: a target `dash_from` to `dash_to` tiles away is
     #                 reached at `dash_speed`, unhurt and over the river, and
-    #                 takes `dash_damage`.
+    #                 takes `dash_damage`. Before that she stands for `dash_wait`
+    #                 seconds, and is hurt like anybody.
     #   ramp_stages   Inferno Tower/Dragon, Mighty Miner: (seconds on one target,
     #                 times the first damage) for every later stage of the beam.
     #                 It starts again on retarget or stun.
     #   death_*       Lava Hound pups, Golem golemites, Balloon/Giant
     #                 Skeleton death damage. A building also leaves them
-    #                 when its time is up (Tombstone, Goblin Cage). The damage
-    #                 comes `death_delay` seconds later.
+    #                 when its time is up (Tombstone, Goblin Cage). Both come
+    #                 `death_delay` seconds later: a bomb lies there, a Skeleton
+    #                 Barrel falls. A tower takes `death_tower_share` of the
+    #                 damage, and a troop flies `death_push` tiles back.
     #   shield        Dark Prince, Guards and Royal Recruits: health in front
     #                 of their own. The hit that breaks it goes no further.
     #   deploy_anywhere  Miner/Goblin Drill tunnel past placement rules.
     #   dig_speed     Tiles per second they dig, from their king tower.
     #   jumps_river   Hog Rider, Royal Hogs, Ram Rider and both Princes need
-    #                 no bridge.
+    #                 no bridge, nor do Royal Ghost and Battle Healer, who hover.
     #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
     #                 first hit.
     #   hit_stun      Ice Spirit: seconds that the units it hits stand still.
@@ -158,8 +167,10 @@ class CardStats:
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 2.0
     hides_after: float = 0.0
+    up_time: float = 0.0
     dash_from: float = 0.0
     dash_to: float = 0.0
+    dash_wait: float = 0.0
     dash_speed: float = 0.0
     dash_damage: float = 0.0
     ramp_stages: tuple[tuple[float, float], ...] = ()
@@ -167,6 +178,8 @@ class CardStats:
     death_spawn_count: int = 0
     death_damage: float = 0.0
     death_damage_radius: float = 0.0
+    death_tower_share: float = 1.0
+    death_push: float = 0.0
     death_delay: float = 0.0
     shield: float = 0.0
     deploy_anywhere: bool = False
@@ -180,6 +193,14 @@ class CardStats:
     #                 and slows either for `hook_slow` seconds.
     #   rider_*       Ram Rider: on her ram she throws at troops of her own accord,
     #                 and who is hit walks slower for `rider_slow` seconds.
+    #   reflect_*     Electro Giant: a unit that hits him from less than
+    #                 `reflect_radius` tiles away takes `reflect_damage`, a tower
+    #                 `reflect_tower_damage`, and either is stunned for
+    #                 `reflect_stun` seconds.
+    #   heal_*        Battle Healer, Heal Spirit: each hit gives `heal_hit` health to
+    #                 all own troops within `heal_radius` tiles, of her or of where
+    #                 the spirit lands. She herself gets `heal_self` every second
+    #                 when nobody has been in her reach for `heal_after` seconds.
     slow_walk: float = 0.0
     slow_hits: float = 0.0
     hit_slow: float = 0.0
@@ -192,6 +213,14 @@ class CardStats:
     rider_range: float = 0.0
     rider_hit_speed: float = 0.0
     rider_slow: float = 0.0
+    reflect_damage: float = 0.0
+    reflect_tower_damage: float = 0.0
+    reflect_radius: float = 0.0
+    reflect_stun: float = 0.0
+    heal_hit: float = 0.0
+    heal_radius: float = 0.0
+    heal_self: float = 0.0
+    heal_after: float = 0.0
     push_back: float = 0.0
     push_all: bool = False
     steady: bool = False
@@ -204,6 +233,8 @@ class CardStats:
     #   spawn_radius  how far around it they appear. 0: in front of a building,
     #                 else on the spot.
     #   spawn_ready   seconds until what it brings can act.
+    #   spawn_once    Phoenix's egg: its first wave is all there is in it, and it
+    #                 is gone with it.
     #   death_spawn_* the same two for what it leaves when it dies; None = as
     #                 for what it brings.
     #   spawn_elixir  Elixir Collector: elixir for its owner instead of units.
@@ -216,6 +247,7 @@ class CardStats:
     spawn_first: float = 0.0
     spawn_radius: float = 0.0
     spawn_ready: float = 0.0
+    spawn_once: bool = False
     death_spawn_radius: float | None = None
     death_spawn_ready: float | None = None
     spawn_elixir: float = 0.0
@@ -241,10 +273,12 @@ class CardStats:
     #   building_multiplier  Earthquake: its damage to buildings, as
     #                      tower_multiplier is to towers.
     #   ground_only        Earthquake: does nothing to flyers.
+    #   reaches_hidden     Earthquake, Freeze, Rage: also hits a Tesla that is down.
     #   crowd_stages       Void: (so many hit at once, the share of its damage that each
     #                      of them takes from there on, tower_multiplier from there on).
     building_multiplier: float = 1.0
     ground_only: bool = False
+    reaches_hidden: bool = False
     crowd_stages: tuple[tuple[int, float, float], ...] = ()
     # Not a card, only what others leave behind (Golemite): in nobody's deck.
     no_card: bool = False
@@ -265,8 +299,9 @@ class CardStats:
 
     @cached_property
     def between_hits(self) -> bool:
-        """Whether a beam, a rider or a hook needs a look at this card in every tick."""
-        return bool(self.ramp_stages or self.rider_damage or self.hook_range)
+        """Whether a beam, a rider, a hook or its rest needs a look at this card in every
+        tick."""
+        return bool(self.ramp_stages or self.rider_damage or self.hook_range or self.heal_self)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "strike", _strike(self))

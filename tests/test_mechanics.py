@@ -327,15 +327,36 @@ def test_balloon_death_damage_hits_enemies_not_the_owner(cards, arena):
     assert ally.hp == 5_000.0, "a death bomb must not clip its own push"
 
 
-def test_giant_skeleton_bomb_reaches_a_tower(cards, arena):
+@pytest.mark.parametrize("name,share", [("giant_skeleton", 2.0), ("phoenix", 0.3), ("golem", 1.0)])
+def test_a_tower_takes_its_own_share_of_a_blast(cards, arena, name, share):
     eng = make_engine(cards, arena)
     tower = next(t for t in eng.towers if t.side == Side.TOP and t.kind == "princess_left")
-    skeleton = spawn_unit(eng, cards["giant_skeleton"], Side.BOTTOM, tower.x, tower.y - 1.0)
-    before = tower.hp
-    skeleton.hp = 0.0
+    spawn_unit(eng, cards[name], Side.BOTTOM, tower.x, tower.y - 1.0).hp = 0.0
+    hits = []
     for _ in range(32):
+        hits += [e["amount"] for e in eng.tick() if e["type"] == "tower_damage"]
+    assert hits[0] == pytest.approx(share * cards[name].death_damage)
+
+
+@pytest.mark.parametrize("side", list(Side))
+@pytest.mark.parametrize("name,tiles,delay", [
+    ("golem", 1.8, 0.0), ("golemite", 0.9, 0.0), ("giant_skeleton", 1.8, 3.0),
+    ("skeleton_barrel", 1.0, 0.6), ("phoenix", 2.0, 0.0), ("balloon", 0.0, 3.0),
+    ("bomb_tower", 0.0, 3.0)])
+def test_a_blast_throws_troops_back(cards, arena, name, tiles, delay, side):
+    """Those that are not heavy, and nobody whom it does not reach."""
+    eng = kings_only(make_engine(cards, arena))
+    spawn_unit(eng, cards[name], side, 9.0, 8.0).hp = 0.0
+    near, heavy, far = (spawn_unit(eng, dummy_stats(steady=steady), side.other, x, 8.0)
+                        for x, steady in ((10.0, False), (8.0, True), (13.0, False)))
+    while near.hp == near.stats.hp:
+        assert eng.time < 5.0
         eng.tick()
-    assert before - tower.hp >= cards["giant_skeleton"].death_damage
+    assert eng.time == pytest.approx(delay + arena.dt)
+    assert [u.x for u in (near, heavy, far)] == pytest.approx([10.0 + tiles, 8.0, 13.0])
+    assert [u.stats.hp - u.hp for u in (near, heavy, far)] == [
+        cards[name].death_damage, cards[name].death_damage, 0.0]
+    assert eng._is_frozen(near) == (tiles > 0) and not eng._is_frozen(heavy)
 
 
 def test_cards_without_death_effects_leave_nothing_behind(cards, arena):

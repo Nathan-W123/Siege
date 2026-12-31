@@ -12,8 +12,8 @@ it.
 
 **Hiding** (Royal Ghost, Tesla). Nobody can aim at them while they have
 nothing to hit, so a Ghost reaches the bridge unhurt and an X-Bow cannot
-shoot a Tesla from afar. The simulator still lets splash and spells hurt
-both; in the game they spare a Tesla that is down.
+shoot a Tesla from afar. Splash and spells still hurt the Ghost, but hardly
+any of them reaches a Tesla that is down.
 
 **Ramp-up** (Inferno Tower, Inferno Dragon, Mighty Miner). Damage grows in
 stages while locked on a single target and resets on retarget or stun. Without
@@ -72,10 +72,12 @@ HOOK_GAP = 0.2                    # that it leaves between him and the troop
 
 def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
     """Nothing in reach yet, or another target than before: the strike is still
-    to come. Only a charge or a dash hits the moment it connects. `ahead` is what
-    this tick still takes off the cooldown."""
+    to come, and before it a Tesla has to come up. Only a charge or a dash hits the
+    moment it connects. `ahead` is what this tick still takes off the cooldown."""
     if not unit.charged and (unit.dash_target_id is None or not unit.dashing):
         strike = unit.stats.strike + ahead
+        if unit.hidden:
+            strike += unit.stats.up_time
         if unit.cooldown < strike:
             unit.cooldown = strike
 
@@ -83,12 +85,15 @@ def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
 # --------------------------------------------------------------- hiding
 
 
-def hide(unit: "Unit", target: Unit | Tower | None, now: float) -> None:
+def hide(unit: "Unit", engine: "BattleEngine") -> None:
     """A Royal Ghost and a Tesla are out of sight when they had nobody in reach for a
-    while (`CardStats.hides_after`)."""
-    if unit_keeps_lock(unit, target):
-        unit.hides_at = now + unit.stats.hides_after
-    unit.hidden = now > unit.hides_at + TIME_EPS
+    while (`CardStats.hides_after`). A Tesla that is frozen stays as it is."""
+    if unit.is_building and engine._is_frozen(unit):
+        unit.hides_at += engine.arena.dt
+        return
+    if unit_keeps_lock(unit, engine._by_id.get(unit.target_id)):
+        unit.hides_at = engine.time + unit.stats.hides_after
+    unit.hidden = engine.time > unit.hides_at + TIME_EPS
 
 
 # --------------------------------------------------------------- charge
@@ -120,15 +125,28 @@ def break_charge(unit: "Unit") -> None:
     unit.dash_target_id = None
 
 
-def aim_dash(unit: "Unit", target: Unit | Tower) -> None:
-    """A Bandit dashes to a target that is neither too near nor too far. A dash
-    ends with its target: she does not run on unhurt."""
+def aim_dash(unit: "Unit", target: Unit | Tower, engine: "BattleEngine") -> bool:
+    """A Bandit dashes to a target that is neither too near nor too far. Before that she
+    stands and charges for a moment: True while she does. She begins again for another
+    target and after a stun, but not because it comes nearer. A dash ends with its target:
+    she does not run on unhurt."""
+    stats = unit.stats
     if unit.dash_target_id == target.id:
-        return
+        return False
     unit.dash_target_id = None
-    if unit.stats.dash_from <= edge_dist(unit, target) <= unit.stats.dash_to:
-        unit.dash_target_id = target.id
-        unit.cooldown = 0.0
+    gap = edge_dist(unit, target)
+    if unit.dash_aim_id != target.id or gap <= stats.range:
+        unit.dash_aim_id = None
+        if (not stats.dash_from <= gap <= stats.dash_to
+                or movement.in_the_river(unit.x, unit.y, engine.arena)):
+            return False
+        unit.dash_aim_id, unit.dash_wait = target.id, stats.dash_wait
+    if unit.dash_wait > TIME_EPS:
+        unit.dash_wait -= engine.arena.dt * hit_pace(unit, engine.time)
+        return True
+    unit.dash_aim_id, unit.dash_target_id = None, target.id
+    unit.cooldown = 0.0
+    return False
 
 
 def charge_speed(unit: "Unit") -> float:
@@ -183,7 +201,7 @@ def attack_scale(unit: "Unit") -> float:
 
 def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
            engine: "BattleEngine") -> None:
-    """What a hit does besides its damage, to everything it touched and to `unit`."""
+    """What a hit does besides its damage, to everything it touched and to those around."""
     stats, now = unit.stats, engine.time
     if stats.hit_stun > 0:
         for body in hit:
@@ -194,6 +212,9 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
     if stats.push_back > 0:
         for body in hit:
             push_back(engine, body, unit.x, unit.y, stats.push_back, stats.push_all)
+    if stats.heal_hit > 0:
+        middle = target if stats.one_shot else unit         # a spirit flies to its target
+        heal(engine, unit.side, middle.x, middle.y, stats.heal_radius, stats.heal_hit)
     if stats.lane_return > 0:
         way = combat.way_to(unit, target)
         unit.rooted_until = now + stats.lane_return
@@ -212,13 +233,37 @@ def on_attack(unit: "Unit") -> None:
         break_charge(unit)
 
 
+def heal(engine: "BattleEngine", side: Side, x: float, y: float, radius: float,
+         amount: float) -> None:
+    """Health for the troops of `side` around (x, y), but never more than they came with.
+    In the game it takes a second; here it comes at once."""
+    for unit in engine.units_of(side):
+        if not unit.is_building and dist(x, y, unit.x, unit.y) <= radius + unit.radius:
+            unit.hp = min(unit.hp + amount, unit.max_hp)
+
+
+def strike_back(attacker: Unit | Tower, hit: list[Unit | Tower], engine: "BattleEngine",
+                events: list[dict]) -> None:
+    """An Electro Giant pays an attack back, also his last: damage and a stun for a unit or
+    tower that is near him. Not while he is stunned himself, and not to a Bandit in her
+    dash. Spells, blasts and landings are no attacks and never come here."""
+    for giant in {b.id: b for b in hit if isinstance(b, Unit) and b.stats.reflect_radius}.values():
+        stats = giant.stats
+        if (engine._is_frozen(giant) or edge_dist(giant, attacker) >= stats.reflect_radius
+                or (isinstance(attacker, Unit) and attacker.dashing)):
+            continue
+        combat.deal(attacker, stats.reflect_tower_damage if isinstance(attacker, Tower)
+                    else stats.reflect_damage, events)
+        stun(attacker, engine.time + stats.reflect_stun)
+
+
 # -------------------------------------------------------- between two hits
 
 
 def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine",
                  events: list[dict]) -> bool:
-    """What a beam, a rider and a hook do in every tick, for the cards that have one
-    (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
+    """What a beam, a rider, a hook and a rest do in every tick, for the cards that have
+    one (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
     stats, dt = unit.stats, engine.arena.dt
     if stats.ramp_stages:
         # The time of a beam is that of its hits, so a slow holds it back too.
@@ -226,6 +271,11 @@ def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngin
         advance_ramp(unit, unit.target_id if burns else None, dt * hit_pace(unit, engine.time))
     if stats.rider_damage > 0:
         _tick_rider(unit, engine, dt, events)
+    if stats.heal_self > 0:
+        if unit_keeps_lock(unit, target):
+            unit.heals_at = engine.time + stats.heal_after
+        elif engine.time >= unit.heals_at - TIME_EPS:
+            unit.hp = min(unit.hp + stats.heal_self * dt, unit.max_hp)
     return stats.hook_range > 0 and _tick_hook(unit, target, engine, dt)
 
 
@@ -245,6 +295,7 @@ def _tick_rider(unit: "Unit", engine: "BattleEngine", dt: float, events: list[di
     combat.deal(body, stats.rider_damage * unit.damage_multiplier, events)
     slow(body, now, stats.rider_slow, stats.slow_walk, stats.slow_hits)
     unit.rider_cooldown = stats.rider_hit_speed
+    strike_back(unit, [body], engine, events)
 
 
 def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine",
@@ -325,9 +376,14 @@ def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
         if blow.way is not None:
             combat.fly(stats, blow.x, blow.y, blow.way, blow.way, blow.damage, enemies, events)
             continue
+        if stats.land_heal > 0:
+            heal(engine, blow.unit.side, blow.x, blow.y, stats.land_radius, stats.land_heal)
+            continue
         for body in enemies:
             if dist(blow.x, blow.y, body.x, body.y) <= stats.land_radius + body.radius:
                 combat.deal(body, stats.land_damage, events, stats.land_tower_multiplier)
+                if stats.land_push > 0:
+                    push_back(engine, body, blow.x, blow.y, stats.land_push)
                 if stats.land_stun > 0:
                     stun(body, engine.time + stats.land_stun)
                 if stats.land_slow > 0:
@@ -348,7 +404,7 @@ def on_stun(body: Unit | Tower) -> None:
     if isinstance(body, Unit):
         break_charge(body)
         break_ramp(body)
-        body.hook = None
+        body.dash_aim_id = body.hook = None
         body.rider_cooldown = body.stats.rider_hit_speed
     body.cooldown = max(body.cooldown, body.stats.strike)
     if getattr(body.stats, "loads_first", False):
@@ -509,6 +565,8 @@ def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[d
                            count, places=places, ready_in=stats.spawn_ready)
         events.append({"type": "wave", "side": unit.side,
                        "card": stats.name, "spawned": stats.spawn})
+    if stats.spawn_once:
+        unit.hp = 0.0
 
 
 def dig(engine: "BattleEngine", side: Side, card: "CardStats", x: float,
@@ -583,44 +641,55 @@ def wears_out(building: "Unit", now: float, dt: float) -> bool:
 
 
 def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> None:
-    """Death spawns, death damage, a last spell and death elixir, also for a building
-    whose time is up.
-
-    Death damage hits *enemies of the dying unit* — a Balloon's payload and a
-    Giant Skeleton's bomb are offensive, so they must not clip the owner's own
-    push. These two lie there for a while first (`death_delay`): time to walk away.
-    """
+    """What a fallen unit leaves, a last spell and death elixir, also for a building
+    whose time is up. A bomb lies there for a while first (`death_delay`): time to
+    walk away from it."""
     stats = unit.stats
     give_elixir(engine, unit.side, stats.death_elixir, events)
-    if stats.death_spawn and stats.death_spawn in engine.cards:
-        spawn = engine.cards[stats.death_spawn]
-        count = stats.death_spawn_count or spawn.count
-        radius, ready = stats.death_spawn_radius, stats.death_spawn_ready
-        radius = stats.spawn_radius if radius is None else radius
-        engine.spawn_units(spawn, unit.side, unit.x, unit.y, count,
-                           places=_around(count, radius, unit.side) if radius > 0 else None,
-                           ready_in=stats.spawn_ready if ready is None else ready)
-        events.append({"type": "death_spawn", "side": unit.side,
-                       "card": stats.name, "spawned": stats.death_spawn})
+    if stats.death_spawn or stats.death_damage > 0:
+        remains = PendingSpell(
+            side=unit.side, x=unit.x, y=unit.y, radius=stats.death_damage_radius,
+            damage=stats.death_damage, tower_multiplier=stats.death_tower_share,
+            resolve_at=engine.time + stats.death_delay, card_name=stats.name, left_by=stats)
+        if stats.death_delay > 0:
+            engine.spells.append(remains)
+        else:
+            burst(remains, engine, events)
 
     if stats.death_spell:
         engine.spells.append(engine.cast(unit.side, engine.cards[stats.death_spell],
                                          unit.x, unit.y))
 
-    if stats.death_damage > 0 and stats.death_damage_radius > 0:
-        blast = PendingSpell(
-            side=unit.side, x=unit.x, y=unit.y, radius=stats.death_damage_radius,
-            damage=stats.death_damage, tower_multiplier=1.0,
-            resolve_at=engine.time + stats.death_delay, card_name=stats.name)
-        if stats.death_delay > 0:
-            engine.spells.append(blast)
-        else:
-            combat.resolve_spell(blast, engine.units_of(unit.side.other),
-                                 engine.towers_of(unit.side.other), events)
-        events.append({"type": "death_damage", "side": unit.side,
-                       "card": stats.name, "amount": stats.death_damage})
-
-    if stats.death_slow > 0:
+    if stats.death_slow > 0:            # this reaches a Tesla that is down, too
         for body in engine.units_of(unit.side.other) + engine.towers_of(unit.side.other):
             if dist(unit.x, unit.y, body.x, body.y) <= stats.death_damage_radius + body.radius:
                 slow(body, engine.time, stats.death_slow, stats.slow_walk, stats.slow_hits)
+
+
+def burst(remains: PendingSpell, engine: "BattleEngine", events: list[dict]) -> None:
+    """The units that come out of a fallen one, and its blast.
+
+    Death damage hits *enemies of the dying unit* — a Balloon's payload and a
+    Giant Skeleton's bomb are offensive, so they must not clip the owner's own
+    push.
+    """
+    stats, side, x, y = remains.left_by, remains.side, remains.x, remains.y
+    if stats.death_spawn in engine.cards:
+        spawn = engine.cards[stats.death_spawn]
+        count = stats.death_spawn_count or spawn.count
+        radius, ready = stats.death_spawn_radius, stats.death_spawn_ready
+        radius = stats.spawn_radius if radius is None else radius
+        engine.spawn_units(spawn, side, x, y, count,
+                           places=_around(count, radius, side) if radius > 0 else None,
+                           ready_in=stats.spawn_ready if ready is None else ready)
+        events.append({"type": "death_spawn", "side": side,
+                       "card": stats.name, "spawned": stats.death_spawn})
+
+    if stats.death_damage > 0 and stats.death_damage_radius > 0:
+        combat.resolve_spell(remains, engine.units_of(side.other),
+                             engine.towers_of(side.other), events)
+        for body in engine.units_of(side.other) if stats.death_push > 0 else ():
+            if remains.hits(body):
+                push_back(engine, body, x, y, stats.death_push)
+        events.append({"type": "death_damage", "side": side,
+                       "card": stats.name, "amount": stats.death_damage})

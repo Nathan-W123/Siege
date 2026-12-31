@@ -10,9 +10,10 @@ import dataclasses
 import pytest
 
 from src.simulator import mechanics, targeting
-from src.simulator.constants import Side
+from src.simulator.cards import load_cards
+from src.simulator.constants import CardType, Side
 from src.simulator.targeting import dist
-from tests.conftest import dummy_stats, force_hand, make_engine, spawn_unit
+from tests.conftest import dummy_stats, force_hand, make_engine, scaled_tables, spawn_unit
 
 BOTH_SIDES = pytest.mark.parametrize("side", [Side.BOTTOM, Side.TOP], ids=["bottom", "top"])
 
@@ -161,13 +162,14 @@ def test_a_lone_target_takes_both_beams(cards, arena):
 # ----------------------------------------------------------------- landing
 
 
-@pytest.mark.parametrize("name, radius, air, tower_share, delay", [
-    ("electro_wizard", 2.5, True, 0.0, 0.0),
-    ("ice_wizard", 3.0, True, 0.0, 0.0),
-    ("mega_knight", 2.2, False, 1.0, 0.3),
-    ("goblin_drill", 2.0, False, 0.3, 0.0),
+@pytest.mark.parametrize("name, radius, air, tower_share, delay, push", [
+    ("electro_wizard", 2.5, True, 0.0, 0.0, 0.0),
+    ("ice_wizard", 3.0, True, 0.0, 0.0, 0.0),
+    ("mega_knight", 2.2, False, 1.0, 0.3, 1.0),
+    ("goblin_drill", 2.0, False, 0.3, 0.0, 1.0),
 ])
-def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_share, delay):
+def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_share, delay,
+                                         push):
     engine = make_engine(cards, arena)
     tower = next(t for t in engine.towers if t.side == Side.BOTTOM and t.kind == "princess_left")
     tower.side = Side.TOP                       # so that a hostile one stands in our half
@@ -183,6 +185,8 @@ def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_
     assert name == "goblin_drill" or took == pytest.approx(delay + arena.dt)
     damage = cards[name].land_damage
     assert [lost(near), lost(far), lost(flyer)] == [damage, 0.0, damage if air else 0.0]
+    assert [b.x - x for b in (near, far, flyer)] == pytest.approx(
+        [reach - 0.01 + push, -reach - 0.01, 0.0])
     assert lost(tower) == pytest.approx(damage * tower_share)
     run(engine, 0.5)
     assert lost(near) == damage, "once, and long before the card itself can act"
@@ -198,6 +202,159 @@ def test_the_electro_wizard_clears_a_swarm_where_he_is_put(cards, arena):
     engine.tick()
     assert engine.units == [giant, wizard]
     assert giant.frozen_until == pytest.approx(cards["electro_wizard"].land_stun)
+
+
+# ------------------------------------------------------------ striking back
+
+
+def electric(engine, side, x, y, hp=1e6):
+    """An Electro Giant of level 1 who stands still, and hostile to `side`."""
+    giant = load_cards()["electro_giant"]
+    return bag(engine, side, *spot(engine, side, x, y), hp=hp, **{
+        f: getattr(giant, f) for f in ("reflect_damage", "reflect_tower_damage",
+                                       "reflect_radius", "reflect_stun")})
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("name, gap, pays", [
+    ("knight", 1.0, True), ("musketeer", 1.99, True), ("musketeer", 2.01, False),
+    ("hunter", 1.0, True), ("cannon", 1.0, True), ("electro_wizard", 1.0, True)])
+def test_who_hits_an_electro_giant_from_near_pays_for_it(cards, arena, side, name, gap, pays):
+    """Once for each attack, however many shots it has."""
+    engine = quiet(cards, arena)
+    giant = electric(engine, side, 9.0, 11.0)
+    attacker = spawn_unit(engine, cards[name], side, *spot(
+        engine, side, 9.0, 11.0 - giant.radius - cards[name].radius - gap))
+    strike(engine, attacker)
+    assert lost(giant) > 0
+    assert lost(attacker) == (cards["electro_giant"].reflect_damage if pays else 0.0)
+    assert engine._is_frozen(attacker) == pays
+    if pays:
+        assert attacker.frozen_until == pytest.approx(engine.time - arena.dt + 0.5)
+        assert attacker.target_id is None
+
+
+def test_the_ram_riders_bola_is_paid_for_too(cards, arena):
+    engine = quiet(cards, arena)
+    electric(engine, Side.BOTTOM, 9.0, 11.0)
+    ram = spawn_unit(engine, cards["ram_rider"], Side.BOTTOM, 9.0, 8.8)
+    until(engine, lambda: lost(ram) > 0, 1.0)
+    assert lost(ram) == cards["electro_giant"].reflect_damage and engine._is_frozen(ram)
+
+
+def test_a_tower_pays_less():
+    cards, arena = scaled_tables(11)
+    engine = make_engine(cards, arena)
+    tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
+    spawn_unit(engine, cards["electro_giant"], Side.BOTTOM, tower.x, tower.y - 2.6)
+    until(engine, lambda: tower.hp < tower.stats.hp, 3.0)
+    assert (lost(tower), cards["electro_giant"].reflect_damage) == (128.0, 192.0)
+    assert engine._is_frozen(tower)
+
+
+def test_the_last_hit_on_an_electro_giant_is_paid_for_too(cards, arena):
+    engine = quiet(cards, arena)
+    giant = electric(engine, Side.BOTTOM, 9.0, 11.0, hp=1.0)
+    knight = spawn_unit(engine, cards["knight"], Side.BOTTOM, 9.0, 10.0)
+    strike(engine, knight)
+    assert giant not in engine.units and lost(knight) > 0
+
+
+def test_what_an_electro_giant_does_not_strike_back_at(cards, arena):
+    """A blast and a landing beside him, a dash, and anything while he is stunned."""
+    engine = quiet(cards, arena)
+    giant = electric(engine, Side.BOTTOM, 9.0, 11.0)
+    spawn_unit(engine, cards["golemite"], Side.BOTTOM, 9.0, 10.0).hp = 0.0
+    engine.tick()
+    wizard = play(engine, cards, Side.BOTTOM, "electro_wizard", 9.0, 9.9)
+    engine.tick()
+    assert lost(giant) == cards["golemite"].death_damage + cards["electro_wizard"].land_damage
+    assert lost(wizard) == 0.0 and engine._is_frozen(giant)
+    wizard.hp = 0.0
+    knight = spawn_unit(engine, cards["knight"], Side.BOTTOM, 9.0, 10.0)
+    ready(engine, knight)
+    engine.tick()
+    assert knight.cooldown > 0 and lost(knight) == 0.0, "he is stunned"
+    knight.hp = 0.0
+    bandit = spawn_unit(engine, cards["bandit"], Side.BOTTOM, 9.0, 5.9)
+    until(engine, lambda: bandit.dashing, 2.0)
+    before = lost(giant)
+    until(engine, lambda: lost(giant) > before, 1.0)
+    assert lost(bandit) == 0.0 and not engine._is_frozen(bandit)
+
+
+# ----------------------------------------------------------------- healing
+
+
+def patient(engine, side, x, y, missing=300.0, **stats):
+    """A hurt troop of `side`; `lost` says what it still lacks."""
+    return spawn_unit(engine, dummy_stats(hp=1000.0, **stats), side, *spot(engine, side, x, y),
+                      hp=1000.0 - missing)
+
+
+@BOTH_SIDES
+def test_a_battle_healer_heals_all_around_her_with_each_hit(cards, arena, side):
+    """Not beyond their full health, no building and no enemy."""
+    engine = quiet(cards, arena)
+    foe = bag(engine, side, *spot(engine, side, 9.0, 11.0))
+    healer = spawn_unit(engine, cards["battle_healer"], side, *spot(engine, side, 9.0, 9.0),
+                        hp=400.0)
+    near, far = (patient(engine, side, x, 9.0) for x in (13.49, 4.49))
+    flyer = patient(engine, side, 9.0, 6.0, flying=True)
+    scratched = patient(engine, side, 9.0, 7.0, missing=10.0)
+    building = patient(engine, side, 7.0, 7.0, type=CardType.BUILDING, lifetime=1e9)
+    strike(engine, healer)
+    amount = cards["battle_healer"].heal_hit
+    assert healer.hp == 400.0 + amount and lost(foe) == cards["battle_healer"].damage
+    assert [lost(u) for u in (near, far, flyer, scratched, building)] == pytest.approx(
+        [300.0 - amount, 300.0, 300.0 - amount, 0.0, 300.0])
+
+
+@BOTH_SIDES
+def test_a_heal_spirit_heals_where_it_lands(cards, arena, side):
+    engine = quiet(cards, arena)
+    foe = bag(engine, side, *spot(engine, side, 9.0, 11.0))
+    spirit = spawn_unit(engine, cards["heal_spirit"], side, *spot(engine, side, 9.0, 8.5))
+    near, far, behind = (patient(engine, side, *at)
+                         for at in ((11.99, 11.0), (5.99, 11.0), (9.0, 7.5)))
+    strike(engine, spirit)
+    assert spirit not in engine.units and lost(foe) == cards["heal_spirit"].damage
+    assert [lost(u) for u in (near, far, behind)] == [
+        300.0 - cards["heal_spirit"].heal_hit, 300.0, 300.0]
+
+
+@BOTH_SIDES
+def test_a_battle_healer_heals_where_she_lands(cards, arena, side):
+    engine = quiet(cards, arena)
+    foe = bag(engine, side, *spot(engine, side, 9.0, 10.0))
+    near, far = (patient(engine, side, x, 8.0) for x in (11.99, 5.99))
+    play(engine, cards, side, "battle_healer", 9.0, 8.0)
+    run(engine, 0.5)
+    assert [lost(u) for u in (near, far, foe)] == [
+        300.0 - cards["battle_healer"].land_heal, 300.0, 0.0]
+
+
+def test_a_battle_healer_at_rest_heals_herself(cards, arena):
+    engine, stats = quiet(cards, arena), cards["battle_healer"]
+    healer = spawn_unit(engine, stats, Side.BOTTOM, 9.0, 5.0, hp=400.0)
+    run(engine, 1.0)
+    rested = 400.0 + stats.heal_self
+    assert healer.hp == pytest.approx(rested)
+    foe = bag(engine, Side.BOTTOM, 9.0, healer.y + 2.0)
+    until(engine, lambda: lost(foe) > 0, 3.0)
+    foe.hp, before = 0.0, healer.hp
+    assert before == pytest.approx(rested + stats.heal_hit), "not while she fights"
+    assert until(engine, lambda: healer.hp > before, 6.0) == pytest.approx(5.0)
+    healer.hp = healer.stats.hp - 1.0
+    run(engine, 1.0)
+    assert lost(healer) == 0.0
+
+
+def test_nobody_heals_a_clone(cards, arena):
+    engine = quiet(cards, arena)
+    clone, = engine.spawn_units(cards["knight"], Side.BOTTOM, 9.0, 8.0, 1, hp_override=1.0)
+    mechanics.heal(engine, Side.BOTTOM, 9.0, 8.0, 2.0, 100.0)
+    assert clone.hp == 1.0
 
 
 # ------------------------------------------------------------------ stages

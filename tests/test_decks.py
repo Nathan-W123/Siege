@@ -51,7 +51,8 @@ def test_generate_from_template(cards):
 
 def test_what_a_card_leaves_behind_is_in_no_deck(cards):
     cat = DeckCatalog(cards=cards)
-    left_behind = {"lava_pup", "golemite", "goblin_brawler", "elixir_golemite", "elixir_blob"}
+    left_behind = {"lava_pup", "golemite", "goblin_brawler", "elixir_golemite", "elixir_blob",
+                   "phoenix_egg", "phoenix_hatched"}
     assert set(cards) - set(cat.playable) == left_behind
     rng = np.random.default_rng(4)
     for _ in range(50):

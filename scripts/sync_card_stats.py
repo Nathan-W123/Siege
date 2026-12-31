@@ -141,6 +141,7 @@ LEFT_BEHIND = {
     "goblin_brawler": "GoblinBrawler",
     "elixir_golemite": "ElixirGolem2",
     "elixir_blob": "ElixirGolem4",
+    "phoenix_hatched": "PhoenixNoRespawn",
 }
 
 # Spell cards whose stats live in the projectile table under a different name.

@@ -172,8 +172,9 @@ well as the answer to it.
   bridge held him there until he fell: he took 39 of a tower's 1,192 health instead of 608, a
   Giant none instead of 397. On recordings such troops keep 0.84 of their pace (median of 46
   pictures) with an enemy straight ahead.
-- Hog Rider, Royal Hogs, Ram Rider and both Princes jump the river (`jumps_river`). They used to
-  walk to the nearest bridge, five tiles aside for a Hog Rider played in the middle.
+- Hog Rider, Royal Hogs, Ram Rider and both Princes jump the river (`jumps_river`), and Royal Ghost
+  and Battle Healer hover over it. They used to walk to the nearest bridge, five tiles aside for a
+  Hog Rider played in the middle.
 
 *Why it matters:* funnelling a push into one lane and sheltering support behind a tank are
 deliberate plays whose payoff depends on units flowing around each other.
@@ -198,11 +199,15 @@ charge; being body-blocked, pushed or stunned resets it. Without it the "cheap b
 defence is worth nothing, and a Prince is just an expensive troop.
 
 **Dash — Bandit.** She had a run-up like a Prince. Now she dashes at a target that is 3.5 to 6
-tiles away, over the river as well, and nothing hurts her meanwhile.
+tiles away, over the river as well, and nothing hurts her meanwhile. Before that she stands and
+charges for 0.8 s (`dash_wait`), and that is when she can be hit. A stun or another target starts
+it again.
 
 **Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost who has had nobody in reach for
-1.8 s, nor at a Tesla after 0.8 s; circles and spells still hit them. The Ghost used to have a
-charge, which he does not have in the game.
+1.8 s; circles and spells still hit him. He used to have a charge, which he does not have in the
+game. A Tesla goes under the ground after 0.8 s. There only Earthquake, Freeze and the damage of
+Rage reach it (`reaches_hidden`), and the slow of an Ice Golem's end. It needs 0.8 s to come up
+(`up_time`) before the 0.4 s of its strike begin, and a frozen one stays where it is.
 
 **Digging — Miner, Goblin Drill.** `deploy_anywhere` lets them past the placement rules. They
 used to stand there at once; now they dig from their king tower, 2.2 s for a Miner and 4.7 s for
@@ -240,15 +245,21 @@ Amounts are those of the card's first level.
 | Ram Rider | only the ram | her bola: 86 every 1.1 s to a troop within 5.5 tiles, and 70% off its walk for 2 s (`rider_*`) |
 | Firecracker | 90 in a circle of 1.5 | five sparks of 25 that fly on from her target (`sparks`); each shot throws her 1.5 tiles back |
 | Sparky | stood still | thrown 0.75 tiles back |
+| Electro Giant | only hit buildings | also strikes back at every unit and tower that hits him from less than 2 tiles away: 120, to towers 80, and a stun of 0.5 s (`reflect_*`). Spells, blasts and landings are no attacks |
+| Battle Healer | healed nobody | each hit gives 48 to all own troops within 4 tiles, herself too (`heal_*`). When nobody has been in her reach for 5 s, and from her start on, she gets 16 a second |
+| Heal Spirit | healed nobody | gives 189 to all own troops within 2.5 tiles of whom it hits |
 
-Four cards also do something where they are played, long before they can act (`land_*`):
+Nobody is healed beyond the health that he came with (a Clone's copy never), and no building is.
+
+Five cards also do something where they are played, long before they can act (`land_*`):
 
 | Card | To enemies within | Damage | Besides |
 |---|---|---|---|
 | Electro Wizard | 2.5 tiles | 159, none to towers | stun of 0.5 s |
 | Ice Wizard | 3.0 tiles | 69, none to towers | his slow for 1 s |
-| Mega Knight | 2.2 tiles, on the ground, 0.3 s later | 355, towers too | |
-| Goblin Drill | 2.0 tiles, on the ground | 51, 30% of it to towers | |
+| Mega Knight | 2.2 tiles, on the ground, 0.3 s later | 355, towers too | 1 tile back |
+| Goblin Drill | 2.0 tiles, on the ground | 51, 30% of it to towers | 1 tile back |
+| Battle Healer | 2.5 tiles, own troops instead | | gives them 95 |
 
 The range of a shot counts from its thrower, though it starts a little in front of him
 (`lane_start`), and in the first moment it reaches farther to all sides (`lane_start_extra`). So
@@ -275,10 +286,21 @@ and Zappies (`hit_stun`). Towers can be stunned like units.
 
 ### What is left when a card falls
 
-Golem and Lava Hound leave Golemites and Pups, Golem, Golemite and Ice Golem do damage at once
-(the Ice Golem also slows), and the bombs of Balloon and Giant Skeleton lie there for three
-seconds, so that one can walk away from them. Death damage hits only enemies of the fallen unit.
-A Lumberjack leaves a Rage.
+Golem and Lava Hound leave Golemites and Pups, a Phoenix her egg, a Lumberjack a Rage. Death
+damage hits only enemies of the fallen unit, on the ground and in the air:
+
+| Card | Damage within | Throws troops back | Besides |
+|---|---|---|---|
+| Golem | 140, 2 tiles | 1.8 tiles | |
+| Golemite | 62, 2 tiles | 0.9 | |
+| Ice Golem | 40, 2 tiles | | his slow for 1.5 s |
+| Phoenix | 135, 2.5 tiles | 2.0 | 30% of it to towers (`death_tower_share`) |
+| Skeleton Barrel | 52, 2 tiles | 1.0 | it falls for 0.6 s, then come blast and Skeletons |
+| Giant Skeleton | 334, 3 tiles | 1.8 | a bomb: after 3 s (`death_delay`); twice as much to towers |
+| Balloon | 150, 3 tiles | | a bomb: after 3 s |
+| Bomb Tower | 105, 3 tiles | | a bomb: after 3 s, also when its time is up |
+
+One can walk away from a bomb, and nobody can stop it.
 
 *Why it matters:* a card whose value is mostly posthumous is priced completely wrong without it.
 
@@ -314,7 +336,8 @@ each enemy on the ground once, when they get to him. Who steps aside is not hit.
 The Log does roll at that pace (71 rolls, 3.3 to 3.4 tiles a second), not 1.17 times as fast.
 
 **Push-back.** Rocket and Snowball throw troops 1.8 tiles away from their middle, Fireball and
-the Bowler 1, The Log 0.7. It ends a charge, an inferno's ramp and a strike under way (only
+the Bowler 1, The Log 0.7; so do some deaths (`death_push`) and landings (`land_push`), see
+above. It ends a charge, an inferno's ramp and a strike under way (only
 Sparky stays loaded), and the troop stands still for 0.4 to 0.6 s. Nobody lands in the water or
 off the board. The heaviest (Giant, P.E.K.K.A, Golem, Prince and 11 others) do not move, but
 for The Log.
@@ -363,11 +386,12 @@ they are played for:
 | Night Witch | 2 Bats every 5 s, 1 when she falls |
 | Graveyard | 15 Skeletons one by one, 3 to 4 tiles from its middle |
 | Goblin Barrel | 3 Goblins where it lands |
-| Skeleton Barrel, now a flying troop | 7 Skeletons and 52 damage where it bursts |
+| Skeleton Barrel, now a flying troop | 7 Skeletons and 52 damage where it falls, 0.6 s later |
 | Barbarian Barrel, Royal Delivery | 1 Barbarian, 1 Royal Recruit |
 | Battle Ram, Goblin Giant | 2 Barbarians, 2 Spear Goblins when they fall |
 | Goblin Gang | 3 Spear Goblins behind its 3 Goblins |
 | Elixir Golem | 2 halves, then 4 small ones; the enemy gets 1, 1 and 2 elixir for them |
+| Phoenix | an egg with 198 health where she falls. After 4.3 s she hatches from it with 696 health and 144 damage, and acts 0.73 s later (`spawn_once`). If the egg is broken before, nothing comes |
 | Elixir Collector | 8 elixir in 65 s |
 
 A building leaves its last units also when its time is up, not only when it is
@@ -409,10 +433,11 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 
 **Not in the simulator**
 
-- The Phoenix leaves no egg and the Cannon Cart no cannon. Mother Witch and Goblin Curse turn
-  nobody into a pig or a goblin. The Skeleton King collects no souls. The Suspicious Bush hides
-  nobody. The Heal Spirit does not heal. The Mega Knight does not jump. The Electro Dragon has a
-  circle instead of a chain. Rascals are three equal units.
+- The Cannon Cart leaves no cannon. Mother Witch and Goblin Curse turn nobody into a pig or a
+  goblin. The Skeleton King collects no souls. The Suspicious Bush hides nobody. The Mega Knight
+  does not jump. The Monk's third blow is like his others: in the game it does 420 instead of 140
+  and throws whom it hits 1.8 tiles back, heavy ones too. The Electro Dragon has a circle instead
+  of a chain. Rascals are three equal units.
 - An evolution differs from its card only in numbers: no Knight's shield, no Hunter's net, no
   Skeletons that multiply. Abilities of champions and heroes are estimates.
 - Which copy of a card is the evolved one (every third or so) is not counted: a deck holds
@@ -423,13 +448,11 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - Shots of units and towers hit at once; only thrown spells and the Executioner's axe take time.
   A boulder rolls 2.8 tiles a second in the game, and one can step aside.
 - A pushed or hooked troop is moved in one step and then stands still, instead of sliding. For
-  that time it counts as frozen, also in what the networks see. Golem, Golemite, Giant Skeleton,
-  Skeleton Barrel and Mega Knight throw nobody back (1 to 2 tiles in the game, as they fall or
-  land). Units do not push each other aside by their mass: tanks walk through lighter ones, and the
-  last of a big swarm may wait behind the others at a tower.
+  that time it counts as frozen, also in what the networks see. Units do not push each other aside
+  by their mass: tanks walk through lighter ones, and the last of a big swarm may wait behind the
+  others at a tower.
 - Who walks into a Poison, an Earthquake or a Rage notices it up to half a second later. A unit
   has one slow at a time, the strongest.
-- A hidden Tesla can be hurt by every circle and spell. In the game only a few reach it.
 - The Goblin Giant's throwers fight only after his fall. The units of a card come at once, in the
   game 0.1 to 0.2 s apart.
 - The simulator lets a card be placed on top of a tower or building. Live play does not, as the
@@ -439,7 +462,8 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   counts for its evolution, not for its hero.
 - At level 1, where training runs, 4% of all pairs of cards and towers need one hit fewer than at
   level 11, mostly where it takes five or more.
-- Units turn at once, and Clone's copies wait for the normal second before they act.
+- Units turn at once, and Clone's copies wait for the normal second before they act. Healing
+  comes at once, in the game over a second.
 
 **Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines and Ronin are
 not in the table and keep their estimates, on the scale of a Common. So do Little Prince, Boss

@@ -215,7 +215,8 @@ class BattleEngine:
             resolve_at=lands, card_name=card.name,
             ticks_left=spell_effects.total_ticks(card.name), zone_until=zone_until,
             roll_range=card.roll_range, building_multiplier=card.building_multiplier,
-            ground_only=card.ground_only, crowd_stages=card.crowd_stages)
+            ground_only=card.ground_only, reaches_hidden=card.reaches_hidden,
+            crowd_stages=card.crowd_stages)
 
     def spawn_units(
         self,
@@ -267,6 +268,8 @@ class BattleEngine:
                 deployed_at=ready - card.deploy_time,
                 hides_at=ready + card.hides_after,
             )
+            if hp_override is not None:
+                u.max_hp = hp_override
             self.units.append(u)
             self._by_id[u.id] = u
             spawned.append(u)
@@ -315,7 +318,7 @@ class BattleEngine:
         # 3. Who hides now, and tower attacks
         for u in self.units:
             if u.stats.hides_after:
-                mechanics.hide(u, self._by_id.get(u.target_id), self.time)
+                mechanics.hide(u, self)
         for t in self.towers:
             if t.hp <= 0 or not t.activated or self._is_frozen(t):
                 continue
@@ -327,7 +330,8 @@ class BattleEngine:
                     t.cooldown = max(t.cooldown, t.stats.strike)
             t.cooldown = max(0.0, t.cooldown - dt * mechanics.hit_pace(t, self.time))
             if tgt is not None and t.cooldown <= TIME_EPS:
-                combat.apply_attack(t, tgt, self.units, events)
+                hit = combat.apply_attack(t, tgt, self.units, events)
+                mechanics.strike_back(t, hit, self, events)
                 t.cooldown = t.stats.hit_speed
 
         # 4. Unit targeting
@@ -352,10 +356,9 @@ class BattleEngine:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
             away = u.way_left = targeting.dist(u.x, u.y, tgt.x, tgt.y) - reach
+            stands = u.stats.dash_to and mechanics.aim_dash(u, tgt, self)
             if ((away > 0 or movement.goes_ashore(u, tgt.y, self.arena))
-                    and u.rooted_until <= self.time + TIME_EPS):
-                if u.stats.dash_to:
-                    mechanics.aim_dash(u, tgt)
+                    and u.rooted_until <= self.time + TIME_EPS and not stands):
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
                 nx, ny = movement.next_position(
                     u, wx, wy, dt, extra_speed=(self.arena.walking_speed
@@ -397,6 +400,7 @@ class BattleEngine:
             hit = combat.apply_attack(u, tgt, self.units, events,
                                       damage_scale=mechanics.attack_scale(u),
                                       towers=self.towers)
+            mechanics.strike_back(u, hit, self, events)
             mechanics.on_attack(u)
             u.cooldown = u.stats.hit_speed
             mechanics.on_hit(u, tgt, hit, self)

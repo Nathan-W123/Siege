@@ -3487,6 +3487,45 @@
    "speed": 1.0,
    "splash_radius": 0.0
   },
+  "phoenix_hatched": {
+   "count": 1,
+   "damage": 144.0,
+   "damage_per_level": [
+    144,
+    158,
+    174,
+    191,
+    210,
+    230,
+    253,
+    277,
+    305,
+    335,
+    368
+   ],
+   "hit_speed": 1.0,
+   "hp": 696.0,
+   "hp_per_level": [
+    696,
+    765,
+    842,
+    925,
+    1016,
+    1113,
+    1224,
+    1343,
+    1475,
+    1621,
+    1781
+   ],
+   "kind": "unit",
+   "radius": 0.5,
+   "range": 1.6,
+   "rarity": "legendary",
+   "sight_range": 5.5,
+   "speed": 1.0,
+   "splash_radius": 0.0
+  },
   "poison": {
    "kind": "spell",
    "rarity": "epic",
