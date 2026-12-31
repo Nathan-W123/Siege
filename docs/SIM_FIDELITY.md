@@ -17,82 +17,306 @@ because it eats the charged hit. Inferno ramp-up does: it is the reason you
 do not tank with a Golem into an unzapped Inferno. A 3% stat difference does
 not.
 
-Items are grouped by whether they were fixed, and the ones that were not are
-listed with the reason, because "we looked and decided no" is much more
-useful to the next person than silence.
+## The correction of 31 December 2026
+
+A comparison with the game's card table and with recordings of real matches found
+more than fifty differences. The ones that change play are corrected:
+
+| | It was | It is now |
+|---|---|---|
+| [Levels](#one-level-for-all-cards-and-towers) | Rares 1.21, Epics 1.6, Legendaries 2.12 times too strong | all cards and towers at one level |
+| [Targets](#troops-turn-to-what-they-meet) | who had set off for a tower ignored every enemy | goes for the nearest target in sight |
+| [Spawners](#cards-that-bring-other-units) | huts, Witches, Goblin Barrel, Graveyard brought nobody | bring their units |
+| [Spells](#spells) | one hit on all in a circle, a fixed time after the play | fly, roll, come in waves, push, slow |
+| [Hits](#what-one-hit-reaches-and-does) | one blow at one target or a circle | lanes, fans, beams, hooks; a Miner does a quarter to towers |
+| [Timing](#first-hits-charges-dashes-jumps) | first hit at once or a whole `hit_speed` late | after the part of the attack that is left |
+| [Bodies and ranges](#ranges-and-bodies) | half a tile for everybody, estimated ranges | the table's |
+| [Walking](#how-fast-troops-walk) | one tile per second for a medium troop | 1.17 |
+| [Match](#elixir-and-overtime) | one minute of overtime at double elixir | two minutes, the second at triple |
+
+**Win rates from before and after it cannot be compared**, neither with each other nor
+with those from before 30 December. A checkpoint that was trained before it, like
+`checkpoints/full_pool_60m.pt`, knows another game: train it on, then measure it again.
+`scripts/rebenchmark.py` writes a new baseline.
+
+What is [still simpler than the real game](#still-simpler-than-the-real-game) is listed
+near the end.
+
+*Where the numbers come from.* Unless a section says otherwise: the public card table of the
+game in RoyaleAPI's [`cr-api-data`](https://github.com/RoyaleAPI/cr-api-data)
+(`scripts/sync_card_stats.py` compares the files with it). That table is older than today's
+game, whose numbers change every month. Rules that a table cannot hold were checked on 41
+recordings of real matches (2021 to 2024, 6,939 labelled pictures half a second apart), or
+taken from Supercell's release notes and from the descriptions of
+[crforge](https://github.com/voonhous/crforge), an open simulator that is checked against
+recorded matches; no code was taken from it.
 
 ---
 
-## Fixed
+## Cards
 
-### Charge — Prince, Dark Prince, Battle Ram, Ram Rider, Bandit, Royal Ghost
+### One level for all cards and towers
 
-Moving `charge_distance` tiles unimpeded makes the unit faster
-(`charge_speed_multiplier`) and its next hit far harder
-(`charge_damage_multiplier`). Connecting spends the charge; being
-body-blocked or stunned resets it.
+`configs/cards.yaml` holds the first entry that every card has in the game's table. These
+entries belong to different levels: a Common begins at level 1, a Rare at 3, an Epic at 6, a
+Legendary at 9 and a Champion at 11. Side by side they made a Rare 1.21 times too strong, an
+Epic 1.6 times and a Legendary 2.12 times. `load_cards()` now takes all of them down to level 1
+by the `rarity` that every card and every unit carries; a Common keeps its numbers.
 
-*Why it matters:* without charge, the entire "cheap block" layer of defence
-is worth nothing and the policy has no gradient toward learning it. A Prince
-was previously just an expensive 200-damage troop.
+| At `--card-levels` 11 | Before | Now | In the game |
+|---|---|---|---|
+| The Log takes of a Barbarian | 92% | 43% | 43% |
+| Shots of a princess tower that fell a Miner | 20 | 12 | 12 |
+| Blows of a Knight that fell a P.E.K.K.A | 30 | 19 | 19 |
+| Princess tower, health / damage | 3584 / 128 | 3052 / 109 | 3052 / 109 |
+| King tower, health / damage | 6144 / 128 | 4824 / 109 | 4824 / 109 |
 
-Implementation: `src/simulator/mechanics.py` (`advance_charge`,
-`break_charge`, `charge_speed`, `attack_scale`, `on_attack`), driven from the
-movement and attack phases of `BattleEngine.tick`.
+The level file scales cards and towers by one ladder (`GROWTH` in `src/simulator/cards.py`).
+From its first level on a card has the very numbers of the game, all 3,644 of the table. Below
+that there is no such card in the game, and it keeps fractions.
 
-### Inferno ramp-up — Inferno Tower, Inferno Dragon
+Towers grow more slowly than cards up to level 9 and like them from there on. So
+`configs/arena.yaml` has the towers of level 11 divided by what a Common gains up to there
+(2.56): they are right within 0.5% from level 9 on, and weaker than the real ones below that
+(a level-1 princess tower has 1192 health instead of 1400).
 
-Damage grows from 1x to `ramp_up_multiplier` over `ramp_up_time` seconds
-locked on one target, and resets on retarget or stun.
+**Champions** had estimates that fitted no level and have the table's rows now. **Hero
+troops** are their card with an ability (`base` in `configs/heroes.yaml`). **Evolutions** have
+the numbers of their card; an entry in `configs/evolutions.yaml` holds only what a source
+gives as different.
 
-*Why it matters:* this single mechanic is the reason swarms counter Inferno,
-the reason Zap/Lightning on an Inferno is a real play, and the reason
-tanks respect it at all. Without it, Inferno was a weak single-target tower.
+**Single numbers** that were far off: six Lava Pups of 179 / 75 instead of three of 130 / 45,
+Golemites 650 / 31 instead of 600 / 40, a Princess of 216 / 140 at 9 tiles instead of 108 / 70
+at 4.5.
 
-### Stun resets wind-ups — Zap, Lightning, Freeze
+*Sources besides the table:* towers from
+[gamesguideinfo.com](https://www.gamesguideinfo.com/clash-royale/overview/xp-upgrade-requirements-and-benefits)
+(princess) and [simplegameguide.com](https://simplegameguide.com/clash-royale-how-to-upgrade-king-tower/)
+(king); evolutions from Supercell's
+[balance changes](https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2/),
+the last of 4 August 2026.
 
-Stuns now reset charge, inferno ramp, **and the attack cooldown**. That last
-one is why a 0.5-second Zap costs a Sparky its whole 4-second wind-up rather
-than half a second of it.
+### Ranges and bodies
 
-Modelled generically via `CardStats.stun_duration` and `mechanics.on_stun`,
-rather than special-casing Sparky — every current and future card with a
-wind-up gets the interaction for free.
+Every body was half a tile in radius, a tower one tile, and the ranges of hand-to-hand
+fighters were estimates, because nobody knew from where to where the table measures. On
+recordings, 173 stops of 121 troops, a troop comes to rest where the *edge* of its body is
+`range` away from the edge of its target, within 0.1 tiles, if the bodies are the table's
+(0.4 to 1.0 tiles) and the king tower's is 1.4. So `range`, `sight_range` and `radius` are the
+table's for all cards now, and `scripts/sync_card_stats.py` keeps them so.
 
-### Death effects — Lava Hound, Golem, Balloon, Giant Skeleton
+*Why it matters:* who hits first. A Knight reaches 1.2 tiles, not 0.8, and a P.E.K.K.A is in
+reach of a tower earlier than a Skeleton.
 
-`death_spawn` / `death_spawn_count` and `death_damage` /
-`death_damage_radius`. Two new non-playable cards (`lava_pup`, `golemite`)
-exist purely as death products.
+---
 
-*Why it matters:* a card whose value is mostly posthumous is priced
-completely wrong without it. A Lava Hound with no pups is a bad 7-elixir
-tank; a Balloon with no death damage is much easier to defend than the real
-one. Death damage hits only enemies of the dying unit, so a death bomb never
-clips its own push.
+## Troops
 
-### Tunnelling — Miner, Goblin Drill
+### Troops turn to what they meet
 
-`deploy_anywhere` bypasses the own-half/pocket placement rules. This is the
-entire reason those cards exist, and it changes the action mask, so it
-affects the policy directly rather than only the simulation.
+A troop with no enemy in sight took the nearest tower as its target, at any distance, and
+kept it until the tower fell. From then on it walked past every enemy, also one that
+touched it: in 10 matches between scripted bots 45% of the troops on their way to a tower
+had an enemy in sight that they could fight. Two Knights that met in one lane stood in front
+of each other and did nothing, and a Cannon pulled nobody who had set off already.
 
-### The Log, Barbarian Barrel, Royal Delivery — only from our own ground
+Now a troop goes for the nearest target in sight, where a tower counts like any other, and
+looks again on every step until it can hit. What it can hit it keeps until that is dead or
+out of reach (`targeting.unit_acquire`, `unit_keeps_lock`). The recordings say the same:
 
-These three spells may only land where a troop may (`own_ground`), and the
-first two roll forward from there in a lane (`roll_range`), hitting what
-stands on the ground and nothing that flies. They used to be circles thrown
-anywhere, so a policy learned to drop The Log on the enemy tower: a tap that
-the real game refuses.
+| What happened | How often |
+|---|---|
+| An enemy within 5 tiles, the tower more than 6 away: the troop turns or fights | 97% of 304 (94 to 98) |
+| The same, and the troop had the tower in sight before the enemy came | 14 of 14 |
+| Another enemy comes nearer than the one it walks to: it changes | 14 of 14 |
+| The tower is nearer than the enemy: it goes to the tower | 20 of 23 |
+| It walks to an enemy that stands more than 6 tiles away | 0 of 53 pictures |
+| A Hog Rider or Giant goes to the building when that is nearer than the tower | 67 of 69 |
+| The same, and the tower is nearer: it goes to the tower | 6 of 8 |
 
-The ground behind a fallen princess tower was too deep as well. Recordings
-of the game show it open for four tiles behind the river
-(`constants.POCKET_DEPTH`), not up to the tower's own row.
+A card is a target from the moment it is placed. The recordings do not show whether a troop
+stays with a target that it can hit when another comes nearer; here it does.
 
-*Simplified:* the whole lane is hit at once instead of over the three seconds
-the roll takes, and nothing is pushed back.
+Hog Rider, Balloon, Giant and other hunters of buildings see 7 to 9.5 tiles, most others 5.5.
+Their table rows also cut the circle straight ahead and to the sides (`sight_ahead`,
+`sight_aside`); no recording shows that part clearly.
 
-### Cards that bring other units — huts, Witches, Goblin Barrel, Graveyard
+*Why it matters:* distracting an attack with a cheap troop and pulling a Hog Rider with a
+building are everyday defences, and neither worked once the attack was on its way.
+
+### How fast troops walk
+
+The table gives a medium troop a speed of 60 and names no unit. The simulator took that for
+one tile per second. On 324 walks by 242 troops in 16 recorded matches the net way is 1.17
+times that: slow troops 1.20 times their number (1.18 to 1.22), medium 1.17 (1.15 to 1.17),
+fast 1.18 (1.15 to 1.22), very fast 1.12 (1.08 to 1.15). `walking.tiles_per_second` in
+`configs/arena.yaml` holds it, one number for all.
+
+*Why it matters:* everything that has to arrive in time does so a sixth earlier, an attack as
+well as the answer to it.
+
+### Pathing — bodies, bridges, the river
+
+- Straight-line movement plus reject-on-overlap meant that a unit that walked into the side
+  of a tank stopped for good. `movement.avoid_obstacle` tries a few rotations of the step and
+  takes the first clear one.
+- Units that overlap from the start may part (`collision.blocked`). A swarm is dropped close
+  together, and until 30 December 2026 Goblins, Barbarians, Royal Hogs and Skeleton Army stood
+  where they had been played until something killed them.
+- Everybody made for the middle of a bridge and waited there for the others. Now each keeps to
+  the side on which he comes, and friends squeeze past one who stands and fights or has farther
+  to go (`collision.SQUEEZE`). In 24 matches between bots with the bodies of the table, a troop
+  stood still for 5 s or longer 4 times instead of 33.
+- Two troops that go only for buildings pass each other. Two Hog Riders that met on a bridge
+  stood there until the match was over.
+- Hog Rider, Royal Hogs, Ram Rider and both Princes jump the river (`jumps_river`). They used to
+  walk to the nearest bridge, five tiles aside for a Hog Rider played in the middle.
+
+*Why it matters:* funnelling a push into one lane and sheltering support behind a tank are
+deliberate plays whose payoff depends on units flowing around each other.
+
+### First hits, charges, dashes, jumps
+
+**The first hit.** A unit that had walked hit the moment it arrived, and one placed next to its
+target waited a whole `hit_speed`. In the game a part of the attack (`load_time`) is done on the
+way or while the card is placed, and only the rest begins with a target in reach: a Mini
+P.E.K.K.A hits after 0.5 s in both cases. Another target takes this rest again. Sparky is placed
+without her load, and a beam loads on its target
+([RoyaleAPI, "Secret Stats"](https://royaleapi.com/blog/secret-stats)). Towers follow the same
+rule.
+
+**Charge — Prince, Dark Prince, Battle Ram, Ram Rider.** Moving `charge_distance` tiles
+unimpeded makes the unit twice as fast and its next hit twice as hard. Connecting spends the
+charge; being body-blocked, pushed or stunned resets it. Without it the "cheap block" layer of
+defence is worth nothing, and a Prince is just an expensive troop.
+
+**Dash — Bandit.** She had a run-up like a Prince. Now she dashes at a target that is 3.5 to 6
+tiles away, over the river as well, and nothing hurts her meanwhile.
+
+**Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost who has had nobody in reach for
+1.8 s, nor at a Tesla after 0.8 s; circles and spells still hit them. The Ghost used to have a
+charge, which he does not have in the game.
+
+**Digging — Miner, Goblin Drill.** `deploy_anywhere` lets them past the placement rules. They
+used to stand there at once; now they dig from their king tower, 2.2 s for a Miner and 4.7 s for
+a Drill to the enemy's princess tower, and nobody can hurt them on their way.
+
+**Shields — Dark Prince, Guards, Royal Recruits.** 150, 150 and 94 health in front of their own.
+The hit that breaks a shield goes no further, so a Dark Prince lives through a Lightning.
+
+**Buildings** lose their health evenly over their lifetime: half of it is left after half the
+time.
+
+### What one hit reaches and does
+
+An attack was one blow at one target, or a circle around it, and the circle took either the
+troops or the tower. Now a hit follows a few fields of `CardStats` that several cards share.
+Amounts are those of the card's first level.
+
+| Card | Before | Now |
+|---|---|---|
+| Miner | full damage to towers | a quarter (`tower_multiplier`) |
+| All with a splash | troops or the tower | all in the circle that the card can attack, counted to its edge |
+| Wall Breakers | spared the troops beside the building | hit them, flyers too |
+| Electro Wizard | one beam | two, for his target and the nearest other, or both on one (`targets_at_once`) |
+| Inferno Tower | in a straight line to 6 times the damage after 3 s | 20, from 2 s after its first hit 75, from 4 s 400 (`ramp_stages`) |
+| Inferno Dragon | the same | 30, 100, 350 |
+| Mighty Miner | always the same | 40, from 2.25 s 200, from 4.5 s 400 |
+| Ice Wizard | slowed nobody | 35% off walking and hitting for 2.5 s (`hit_slow`) |
+| Hunter | one pellet of ten | ten, 7 degrees apart; each ends at the first body (`shots`, `fan`) |
+| Bowler | circle of 1.8 around the target | a lane 7.5 tiles long and 1 to each side (`lane`) |
+| Magic Archer | one target | a lane 11 tiles long and 0.25 to each side |
+| Executioner | circle around the target every 0.9 s | a lane out and, 1.5 s later, back; 2.4 s between throws (`lane_return`) |
+| Valkyrie | circle around her target | around herself |
+| Mortar | shot at everything | not at what is nearer than 3.5 tiles (`min_range`) |
+| Fisherman | only his slap | a hook for targets on the ground 3.5 to 7 tiles away: it pulls a troop to him and him to a building (`hook_*`) |
+| Ram Rider | only the ram | her bola: 86 every 1.1 s to a troop within 5.5 tiles, and 70% off its walk for 2 s (`rider_*`) |
+| Firecracker | 90 in a circle of 1.5 | five sparks of 25 that fly on from her target (`sparks`); each shot throws her 1.5 tiles back |
+| Sparky | stood still | thrown 0.75 tiles back |
+
+Four cards also do something where they are played, long before they can act (`land_*`):
+
+| Card | To enemies within | Damage | Besides |
+|---|---|---|---|
+| Electro Wizard | 2.5 tiles | 159, none to towers | stun of 0.5 s |
+| Ice Wizard | 3.0 tiles | 69, none to towers | his slow for 1 s |
+| Mega Knight | 2.2 tiles, on the ground, 0.3 s later | 355, towers too | |
+| Goblin Drill | 2.0 tiles, on the ground | 51, 30% of it to towers | |
+
+*Why it matters:* a Miner brought a tower down four times too fast, and an Inferno Tower needed
+12 s for a Golem instead of 6.5. Placing decides what these cards are worth: a Magic Archer in
+line with troop and tower, a Mortar that lets a Knight stand beside it, an Electro Wizard put
+on top of a Skeleton Army.
+
+### Stuns
+
+A stun or freeze resets a charge, an inferno's ramp **and the attack cooldown**, and its victim
+looks for the nearest target again. That is why a 0.5-second Zap costs a Sparky her whole
+4-second wind-up. Zap, Lightning, Freeze and Ice Spirit stun, and so do the hits of Electro
+Wizard, Electro Dragon and Zappies (`hit_stun`). Towers can be stunned like units.
+
+### What is left when a card falls
+
+Golem and Lava Hound leave Golemites and Pups, Golem, Golemite and Ice Golem do damage at once
+(the Ice Golem also slows), and the bombs of Balloon and Giant Skeleton lie there for three
+seconds, so that one can walk away from them. Death damage hits only enemies of the fallen unit.
+A Lumberjack leaves a Rage.
+
+*Why it matters:* a card whose value is mostly posthumous is priced completely wrong without it.
+
+---
+
+## Spells
+
+Every spell was one hit on everything in its circle, a fixed time after it was played.
+Damage is given for the first level of the card.
+
+| Card | It was | It is |
+|---|---|---|
+| Arrows | one hit of 48 | three waves of 48, 0.2 s apart |
+| Lightning | hit all in its circle | three strikes 0.46 s apart, each at the one with the most health left; towers count |
+| Earthquake | one hit of 120 on all | 39 a second for 3 s, 3.5 times that on buildings, 65% on towers; ground units walk at half speed |
+| Poison | 40 a second, 35% on towers | 57 a second for 8 s, 30% on towers; who is in it walks 15% slower |
+| Tornado | 40 once, everybody dragged up to 8.8 tiles | 53 twice, 17% on towers; a Knight is dragged 4.5 tiles, a Giant 3.4, a building not at all |
+| Freeze | no damage | 72 |
+| Giant Snowball | one hit | also slows walking and hitting by 35% for 2.5 s |
+| Rage | own troops walk 35% faster and hit 35% harder within 5 tiles | walking, hitting and calling others at 135% within 3 tiles, for buildings and towers too; stays for up to 2 s on who leaves; 120 damage once |
+| Clone | 3.5 tiles | 3 tiles |
+
+**On the way.** Thrown spells fly from the king tower: Arrows 18.3 tiles a second, Snowball
+13.3, Fireball 10, Goblin Barrel 6.7, Rocket 5.8. A Rocket needs 4 s to the enemy's
+princess tower; it used to need 1 s. Both players see it at its target until it lands.
+
+**Rolling.** The Log, Barbarian Barrel and Royal Delivery may only land where a troop may
+(`own_ground`). The first two then roll forward at 3.3 tiles a second, 3 s for The Log, and hit
+each enemy on the ground once, when they get to him. Who steps aside is not hit.
+
+**Push-back.** Rocket and Snowball throw troops 1.8 tiles away from their middle, Fireball
+and the Bowler 1, The Log 0.7. It ends a charge, and the troop stands still for 0.4 to
+0.6 s. Nobody lands in the water or off the board. The heaviest (Giant, P.E.K.K.A, Golem,
+Prince and 11 others) do not move, but for The Log.
+
+**Where one may play.** The ground behind a fallen princess tower is open for four tiles behind
+the river (`constants.POCKET_DEPTH`), as on recordings, not up to the tower's own row.
+
+**Formations.** Swarms fell in a random clump half a tile wide. They stand in a ring as
+wide as their card says, Royal Hogs and Royal Recruits in a line of 3.5 and 14 tiles:
+Hogs that are played in the middle split over both lanes.
+
+*Why it matters:* 56 of the 70 ladder decks hold a card that pushes, 53 one that flies, and
+44 The Log. Lightning wiped out whole pushes, Arrows let Minions and Goblins live, and a
+Rocket at the enemy's tower came down three seconds too early, on troops that would have
+been gone.
+
+*Sources besides the table:* the three waves are in Supercell's
+[release notes](https://supercell.com/en/games/clashroyale/blog/release-notes/november-update/).
+Earthquake's `building_damage_percent` 350 means 3.5 times: players' damage tables give 381 on a
+building against 109 on a troop. Tornado's pull, Lightning's order, the time a push takes, whom
+The Log moves and the shape of the rings are crforge's.
+
+---
+
+## Cards that bring other units
 
 The spawner buildings only stood there, Graveyard and Goblin Barrel did a little
 damage where they landed, and the Elixir Collector gave nothing. Now they do what
@@ -118,235 +342,111 @@ they are played for:
 | Elixir Collector | 8 elixir in 65 s |
 
 A building leaves its last units also when its time is up, not only when it is
-destroyed, and a freeze or stun delays its next wave.
+destroyed. A freeze or stun delays its next wave, and a Rage hurries it.
 
-Spirits, Wall Breakers and the Battle Ram are now gone with their first hit; they used
-to stay and hit again. The Ice Spirit stops what it hits for 1.2 s. What a Golem or a
-Lava Hound leaves acts at once.
+Spirits, Wall Breakers and the Battle Ram are gone with their first hit; they used
+to stay and hit again. The Ice Spirit stops what it hits for 1.2 s. The evolved Battle Ram
+bounces off and rams again; how far it bounces no source says.
 
 *Why it matters:* 51 of the 70 ladder decks hold a card that this changes (23 of them only
 the Ice Spirit), and 10 hold Graveyard, Tombstone, Furnace or Goblin Hut. A policy could
-only learn to keep those four in the hand and to ignore the enemy's.
+only learn to keep those four in the hand and to ignore the enemy's. 45 cards are in no ladder
+deck at all, among them Goblin Barrel, Battle Ram and Goblin Drill: the pool `classics` in
+`configs/decks.yaml` has 16 decks around them for opponents to play.
 
-**Win rates from before and after this change (31 December 2026) cannot be compared.**
-A checkpoint that was trained before it knows none of these effects: train it on, then
-measure it again.
-
-*Where the numbers come from:* counts, pauses, lifetimes, health and costs are those of
-RoyaleAPI's [`cr-api-data`](https://github.com/RoyaleAPI/cr-api-data), the same table as
-in "Card stats" below. The table has the pause between two waves and half a second
-between the units of one; here a whole wave comes out when its first unit is due.
-The table is older than today's game, in which the Furnace walks and the Elixir
-Collector is slower.
+The table has the pause between two waves and half a second between the units of one; here a
+whole wave comes out when its first unit is due.
 
 Implementation: the `spawn_*`, `death_*`, `second_*`, `one_shot` and `hit_stun` fields in
 `src/simulator/cards.py`; `tick_spawner`, `spawn_from_spell` and `on_unit_death` in
 `src/simulator/mechanics.py`.
 
-*Still simpler than the real game:*
+---
 
-- The Phoenix leaves no egg and the Cannon Cart no cannon. Mother Witch and Goblin Curse
-  turn nobody into a pig or a goblin. The Skeleton King collects no souls. The Suspicious
-  Bush hides nobody. Rascals are three equal units.
-- The Goblin Giant's throwers fight only after his fall, the Goblin Drill does no damage
-  as it comes up, the Heal Spirit hits but does not heal, and a Royal Recruit has no shield.
-- An evolution differs from its card only in numbers: the evolved Goblin Barrel brings
-  one Goblin more for its decoy, the evolved Skeleton Barrel twice as many Skeletons.
+## Elixir and overtime
+
+Overtime lasts two minutes, the first at double and the second at triple elixir
+([Supercell](https://support.clashroyale.com/hc/en-us/articles/49484936933403-Elixir)). It
+used to end after one, and the tiebreak decided more than half of the bot matches a minute too
+early. The networks see it without a new input: the value that was 1 at double elixir is the
+rate minus 1 now.
+
+The reward for a trade counts what a unit cost its owner: nothing for the Skeletons of a
+Tombstone, one elixir for each Goblin of a barrel. It used to count them on top of the card.
+
+---
+
+## Still simpler than the real game
+
+**Not in the simulator**
+
+- The Phoenix leaves no egg and the Cannon Cart no cannon. Mother Witch and Goblin Curse turn
+  nobody into a pig or a goblin. The Skeleton King collects no souls. The Suspicious Bush hides
+  nobody. The Heal Spirit does not heal. The Mega Knight does not jump. The Electro Dragon has a
+  circle instead of a chain. Rascals are three equal units.
+- An evolution differs from its card only in numbers: no Knight's shield, no Hunter's net, no
+  Skeletons that multiply. Abilities of champions and heroes are estimates.
+- Which copy of a card is the evolved one (every third or so) is not counted: a deck holds
+  either the card or its evolution.
+
+**Coarser than the game**
+
+- Shots of units and towers hit at once; only thrown spells and the Executioner's axe take time.
+  A boulder rolls 2.8 tiles a second in the game, and one can step aside.
+- A pushed or hooked troop is moved in one step and then stands still, instead of sliding. For
+  that time it counts as frozen, also in what the networks see. Units do not push each other, so
+  the last of a big swarm may wait behind the others at a tower.
+- Who walks into a Poison, an Earthquake or a Rage notices it up to half a second later. A unit
+  has one slow at a time, the strongest.
+- A hidden Tesla can be hurt by every circle and spell. In the game only a few reach it.
+- The Goblin Giant's throwers fight only after his fall. The units of a card come at once, in the
+  game 0.1 to 0.2 s apart.
+- The simulator lets a card be placed on top of a tower or building. Live play does not, as the
+  real game refuses the tap.
 - A unit that a card brings has the level that its own name has in the level file
   (`configs/card_levels.yaml`), not the level of the card that brings it.
+- Units turn at once, and Clone's copies wait for the normal second before they act.
 
-### Pathing — steer around bodies
+**Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines, Void and
+Ronin are not in the table and keep their estimates, on the scale of a Common. So do Little
+Prince, Boss Bandit and Goblinstein. Royal Delivery and Barbarian Barrel have no share for towers
+there and keep 35%.
 
-Straight-line movement plus reject-on-overlap meant a unit that walked into
-the side of a tank simply stopped: its waypoint never changed, so it
-re-proposed the same blocked step forever. `movement.avoid_obstacle` tries a
-few rotations of the step vector and takes the first clear one, with ground
-units forbidden from sidestepping into the river.
-
-*Why it matters:* funnelling a push into one lane and sheltering support
-behind a tank are deliberate plays whose payoff depends on units flowing
-around each other rather than deadlocking.
-
-### Swarms get going — overlapping units may part
-
-A step was rejected whenever it ended inside another body, also for units that
-overlapped from the start. A swarm of four or more is dropped within half a tile, so
-all of its units overlap: Goblins, Barbarians, Royal Hogs, Royal Recruits, Skeleton Army
-and the evolved Skeletons stood where they had been played until something killed them.
-So did two cards dropped on one spot. Now a step is allowed if it leads two overlapping
-units apart (`collision.blocked`).
-
-*Why it matters:* 25 of the 70 ladder decks hold at least one of these cards, and a
-policy could only learn that they do nothing. In 12 matches of the live policy against
-itself, ground units spent 79% of their time locked in each other; now it is 3%. This was
-so from 31 July to 30 December 2026, so win rates from that time do not compare with
-later ones.
-
-*Still simpler than the real game:* units do not push each other. Where a tower is
-crowded, the last ones of a swarm wait behind the others instead of squeezing in (3 of 4
-Goblins and 3 of 5 Barbarians reach it).
-
-### Tornado pulls continuously; Rage is a persistent zone
-
-Tornado now drags units a share of its total pull per tick across its
-duration, instead of teleporting them once — the difference between "a pull"
-and "an activation into king-tower range". Rage re-applies over its duration
-so units entering the zone later are caught, and the buff expires when the
-*zone* does rather than being pushed out by each re-application.
-
-Both are driven by `spell_effects.PERSISTENT_TICKS`, the single table of how
-many applications a persistent spell gets and how far apart. Spells built by
-hand with `ticks_left = 0` still apply their whole effect at once, so
-engine-level tests that construct them directly keep working.
+**The bots** aim a spell at where somebody stands when they play it. Those that walk may be gone
+when it lands.
 
 ---
 
-## Examined and deliberately not changed
+## Keeping the numbers right
 
-### Card stats — the header comment is wrong, and rescaling is the wrong fix
+`scripts/sync_card_stats.py` compares `configs/cards.yaml` and `heroes.yaml` with a distilled copy
+of the table (`configs/reference_card_stats.json`, renewed with `--refresh`) and can rewrite them
+with `--apply`. It leaves alone what it cannot compare: spells with an effect of their own, and
+cards whose row describes something else than ours (huts, Rascals, Skeleton Barrel). The tests hold
+these numbers.
 
-`configs/cards.yaml` claims its values are "roughly half of real Clash
-Royale values". Checked against Supercell's card table (via RoyaleAPI's
-[`cr-api-data`](https://github.com/RoyaleAPI/cr-api-data) mirror), that is
-not true, in a way that matters:
+Three rules that cost time once:
 
-- **The scale is already exact.** `configs/arena.yaml`'s towers match the
-  datamined values to the digit — princess 1400 HP / 50 damage / 0.8s /
-  7.5 range, king 2400 / 50 / 1.0 / 7.0 — and Knight (690/79), Skeletons
-  (32/32), Tesla (450/90), Fireball (325) and Rocket (700) are exactly
-  right too. The file was clearly *started* from level-1 datamined values.
-- **Rescaling would therefore fix nothing.** Breakpoints are ratios;
-  multiplying every HP and damage by a constant leaves every one of them
-  where it was. Clash Royale scales all troops on one per-level curve, so
-  level-1 values already preserve every breakpoint the real game has.
-- **The actual defect is per-card drift.** Only 3 of 94 cards match on both
-  HP and damage. The rest were filled in by estimate and range from -74%
-  (Rascals HP) to +277% (Hunter damage). No scale factor produces that; only
-  a per-card correction from a real source does.
+- **The splash of a ranged unit is on its projectile**, not on the unit, and counts only if the
+  projectile's `aoe_to_ground` or `aoe_to_air` is set. Otherwise it is the size of the shot.
+- **A zero is a mapping failure, not data.** Rows that only deliver something have no damage of
+  their own. The script refuses to write a zero into health, damage, hit speed or count.
+- **A missing `crown_tower_damage_percent` is not "no reduction".** It is unknown.
 
-**Tooling, not guesses:** `scripts/sync_card_stats.py` diffs `cards.yaml`
-against a vendored, reviewable distillation of that table
-(`configs/reference_card_stats.json`, regenerate with `--refresh`) and can
-rewrite it with `--apply`.
-
-It deliberately splits the fields:
-
-- **auto-syncable** (`hp`, `damage`, `hit_speed`, `speed`, `count`,
-  `splash_radius`, `spell_radius`, `tower_multiplier`) — resolvable to one
-  unambiguous upstream number, and the fields breakpoints depend on.
-- **needs review** (`range`, `sight_range`) — upstream measures to the
-  target's edge; this simulator adds both body radii at reach time. Not the
-  same quantity, so copying would change every engagement distance.
-- **never synced** — the effect-spells this simulator implements explicitly
-  (rage, clone, graveyard, poison, tornado, freeze, earthquake), thirteen
-  cards whose upstream row describes a different entity than ours (spawner
-  buildings, delivery spells, Rascals, Princess), and a handful of
-  per-field opt-outs where one number does not map but the rest do.
-
-### Following the projectile link
-
-Upstream splits an attack across a character row and the *projectile* it
-fires, which is why `area_damage_radius` reads 0 for Wizard, Bowler and
-Bomber. `distil()` follows that link, gated on the projectile's
-`aoe_to_ground` / `aoe_to_air` flags so a single-target projectile's own
-body radius is never mistaken for a blast — without that check, Musketeer
-and Princess would acquire splash they do not have.
-
-That converted most of the review backlog into exact values, and turned up
-mechanics this simulator was missing outright: **Witch, Mortar, Bomb Tower,
-Wall Breakers, Royal Ghost and Skeleton Dragons all had no splash at all.**
-Six more had the wrong radius (Mega Knight 2.5 -> 1.3, Sparky 2.5 -> 1.8,
-Executioner 2.0 -> 1.0, Dark Prince 2.0 -> 1.1, Bowler 2.0 -> 1.8, Baby
-Dragon 1.5 -> 1.2). Zap and Lightning got their real radii (2.5 and 3.5),
-and every spell's crown-tower multiplier is now per-card rather than a flat
-0.35 guess (Rocket 0.25, Log 0.20, Fireball/Arrows/Zap/Lightning 0.30).
-
-Three deliberate opt-outs, because the link resolves to something that is
-not splash:
-
-- **Electro Dragon** — chain lightning, no upstream radius at all. Syncing
-  would silently make it single-target; the 2.0 here is a stand-in.
-- **Hunter** — a 10-pellet shotgun (`multiple_projectiles: 10`), each pellet
-  0.07 tiles. A spread, not a blast.
-- **Magic Archer** — a piercing shot along a line.
-
-And one guard worth keeping: an *absent* `crown_tower_damage_percent` is not
-"no reduction". Those rows carry `deflect_behaviour: UseSpellsTowerDamageMul`
-— "apply the game-wide spell multiplier", which this table does not contain.
-Reporting it as 1.0 would have handed Barbarian Barrel and Royal Delivery
-full tower damage, so a missing value is treated as unknown and skipped.
-
-**Applied 2026-07-31.** The 211 auto-syncable stat lines were written; the
-tool now reports zero auto-syncable differences remaining. The ~93 review
-fields were left alone and are still outstanding — see "What to do next".
-
-Two things the apply run surfaced, kept here because they will recur on the
-next sync:
-
-- **Zeros are mapping failures, not data.** `goblin_barrel` and `goblin_cage`
-  came through with `damage: 0`, because upstream models them as
-  delivery/spawner rows whose payload lives on another object.
-  `CardStats.__post_init__` rejected the file on load, which is how it was
-  caught. The tool now refuses to write a zero into `hp`, `damage`,
-  `spell_damage`, `hit_speed` or `count` and reports it instead.
-- **Match pacing changed materially.** Troops got substantially tankier
-  (Sparky 600 -> 1200 HP, Mega Knight 2000 -> 3300, Golem 2600 -> 3200), and
-  bot-vs-bot matches now run the full 180s regulation where most previously
-  ended early on a king-tower kill. That is plausible for real Clash Royale,
-  where most ladder games do go to time, but it roughly tripled test-suite
-  wall clock (325s -> 940s) and will slow training rollouts by a similar
-  factor. Worth coordinating with the throughput work (#24/#25).
-
-Every benchmark number recorded before this date is measured against
-different physics and is not comparable. `scripts/rebenchmark.py` writes a
-fresh baseline (`artifacts/benchmark_baseline.json`); do that before reading
-anything into a win rate.
-
-### Targeting quirks — aggro ranges, retarget rules, first-target preference
-
-`targeting.py` approximates these with nearest-legal-in-sight plus a
-1.5x-sight lock break. Real CR has per-card aggro ranges and more specific
-retarget rules. This *does* change play at the margin (kiting a Pekka with a
-building), but the current model already produces the qualitative behaviour,
-and the remaining gap is much smaller than the ones fixed above. Worth
-revisiting after a real-match error analysis rather than speculatively.
-
-### Electro-family on-hit stuns — Electro Wizard, Electro Dragon, Zappies
-
-Their stun is applied on *hit* rather than by a spell, which needs a
-different hook than `stun_duration` (a spell-side field). The machinery
-(`mechanics.on_stun`) is already generic, so this is a small follow-up:
-add an on-hit stun field and call `on_stun` from `combat.apply_attack`.
-Left out here to keep the change reviewable.
-
-### Turn radii and unit acceleration
-
-Real units do not change direction instantly. Modelling it would mostly
-affect how sharply a unit rounds a bridge. Low decision-relevance; high
-implementation cost. Skipped.
-
-### Clone's copies get the normal deploy delay
-
-Pre-existing simplification, documented in `spell_effects.py`. Clone is rare
-and the delay is ~1s. Skipped.
-
----
+Earlier changes of the rules: 31 July 2026 (211 numbers taken from the table), 30 December 2026
+(swarms get going). Win rates from before each of them are not comparable either.
 
 ## What to do next
 
-1. **The remaining `range` / `sight_range` fields** (~64). These are the last
-   category still held back, and for a real reason: upstream measures range
-   to the target's *edge*, while `BattleEngine.tick` computes
-   `stats.range + attacker.radius + target.radius`. The two are not the same
-   quantity, so a blind copy would change every engagement distance in the
-   game. Settling it means deciding the convention once and converting, not
-   copying.
-2. **Electro-family on-hit stuns** — smallest remaining *mechanics* fix with
-   real decision relevance, and the hook already exists.
-3. **Real-match error analysis** — once the live bridge runs a `human`-tier
-   policy end to end, log the states where sim-predicted and observed
-   outcomes diverge. That measurement should drive the next round of this
-   list instead of intuition; every item above was prioritised by argument,
-   not by data.
+1. **Real-match error analysis.** Once live play runs a `human`-tier policy end to end, log where
+   the simulator expected something else than what happened. That should decide the next round of
+   this list.
+2. **A newer card table.** The numbers here are those of a public table that is older than
+   today's game.
+3. **Flight time of shots**, then the simplified abilities, as far as matches show that they
+   matter.
 
-Tests: `tests/test_mechanics.py`, `tests/test_spawners.py`.
+Tests: `tests/test_levels.py`, `test_sync_card_stats.py`, `test_heroes_evolutions.py` (numbers),
+`test_targeting.py`, `test_collision.py`, `test_timing.py`, `test_mechanics.py`, `test_hits.py`
+(troops), `test_spells.py`, `test_spell_effects.py`, `test_formation.py` (spells),
+`test_spawners.py`, `test_win_conditions.py`.

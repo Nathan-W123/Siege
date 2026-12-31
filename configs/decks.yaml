@@ -13,7 +13,7 @@ control: [knight_evo, archers, musketeer, valkyrie, fireball, zap, cannon, arche
 siege: [tesla_evo, cannon, fireball, arrows, archers, musketeer, knight, mighty_miner]
 beatdown: [giant, mini_pekka, musketeer, valkyrie, minions, fireball, skeletons_evo, skeleton_king]
 
-# Well-known kinds of decks around the 40 cards that the ladder list
+# Well-known kinds of decks around the 45 cards that the ladder list
 # (configs/ladder_decks.yaml) does not have. They are written from memory, not taken
 # from a list of current matches: opponents that play these cards, no advice.
 log_bait: [goblin_barrel, princess, knight, goblin_gang, ice_spirit, inferno_tower, rocket, log]
