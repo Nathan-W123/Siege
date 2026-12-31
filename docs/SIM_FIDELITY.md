@@ -407,7 +407,10 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - The simulator lets a card be placed on top of a tower or building. Live play does not, as the
   real game refuses the tap.
 - A unit that a card brings has the level that its own name has in the level file
-  (`configs/card_levels.yaml`), not the level of the card that brings it.
+  (`configs/card_levels.yaml`), not the level of the card that brings it. A level given for a card
+  counts for its evolution, not for its hero.
+- At level 1, where training runs, 4% of all pairs of cards and towers need one hit fewer than at
+  level 11, mostly where it takes five or more.
 - Units turn at once, and Clone's copies wait for the normal second before they act.
 
 **Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines, Void and
