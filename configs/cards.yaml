@@ -1536,6 +1536,8 @@ heal_spirit:
   count: 1
   splash_radius: 1.5
   one_shot: true
+  heal_hit: 189
+  heal_radius: 2.5
   load_time: 0.1
   radius: 0.4
 
@@ -1556,6 +1558,12 @@ battle_healer:
   count: 1
   splash_radius: 0.0
   load_time: 1.2
+  heal_hit: 48   # with each hit, for all around her
+  heal_radius: 4.0
+  heal_self: 16   # a second, when she rests
+  heal_after: 5.0
+  land_heal: 95
+  land_radius: 2.5
   jumps_river: true
 
 skeleton_dragons:

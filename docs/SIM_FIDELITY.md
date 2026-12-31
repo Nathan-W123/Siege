@@ -239,8 +239,12 @@ Amounts are those of the card's first level.
 | Firecracker | 90 in a circle of 1.5 | five sparks of 25 that fly on from her target (`sparks`); each shot throws her 1.5 tiles back |
 | Sparky | stood still | thrown 0.75 tiles back |
 | Electro Giant | only hit buildings | also strikes back at every unit and tower that hits him from less than 2 tiles away: 120, to towers 80, and a stun of 0.5 s (`reflect_*`). Spells, blasts and landings are no attacks |
+| Battle Healer | healed nobody | each hit gives 48 to all own troops within 4 tiles, herself too (`heal_*`). When nobody has been in her reach for 5 s, and from her start on, she gets 16 a second |
+| Heal Spirit | healed nobody | gives 189 to all own troops within 2.5 tiles of whom it hits |
 
-Four cards also do something where they are played, long before they can act (`land_*`):
+Nobody is healed beyond the health that he came with (a Clone's copy never), and no building is.
+
+Five cards also do something where they are played, long before they can act (`land_*`):
 
 | Card | To enemies within | Damage | Besides |
 |---|---|---|---|
@@ -248,6 +252,7 @@ Four cards also do something where they are played, long before they can act (`l
 | Ice Wizard | 3.0 tiles | 69, none to towers | his slow for 1 s |
 | Mega Knight | 2.2 tiles, on the ground, 0.3 s later | 355, towers too | 1 tile back |
 | Goblin Drill | 2.0 tiles, on the ground | 51, 30% of it to towers | 1 tile back |
+| Battle Healer | 2.5 tiles, own troops instead | | gives them 95 |
 
 *Why it matters:* a Miner brought a tower down four times too fast, and an Inferno Tower needed
 12 s for a Golem instead of 6.5. Placing decides what these cards are worth: a Magic Archer in
@@ -401,8 +406,9 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 
 - The Phoenix leaves no egg and the Cannon Cart no cannon. Mother Witch and Goblin Curse turn
   nobody into a pig or a goblin. The Skeleton King collects no souls. The Suspicious Bush hides
-  nobody. The Heal Spirit does not heal. The Mega Knight does not jump. The Electro Dragon has a
-  circle instead of a chain. Rascals are three equal units.
+  nobody. The Mega Knight does not jump. The Monk's third blow is like his others: in the game it
+  does 420 instead of 140 and throws whom it hits 1.8 tiles back, heavy ones too. The Electro
+  Dragon has a circle instead of a chain. Rascals are three equal units.
 - An evolution differs from its card only in numbers: no Knight's shield, no Hunter's net, no
   Skeletons that multiply. Abilities of champions and heroes are estimates.
 - Which copy of a card is the evolved one (every third or so) is not counted: a deck holds
@@ -426,7 +432,8 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   counts for its evolution, not for its hero.
 - At level 1, where training runs, 4% of all pairs of cards and towers need one hit fewer than at
   level 11, mostly where it takes five or more.
-- Units turn at once, and Clone's copies wait for the normal second before they act.
+- Units turn at once, and Clone's copies wait for the normal second before they act. Healing
+  comes at once, in the game over a second.
 
 **Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines, Void and
 Ronin are not in the table and keep their estimates, on the scale of a Common. So do Little

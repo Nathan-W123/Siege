@@ -198,7 +198,7 @@ def attack_scale(unit: "Unit") -> float:
 
 def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
            engine: "BattleEngine") -> None:
-    """What a hit does besides its damage, to everything it touched and to `unit`."""
+    """What a hit does besides its damage, to everything it touched and to those around."""
     stats, now = unit.stats, engine.time
     if stats.hit_stun > 0:
         for body in hit:
@@ -209,6 +209,9 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
     if stats.push_back > 0:
         for body in hit:
             push_back(engine, body, unit.x, unit.y, stats.push_back, stats.push_all)
+    if stats.heal_hit > 0:
+        middle = target if stats.one_shot else unit         # a spirit flies to its target
+        heal(engine, unit.side, middle.x, middle.y, stats.heal_radius, stats.heal_hit)
     if stats.lane_return > 0:
         way = combat.way_to(unit, target)
         unit.rooted_until = now + stats.lane_return
@@ -225,6 +228,15 @@ def on_attack(unit: "Unit") -> None:
     """A charge or a dash is spent by connecting; the ramp is not."""
     if unit.charged or unit.dashing:
         break_charge(unit)
+
+
+def heal(engine: "BattleEngine", side: Side, x: float, y: float, radius: float,
+         amount: float) -> None:
+    """Health for the troops of `side` around (x, y), but never more than they came with.
+    In the game it takes a second; here it comes at once."""
+    for unit in engine.units_of(side):
+        if not unit.is_building and dist(x, y, unit.x, unit.y) <= radius + unit.radius:
+            unit.hp = min(unit.hp + amount, unit.max_hp)
 
 
 def strike_back(attacker: Unit | Tower, hit: list[Unit | Tower], engine: "BattleEngine",
@@ -247,8 +259,8 @@ def strike_back(attacker: Unit | Tower, hit: list[Unit | Tower], engine: "Battle
 
 def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine",
                  events: list[dict]) -> bool:
-    """What a beam, a rider and a hook do in every tick, for the cards that have one
-    (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
+    """What a beam, a rider, a hook and a rest do in every tick, for the cards that have
+    one (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
     stats, dt = unit.stats, engine.arena.dt
     if stats.ramp_stages:
         # The time of a beam is that of its hits, so a slow holds it back too.
@@ -256,6 +268,11 @@ def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngin
         advance_ramp(unit, unit.target_id if burns else None, dt * hit_pace(unit, engine.time))
     if stats.rider_damage > 0:
         _tick_rider(unit, engine, dt, events)
+    if stats.heal_self > 0:
+        if unit_keeps_lock(unit, target):
+            unit.heals_at = engine.time + stats.heal_after
+        elif engine.time >= unit.heals_at - TIME_EPS:
+            unit.hp = min(unit.hp + stats.heal_self * dt, unit.max_hp)
     return stats.hook_range > 0 and _tick_hook(unit, target, engine, dt)
 
 
@@ -355,6 +372,9 @@ def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
         enemies = combat.exposed(blow.unit, engine.units, engine.towers)
         if blow.way is not None:
             combat.fly(stats, blow.x, blow.y, blow.way, blow.way, blow.damage, enemies, events)
+            continue
+        if stats.land_heal > 0:
+            heal(engine, blow.unit.side, blow.x, blow.y, stats.land_radius, stats.land_heal)
             continue
         for body in enemies:
             if dist(blow.x, blow.y, body.x, body.y) <= stats.land_radius + body.radius:

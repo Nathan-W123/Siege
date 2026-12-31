@@ -267,6 +267,8 @@ class BattleEngine:
                 deployed_at=ready - card.deploy_time,
                 hides_at=ready + card.hides_after,
             )
+            if hp_override is not None:
+                u.max_hp = hp_override
             self.units.append(u)
             self._by_id[u.id] = u
             spawned.append(u)

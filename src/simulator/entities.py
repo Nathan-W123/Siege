@@ -34,6 +34,7 @@ class Unit:
     way_left: float = 0.0         # tiles until its target is in reach
     expires_at: float = 0.0       # sim time at which its time is up; 0 = never
     radius: float = field(init=False)   # of its body
+    max_hp: float = field(init=False)   # nobody heals it beyond this
     ability_charge: float = 0.0   # 0–1 progress toward next hero ability
     damage_multiplier: float = 1.0
     buff_until: float = 0.0       # sim time when the damage buff expires
@@ -57,12 +58,14 @@ class Unit:
     rooted_until: float = 0.0     # sim time until which its own attack keeps it in place
     hook: Hook | None = None      # Fisherman
     rider_cooldown: float = 0.0   # Ram Rider
+    heals_at: float = 0.0         # Battle Healer: sim time from which she heals herself
     next_wave: float | None = None  # spawners: seconds to the next wave; None = not begun
     hides_at: float = 0.0         # Royal Ghost, Tesla: sim time after which it is hidden
     hidden: bool = False          # nobody can aim at it; whether splash hurts it: `underground`
 
     def __post_init__(self) -> None:
         self.radius = self.stats.radius
+        self.max_hp = self.stats.hp
 
     @property
     def is_building(self) -> bool:

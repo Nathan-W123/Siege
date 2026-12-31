@@ -11,7 +11,7 @@ import pytest
 
 from src.simulator import mechanics, targeting
 from src.simulator.cards import load_cards
-from src.simulator.constants import Side
+from src.simulator.constants import CardType, Side
 from src.simulator.targeting import dist
 from tests.conftest import dummy_stats, force_hand, make_engine, scaled_tables, spawn_unit
 
@@ -281,6 +281,80 @@ def test_what_an_electro_giant_does_not_strike_back_at(cards, arena):
     before = lost(giant)
     until(engine, lambda: lost(giant) > before, 1.0)
     assert lost(bandit) == 0.0 and not engine._is_frozen(bandit)
+
+
+# ----------------------------------------------------------------- healing
+
+
+def patient(engine, side, x, y, missing=300.0, **stats):
+    """A hurt troop of `side`; `lost` says what it still lacks."""
+    return spawn_unit(engine, dummy_stats(hp=1000.0, **stats), side, *spot(engine, side, x, y),
+                      hp=1000.0 - missing)
+
+
+@BOTH_SIDES
+def test_a_battle_healer_heals_all_around_her_with_each_hit(cards, arena, side):
+    """Not beyond their full health, no building and no enemy."""
+    engine = quiet(cards, arena)
+    foe = bag(engine, side, *spot(engine, side, 9.0, 11.0))
+    healer = spawn_unit(engine, cards["battle_healer"], side, *spot(engine, side, 9.0, 9.0),
+                        hp=400.0)
+    near, far = (patient(engine, side, x, 9.0) for x in (13.49, 4.49))
+    flyer = patient(engine, side, 9.0, 6.0, flying=True)
+    scratched = patient(engine, side, 9.0, 7.0, missing=10.0)
+    building = patient(engine, side, 7.0, 7.0, type=CardType.BUILDING, lifetime=1e9)
+    strike(engine, healer)
+    amount = cards["battle_healer"].heal_hit
+    assert healer.hp == 400.0 + amount and lost(foe) == cards["battle_healer"].damage
+    assert [lost(u) for u in (near, far, flyer, scratched, building)] == pytest.approx(
+        [300.0 - amount, 300.0, 300.0 - amount, 0.0, 300.0])
+
+
+@BOTH_SIDES
+def test_a_heal_spirit_heals_where_it_lands(cards, arena, side):
+    engine = quiet(cards, arena)
+    foe = bag(engine, side, *spot(engine, side, 9.0, 11.0))
+    spirit = spawn_unit(engine, cards["heal_spirit"], side, *spot(engine, side, 9.0, 8.5))
+    near, far, behind = (patient(engine, side, *at)
+                         for at in ((11.99, 11.0), (5.99, 11.0), (9.0, 7.5)))
+    strike(engine, spirit)
+    assert spirit not in engine.units and lost(foe) == cards["heal_spirit"].damage
+    assert [lost(u) for u in (near, far, behind)] == [
+        300.0 - cards["heal_spirit"].heal_hit, 300.0, 300.0]
+
+
+@BOTH_SIDES
+def test_a_battle_healer_heals_where_she_lands(cards, arena, side):
+    engine = quiet(cards, arena)
+    foe = bag(engine, side, *spot(engine, side, 9.0, 10.0))
+    near, far = (patient(engine, side, x, 8.0) for x in (11.99, 5.99))
+    play(engine, cards, side, "battle_healer", 9.0, 8.0)
+    run(engine, 0.5)
+    assert [lost(u) for u in (near, far, foe)] == [
+        300.0 - cards["battle_healer"].land_heal, 300.0, 0.0]
+
+
+def test_a_battle_healer_at_rest_heals_herself(cards, arena):
+    engine, stats = quiet(cards, arena), cards["battle_healer"]
+    healer = spawn_unit(engine, stats, Side.BOTTOM, 9.0, 5.0, hp=400.0)
+    run(engine, 1.0)
+    rested = 400.0 + stats.heal_self
+    assert healer.hp == pytest.approx(rested)
+    foe = bag(engine, Side.BOTTOM, 9.0, healer.y + 2.0)
+    until(engine, lambda: lost(foe) > 0, 3.0)
+    foe.hp, before = 0.0, healer.hp
+    assert before == pytest.approx(rested + stats.heal_hit), "not while she fights"
+    assert until(engine, lambda: healer.hp > before, 6.0) == pytest.approx(5.0)
+    healer.hp = healer.stats.hp - 1.0
+    run(engine, 1.0)
+    assert lost(healer) == 0.0
+
+
+def test_nobody_heals_a_clone(cards, arena):
+    engine = quiet(cards, arena)
+    clone, = engine.spawn_units(cards["knight"], Side.BOTTOM, 9.0, 8.0, 1, hp_override=1.0)
+    mechanics.heal(engine, Side.BOTTOM, 9.0, 8.0, 2.0, 100.0)
+    assert clone.hp == 1.0
 
 
 # ------------------------------------------------------------------ stages

@@ -20,7 +20,7 @@ CARD_ALIASES: dict[str, str] = {
 UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
 # Fields that hold an amount of health or damage: they grow with a card's level.
-HEALTH_FIELDS = ("hp", "shield")
+HEALTH_FIELDS = ("hp", "shield", "heal_hit", "heal_self", "land_heal")
 DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "dash_damage", "land_damage",
                  "rider_damage", "reflect_damage", "reflect_tower_damage")
 
@@ -115,13 +115,15 @@ class CardStats:
     min_range: float = 0.0
     # What a card does to the enemies around where it is played, `land_delay` seconds
     # after that: long before it can act itself. It reaches whom the card may attack.
-    # `land_push` is in tiles, like `push_back` below.
+    # `land_push` is in tiles, like `push_back` below. `land_heal` is for the own troops
+    # there instead.
     land_damage: float = 0.0
     land_radius: float = 0.0
     land_delay: float = 0.0
     land_stun: float = 0.0
     land_slow: float = 0.0
     land_push: float = 0.0
+    land_heal: float = 0.0
     land_tower_multiplier: float = 1.0
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
@@ -195,6 +197,10 @@ class CardStats:
     #                 `reflect_radius` tiles away takes `reflect_damage`, a tower
     #                 `reflect_tower_damage`, and either is stunned for
     #                 `reflect_stun` seconds.
+    #   heal_*        Battle Healer, Heal Spirit: each hit gives `heal_hit` health to
+    #                 all own troops within `heal_radius` tiles, of her or of where
+    #                 the spirit lands. She herself gets `heal_self` every second
+    #                 when nobody has been in her reach for `heal_after` seconds.
     slow_walk: float = 0.0
     slow_hits: float = 0.0
     hit_slow: float = 0.0
@@ -211,6 +217,10 @@ class CardStats:
     reflect_tower_damage: float = 0.0
     reflect_radius: float = 0.0
     reflect_stun: float = 0.0
+    heal_hit: float = 0.0
+    heal_radius: float = 0.0
+    heal_self: float = 0.0
+    heal_after: float = 0.0
     push_back: float = 0.0
     push_all: bool = False
     steady: bool = False
@@ -280,8 +290,9 @@ class CardStats:
 
     @cached_property
     def between_hits(self) -> bool:
-        """Whether a beam, a rider or a hook needs a look at this card in every tick."""
-        return bool(self.ramp_stages or self.rider_damage or self.hook_range)
+        """Whether a beam, a rider, a hook or its rest needs a look at this card in every
+        tick."""
+        return bool(self.ramp_stages or self.rider_damage or self.hook_range or self.heal_self)
 
     @cached_property
     def strike(self) -> float:
