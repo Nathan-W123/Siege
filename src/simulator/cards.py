@@ -21,7 +21,7 @@ UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
 # Fields that hold an amount of health or damage: they grow with a card's level.
 HEALTH_FIELDS = ("hp", "shield")
-DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage")
+DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "dash_damage")
 
 
 @dataclass(frozen=True)
@@ -58,9 +58,12 @@ class CardStats:
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
     #   charge_*      Prince/Battle Ram/Dark Prince/Ram Rider, and the
-    #                 Bandit/Royal Ghost dash: move `charge_distance` tiles
+    #                 Royal Ghost: move `charge_distance` tiles
     #                 unimpeded, then hit harder and move faster until the
     #                 charge is spent or broken.
+    #   dash_*        Bandit: a target `dash_from` to `dash_to` tiles away is
+    #                 reached at `dash_speed`, unhurt and over the river, and
+    #                 takes `dash_damage`.
     #   ramp_up_*     Inferno Tower/Dragon: damage grows while locked on one
     #                 target and resets on retarget or stun.
     #   death_*       Lava Hound pups, Golem golemites, Balloon/Giant
@@ -79,6 +82,10 @@ class CardStats:
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 1.6
+    dash_from: float = 0.0
+    dash_to: float = 0.0
+    dash_speed: float = 0.0
+    dash_damage: float = 0.0
     ramp_up_time: float = 0.0
     ramp_up_multiplier: float = 1.0
     death_spawn: str = ""

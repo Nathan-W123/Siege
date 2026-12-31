@@ -40,6 +40,7 @@ class Unit:
     # is the mechanic behind zapping a Sparky or an Inferno Tower.
     charge_progress: float = 0.0  # tiles moved unimpeded toward a target
     charged: bool = False         # charge complete; next hit is the charged one
+    dash_target_id: int | None = None  # whom it dashes to
     ramp_time: float = 0.0        # seconds locked onto `ramp_target_id`
     ramp_target_id: int | None = None
     next_wave: float | None = None  # spawners: seconds to the next wave; None = not begun
@@ -55,6 +56,16 @@ class Unit:
     @property
     def flying(self) -> bool:
         return self.stats.flying
+
+    @property
+    def dashing(self) -> bool:
+        """On its way to the target it dashes to. Nothing hurts it meanwhile."""
+        return self.dash_target_id is not None and self.dash_target_id == self.target_id
+
+    @property
+    def crosses_river(self) -> bool:
+        """Whether it needs no bridge."""
+        return self.stats.flying or self.stats.jumps_river or self.dashing
 
     def can_target(self, flying: bool, is_structure: bool) -> bool:
         t = self.stats.targets

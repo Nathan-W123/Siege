@@ -130,6 +130,51 @@ def test_who_jumps_the_river_needs_no_bridge(cards, arena, name, jumps):
     assert crossed_at and any(on_a_bridge) != jumps and all(on_a_bridge) != jumps
 
 
+# -------------------------------------------------------------------- dash
+
+
+@pytest.mark.parametrize("gap,dashes", [(3.0, False), (3.6, True), (5.9, True)])
+def test_a_bandit_dashes_to_what_is_3_5_to_6_tiles_away(cards, arena, gap, dashes):
+    """For more damage, and nobody can hurt her on the way."""
+    eng = kings_only(make_engine(cards, arena))
+    bandit = spawn_unit(eng, cards["bandit"], Side.BOTTOM, 9.0, 5.0)
+    victim = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 6.0 + gap)
+    eng.tick()
+    damage_unit(bandit, 10.0, [])
+    assert (bandit.hp == bandit.stats.hp) == dashes
+    assert (seconds_to_a_hit(eng, victim) < 1.0) == dashes
+    assert victim.stats.hp - victim.hp == (320.0 if dashes else bandit.stats.damage)
+    bandit.hp = bandit.stats.hp
+    damage_unit(bandit, 10.0, [])
+    assert bandit.hp == bandit.stats.hp - 10.0, "only during the dash"
+
+
+@pytest.mark.parametrize("side", list(Side))
+def test_a_bandit_dashes_over_the_river(cards, arena, side):
+    eng = kings_only(make_engine(cards, arena))
+    mine, theirs = (14.0, 19.0) if side == Side.BOTTOM else (18.0, 13.0)
+    bandit = spawn_unit(eng, cards["bandit"], side, 9.0, mine)
+    victim = spawn_unit(eng, dummy_stats(), side.other, 9.0, theirs)
+    assert seconds_to_a_hit(eng, victim) < 1.0
+    assert bandit.x == 9.0
+
+
+def test_a_dash_ends_with_its_target(cards, arena):
+    eng = kings_only(make_engine(cards, arena))
+    bandit = spawn_unit(eng, cards["bandit"], Side.BOTTOM, 9.0, 5.0)
+    victim = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 11.0)
+    eng.tick()
+    assert bandit.dashing
+    victim.hp = 0.0
+    for _ in range(3):
+        eng.tick()
+        before = bandit.x, bandit.y
+    eng.tick()
+    assert not bandit.dashing
+    step = dist(*before, bandit.x, bandit.y)
+    assert step == pytest.approx(bandit.stats.speed * arena.dt), "at her own pace"
+
+
 # ----------------------------------------------------------------- digging
 
 
