@@ -63,6 +63,7 @@ goblins:
   flying: false
   count: 4
   splash_radius: 0.0
+  summon_radius: 0.7
 
 skeletons:
   type: troop
@@ -77,6 +78,7 @@ skeletons:
   flying: false
   count: 3
   splash_radius: 0.0
+  summon_radius: 0.7
 
 giant:
   type: troop
@@ -325,6 +327,7 @@ wall_breakers:
   count: 2
   splash_radius: 1.5
   one_shot: true
+  summon_radius: 0.75
 
 royal_hogs:
   type: troop
@@ -341,6 +344,8 @@ royal_hogs:
   flying: false
   count: 4
   splash_radius: 0.0
+  summon_radius: 0.001
+  summon_width: 3.5
 
 royal_giant:
   type: troop
@@ -440,6 +445,7 @@ barbarians:
   flying: false
   count: 5
   splash_radius: 0.0
+  summon_radius: 0.7
 
 bomber:
   type: troop
@@ -623,6 +629,7 @@ bats:
   flying: true
   count: 5
   splash_radius: 0.0
+  summon_radius: 0.75
 
 skeleton_army:
   type: troop
@@ -697,6 +704,7 @@ zappies:
   count: 3
   splash_radius: 0.0
   hit_stun: 0.5
+  summon_radius: 1.0
 
 firecracker:
   type: troop
@@ -741,6 +749,7 @@ goblin_gang:
   splash_radius: 0.0
   second_unit: spear_goblins
   second_count: 3
+  summon_radius: 1.0
 
 prince:
   type: troop
@@ -809,6 +818,7 @@ minion_horde:
   flying: true
   count: 6
   splash_radius: 0.0
+  summon_radius: 0.6
 
 dark_prince:
   type: troop
@@ -1158,6 +1168,8 @@ royal_recruits:
   flying: false
   count: 6
   splash_radius: 0.0
+  summon_radius: 0.5
+  summon_width: 14.0
 
 skeleton_barrel:
   type: troop
@@ -1225,6 +1237,7 @@ elite_barbarians:
   flying: false
   count: 2
   splash_radius: 0.0
+  summon_radius: 0.7
 
 guards:
   type: troop
@@ -1239,6 +1252,7 @@ guards:
   flying: false
   count: 3
   splash_radius: 0.0
+  summon_radius: 0.8
 
 rascals:
   type: troop
@@ -1312,6 +1326,7 @@ skeleton_dragons:
   flying: true
   count: 2
   splash_radius: 0.8
+  summon_radius: 1.5
 
 flying_machine:
   type: troop
@@ -1340,6 +1355,7 @@ three_musketeers:
   flying: false
   count: 3
   splash_radius: 0.0
+  summon_radius: 0.8
 
 suspicious_bush:
   type: troop

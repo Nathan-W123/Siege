@@ -40,10 +40,11 @@ from typing import TYPE_CHECKING
 
 from src.simulator import combat, movement
 from src.simulator.constants import TIME_EPS, Side
-from src.simulator.entities import Tower, Unit
+from src.simulator.entities import UNIT_RADIUS, Tower, Unit
 from src.simulator.targeting import dist
 
 if TYPE_CHECKING:
+    from src.simulator.cards import CardStats
     from src.simulator.engine import BattleEngine
     from src.simulator.entities import PendingSpell
 
@@ -225,11 +226,44 @@ def _ahead(side: Side) -> float:
     return 1.0 if side == Side.BOTTOM else -1.0
 
 
-def _around(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
-    """`count` places on a circle: the first one ahead, but a pair left and right."""
-    turn = math.pi / 2 if count == 2 else 0.0
+def _around(count: int, radius: float, side: Side,
+            turn: float = 0.0) -> list[tuple[float, float]]:
+    """`count` places on a circle: the first one ahead, or `turn` from there, but a
+    pair left and right."""
+    turn = math.pi / 2 if count == 2 else turn
     angles = [turn + 2 * math.pi * k / count for k in range(count)]
     return [(radius * math.sin(a), _ahead(side) * radius * math.cos(a)) for a in angles]
+
+
+def ring(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
+    """Room for `count` units of this `radius`: up to seven stand around the middle,
+    the seventh in it. More of them fill the ring, and a few of those share a spot
+    until they walk."""
+    if count == 1:
+        return [(0.0, 0.0)]
+    if count > 2:
+        radius *= 0.577 / math.sin(math.radians(90 // count))
+    if count == 7:
+        return [(0.0, 0.0), *_around(6, radius, side)]
+    places = _around(count, radius, side, math.pi / 4 if count == 4 else 0.0)
+    if count < 7:
+        return places
+    return [(dx * (3 * k % 7) / 6, dy * (3 * k % 7) / 6) for k, (dx, dy) in enumerate(places)]
+
+
+def formation(card: CardStats, count: int, side: Side) -> list[tuple[float, float]]:
+    """Where `count` units of `card` stand around the point where it is played: in a
+    line across the board if it has a `summon_width`, otherwise in a ring."""
+    radius = card.summon_radius or UNIT_RADIUS
+    if card.summon_width > 0 and count > 1:
+        step = card.summon_width / (count - 1)
+        return [(k * step - card.summon_width / 2, _ahead(side) * radius * (k % 2 - 0.5))
+                for k in range(count)]
+    if card.second_unit:                # Goblin Gang: these are the front of the ring
+        radius *= 0.577 / math.sin(math.radians(90 // count))
+        both = _around(2 * count, radius, side)
+        return both[-(count // 2):] + both[:count - count // 2]
+    return ring(count, radius, side)
 
 
 def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[dict]) -> None:

@@ -209,6 +209,7 @@ hero_goblins:
   ability_charge: 20.0
   ability_spawn: goblins
   ability_spawn_count: 3
+  summon_radius: 0.7
 
 hero_musketeer:
   type: troop

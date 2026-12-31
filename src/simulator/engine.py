@@ -20,15 +20,8 @@ from src.simulator import (
 )
 from src.simulator.cards import ArenaConfig, CardStats, load_cards
 from src.simulator.constants import POCKET_DEPTH, TIME_EPS, CardType, MatchResult, Side
-from src.simulator.entities import PendingSpell, Tower, Unit
+from src.simulator.entities import UNIT_RADIUS, PendingSpell, Tower, Unit
 from src.simulator.player import PlayerState
-
-# Deterministic spawn offsets for swarm deploys, indexed by unit count.
-_SWARM_OFFSETS = {
-    1: [(0.0, 0.0)],
-    2: [(-0.5, 0.0), (0.5, 0.0)],
-    3: [(0.0, 0.5), (-0.5, -0.4), (0.5, -0.4)],
-}
 
 
 class BattleEngine:
@@ -163,9 +156,10 @@ class BattleEngine:
             return events
         spawned = self.spawn_units(card, side, x, y, card.count)
         if card.second_unit:
-            behind = y - 1.0 if side == Side.BOTTOM else y + 1.0
-            spawned += self.spawn_units(self.cards[card.second_unit], side, x, behind,
-                                        card.second_count)
+            # Both kinds stand in one ring, the first one in its front half.
+            behind = [(dx, -dy) for dx, dy in mechanics.formation(card, card.count, side)]
+            spawned += self.spawn_units(self.cards[card.second_unit], side, x, y,
+                                        card.second_count, places=behind)
         for u in spawned:
             events.append({"type": "spawn", "side": side, "card": card.name, "unit_id": u.id})
         return events
@@ -206,15 +200,19 @@ class BattleEngine:
         `ready_in` is the time until they can act, if it is not the card's own
         `deploy_time`."""
         count = count if count is not None else card.count
-        offsets = places or _SWARM_OFFSETS.get(count) or [
-            (float(dx), float(dy)) for dx, dy in self.rng.normal(0, 0.5, (count, 2))
-        ]
+        if places is None and ready_in is not None:
+            places = mechanics.ring(count, UNIT_RADIUS, side)
+        elif places is None:
+            places = mechanics.formation(card, count, side)
+            # A line across the board is moved until all of it fits on.
+            half = card.summon_width / 2
+            x = min(max(x, half), self.arena.width - half)
         spawned: list[Unit] = []
-        for dx, dy in offsets:
+        for dx, dy in places:
             ux = min(max(x + dx, 0.0), self.arena.width - 0.01)
             uy = min(max(y + dy, 0.0), self.arena.height - 0.01)
-            if ready_in is not None and not card.flying:
-                uy = self._ashore(ux, uy)
+            if not card.flying:
+                uy = self._ashore(ux, uy, played_at=y if ready_in is None else None)
             u = Unit(
                 id=self._new_id(),
                 stats=card,
@@ -233,9 +231,14 @@ class BattleEngine:
             spawned.append(u)
         return spawned
 
-    def _ashore(self, x: float, y: float) -> float:
-        """`y`, or the nearer bank if (x, y) is in the water."""
+    def _ashore(self, x: float, y: float, played_at: float | None = None) -> float:
+        """`y`, or the nearer bank if (x, y) is in the water. A card that is played on
+        a bank keeps all its units there."""
         a = self.arena
+        if played_at is not None and played_at < a.river_y_min:
+            return min(y, max(played_at, a.river_y_min - 0.1))
+        if played_at is not None and played_at > a.river_y_max:
+            return max(y, min(played_at, a.river_y_max + 0.1))
         if (not a.river_y_min <= y <= a.river_y_max
                 or any(abs(x - bridge) <= a.bridge_half_width for bridge in a.bridge_xs)):
             return y

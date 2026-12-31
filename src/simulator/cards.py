@@ -39,6 +39,8 @@ class CardStats:
     targets: TargetType = TargetType.GROUND
     flying: bool = False
     count: int = 1                # units spawned per deploy (swarms)
+    summon_radius: float = 0.0    # how far apart they stand (0 = as their size needs)
+    summon_width: float = 0.0     # tiles from the first to the last if in a line
     splash_radius: float = 0.0    # 0 = single target
     lifetime: float = 0.0         # seconds until its time is up; 0 = no limit
     # Seconds after placement before this card can target, move, or attack.
