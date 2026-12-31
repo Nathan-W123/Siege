@@ -205,7 +205,7 @@ def read_cards(base_path: Path = CONFIG_DIR / "cards.yaml") -> dict[str, CardSta
                 name=evo_name,
                 is_evolution=True,
                 evolution_of=base_name,
-                **delta,
+                **(delta or {}),
             )
 
     for alias, canonical in CARD_ALIASES.items():

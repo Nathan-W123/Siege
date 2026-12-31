@@ -39,10 +39,18 @@ def test_a_hero_troop_is_its_card_with_an_ability(cards):
         assert hero == replace(card, name=hero.name, is_hero=True, **ability)
 
 
-def test_evolution_stat_overrides(cards):
-    assert cards["mortar_evo"].hp > cards["mortar"].hp
-    assert cards["skeletons_evo"].count == 4
-    assert cards["wall_breakers_evo"].speed > cards["wall_breakers"].speed
+def test_an_evolution_has_the_numbers_of_its_card_unless_a_source_says_otherwise(cards):
+    """They were not renewed with the cards: an evolved Royal Giant had 1.7 times the health
+    of a Royal Giant, evolved Wall Breakers less than Wall Breakers."""
+    assert cards["knight_evo"].hp == pytest.approx(1.1 * cards["knight"].hp)
+    assert (cards["knight_evo"].hit_speed, cards["mortar_evo"].hit_speed) == (1.1, 4.0)
+    evolutions = [c for c in cards.values() if c.is_evolution]
+    assert len(evolutions) == 40
+    for evo in evolutions:
+        card = cards[evo.evolution_of]
+        assert card.hp <= evo.hp <= 1.1 * card.hp, evo.name
+        assert (evo.damage, evo.spell_damage, evo.speed, evo.count, evo.splash_radius) == \
+               (card.damage, card.spell_damage, card.speed, card.count, card.splash_radius), evo.name
 
 
 def test_deck_validation_one_hero(cards):
@@ -140,5 +148,4 @@ def test_deploy_evolution_uses_evo_stats(cards, arena):
     slot = next(i for i, c in enumerate(player.hand) if c.name == "knight_evo")
     engine.play_card(Side.BOTTOM, slot, 9.0, 8.0)
     unit = next(u for u in engine.units if u.stats.name == "knight_evo")
-    assert unit.stats.hp == cards["knight_evo"].hp
-    assert unit.stats.splash_radius > 0
+    assert unit.hp == cards["knight_evo"].hp > cards["knight"].hp
