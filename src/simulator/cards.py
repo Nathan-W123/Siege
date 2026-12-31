@@ -19,6 +19,10 @@ CARD_ALIASES: dict[str, str] = {
 # Fields that name another card's unit.
 UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
+# Fields that hold an amount of health or damage: they grow with a card's level.
+HEALTH_FIELDS = ("hp",)
+DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage")
+
 
 @dataclass(frozen=True)
 class CardStats:

@@ -32,7 +32,7 @@ a hand-tuned card, or one of the entries with no upstream match — the
 deviation is preserved instead of being silently overwritten by a level
 change. A level selection should never quietly undo a balance decision.
 
-Only `hp`, `damage` and `spell_damage` scale. Hit speed, range, sight range,
+Only amounts of health and damage scale. Hit speed, range, sight range,
 speed and spawn count are level-invariant in the real game.
 """
 from __future__ import annotations
@@ -42,7 +42,14 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Mapping
 
-from src.simulator.cards import ArenaConfig, CardStats, TowerStats
+from src.simulator.cards import (
+    DAMAGE_FIELDS,
+    HEALTH_FIELDS,
+    ArenaConfig,
+    CardStats,
+    TowerStats,
+)
+from src.simulator.constants import CardType
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 REFERENCE_PATH = CONFIG_DIR / "reference_card_stats.json"
@@ -150,21 +157,13 @@ def scale_cards(
             continue
         ref = table.get(name) or table.get(
             name[: -len("_evo")] if name.endswith("_evo") else name) or {}
-        hp_growth = growth(ref.get("hp_per_level"), level)
-        dmg_growth = growth(ref.get("damage_per_level"), level)
-        spell_growth = growth(ref.get("spell_damage_per_level"), level)
-        out[name] = replace(
-            card,
-            hp=round(card.hp * hp_growth) if card.hp else card.hp,
-            damage=round(card.damage * dmg_growth) if card.damage else card.damage,
-            spell_damage=(round(card.spell_damage * spell_growth)
-                          if card.spell_damage else card.spell_damage),
-            # Death damage rides the attack ladder: it is damage the card
-            # deals, so leaving it at level 1 would make Balloon and Giant
-            # Skeleton quietly weaker at every level above 1.
-            death_damage=(round(card.death_damage * dmg_growth)
-                          if card.death_damage else card.death_damage),
-        )
+        healthier = growth(ref.get("hp_per_level"), level)
+        # All damage of a card grows alike, also what it does when it falls.
+        stronger = growth(ref.get("spell_damage_per_level" if card.type == CardType.SPELL
+                                  else "damage_per_level"), level)
+        grown = {f: healthier for f in HEALTH_FIELDS} | {f: stronger for f in DAMAGE_FIELDS}
+        out[name] = replace(card, **{
+            f: round(getattr(card, f) * by) for f, by in grown.items() if getattr(card, f)})
     return out
 
 
