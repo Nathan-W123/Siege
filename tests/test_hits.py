@@ -103,7 +103,8 @@ def test_splash_counts_from_edge_to_edge_and_spares_its_own_side(cards, arena):
     beyond = bag(engine, Side.BOTTOM, 9.0 - radius - 0.01, 12.0)
     friend = bag(engine, Side.TOP, 9.0, 13.0)
     strike(engine, wizard)
-    assert [lost(b) for b in (aim, touched, beyond, friend)] == [133.0, 133.0, 0.0, 0.0]
+    damage = cards["wizard"].damage
+    assert [lost(b) for b in (aim, touched, beyond, friend)] == [damage, damage, 0.0, 0.0]
 
 
 def test_the_blast_of_wall_breakers_takes_the_troops_beside_the_building(cards, arena):
@@ -142,14 +143,13 @@ def test_a_lone_target_takes_both_beams(cards, arena):
 # ----------------------------------------------------------------- landing
 
 
-@pytest.mark.parametrize("name, damage, radius, air, tower_share, delay", [
-    ("electro_wizard", 159, 2.5, True, 0.0, 0.0),
-    ("ice_wizard", 69, 3.0, True, 0.0, 0.0),
-    ("mega_knight", 355, 2.2, False, 1.0, 0.3),
-    ("goblin_drill", 51, 2.0, False, 0.3, 0.0),
+@pytest.mark.parametrize("name, radius, air, tower_share, delay", [
+    ("electro_wizard", 2.5, True, 0.0, 0.0),
+    ("ice_wizard", 3.0, True, 0.0, 0.0),
+    ("mega_knight", 2.2, False, 1.0, 0.3),
+    ("goblin_drill", 2.0, False, 0.3, 0.0),
 ])
-def test_what_a_card_does_where_it_lands(cards, arena, name, damage, radius, air,
-                                         tower_share, delay):
+def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_share, delay):
     engine = make_engine(cards, arena)
     tower = next(t for t in engine.towers if t.side == Side.BOTTOM and t.kind == "princess_left")
     tower.side = Side.TOP                       # so that a hostile one stands in our half
@@ -163,6 +163,7 @@ def test_what_a_card_does_where_it_lands(cards, arena, name, damage, radius, air
     run(engine, delay)
     assert lost(near) == 0.0
     engine.tick()
+    damage = cards[name].land_damage
     assert [lost(near), lost(far), lost(flyer)] == [damage, 0.0, damage if air else 0.0]
     assert lost(tower) == pytest.approx(damage * tower_share)
     run(engine, 0.5)
@@ -198,9 +199,9 @@ def beam(engine, attacker, victim, seconds):
 
 
 @pytest.mark.parametrize("name, stages, each", [
-    ("inferno_tower", (20, 75, 400), 2.0),
-    ("inferno_dragon", (30, 100, 350), 2.0),
-    ("mighty_miner", (40, 200, 400), 2.25),
+    ("inferno_tower", (1, 3.75, 20), 2.0),
+    ("inferno_dragon", (1, 100 / 30, 350 / 30), 2.0),
+    ("mighty_miner", (1, 5, 10), 2.25),
 ])
 def test_a_beam_grows_in_three_stages(cards, arena, name, stages, each):
     engine = quiet(cards, arena)
@@ -210,7 +211,8 @@ def test_a_beam_grows_in_three_stages(cards, arena, name, stages, each):
     hits = beam(engine, attacker, victim, 7.0)
     assert len(hits) > 14, "a hit every 0.4 s"
     for when, damage in hits:
-        assert damage == pytest.approx(stages[min(int(when / each + 1e-6), 2)], abs=0.02)
+        stage = stages[min(int(when / each + 1e-6), 2)]
+        assert damage == pytest.approx(stage * cards[name].damage, rel=1e-3)
 
 
 def test_the_beam_starts_again_with_a_new_target_a_stun_and_on_the_way(cards, arena):
@@ -325,21 +327,22 @@ def test_each_pellet_ends_at_the_first_body(cards, arena):
     hunter = spawn_unit(engine, cards["hunter"], Side.BOTTOM, 9.0, 8.0)
     front = bag(engine, Side.BOTTOM, 9.0, 9.5)
     behind = bag(engine, Side.BOTTOM, 9.0, 10.6)
+    pellet = cards["hunter"].damage
     strike(engine, hunter)
-    assert (lost(front), lost(behind)) == (10 * 53.0, 0.0)
+    assert (lost(front), lost(behind)) == (10 * pellet, 0.0)
 
     # Two of them fell him, and the others fly on: all but the outermost hit.
-    front.hp = 100.0
+    front.hp = 1.5 * pellet
     strike(engine, hunter)
     assert front.hp <= 0
-    assert lost(behind) == 7 * 53.0
+    assert lost(behind) == 7 * pellet
 
 
 def test_a_hunters_fan_catches_a_crowd(cards, arena):
     engine = quiet(cards, arena)
     crowd = [bag(engine, Side.BOTTOM, 9.0 + dx, 11.0) for dx in (-1.2, 0.0, 1.2)]
     strike(engine, spawn_unit(engine, cards["hunter"], Side.BOTTOM, 9.0, 8.0))
-    assert all(lost(b) >= 53.0 for b in crowd)
+    assert all(lost(b) >= cards["hunter"].damage for b in crowd)
 
 
 @BOTH_SIDES
@@ -412,7 +415,8 @@ def test_a_valkyrie_hits_what_stands_behind_her(cards, arena):
     target, behind = bag(engine, Side.BOTTOM, 9.0, 11.2), bag(engine, Side.BOTTOM, 9.0, 7.6)
     beyond = bag(engine, Side.BOTTOM, 9.0, 12.6)    # within 2 tiles of the target only
     strike(engine, valkyrie)
-    assert [lost(b) for b in (target, behind, beyond)] == [126.0, 126.0, 0.0]
+    damage = cards["valkyrie"].damage
+    assert [lost(b) for b in (target, behind, beyond)] == [damage, damage, 0.0]
 
 
 @BOTH_SIDES
