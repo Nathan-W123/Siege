@@ -9,10 +9,11 @@ from PIL import Image, ImageDraw
 from src.live.homography import Homography
 from src.live.learned.cardnet import (CROP, CardNamer, CardNet, cut, load_cardnet,
                                       save_cardnet)
+from src.live.learned.draw import annotate
 from src.live.learned.frame import (FRAME_H, FRAME_W, frame_to_tile, rectify,
                                     tile_to_frame)
 from src.live.learned.names import card_for_class, is_unit
-from src.live.learned.reader import ArenaReader
+from src.live.learned.reader import ArenaReader, ArenaReading
 from src.live.learned.unitnet import (KIND_BAR, KIND_TOWER_BAR, KIND_UNIT, NET_H,
                                       NET_W, STRIDE, Found, UnitNet, decode,
                                       load_unitnet, save_unitnet, suppress, to_input)
@@ -49,6 +50,18 @@ def test_a_capture_in_perspective_becomes_the_flat_view():
         ys, xs = np.nonzero(red[int(y) - 15:int(y) + 15, int(x) - 15:int(x) + 15])
         assert len(xs), f"no mark near tile {tile}"
         assert abs(xs.mean() - 15) < 2 and abs(ys.mean() - 15) < 2
+
+
+def test_the_picture_for_checking_shows_where_the_river_must_be(arena):
+    """By the grid alone, a calibration that is a whole row off looks right."""
+    floor = Image.new("RGB", (FRAME_W, FRAME_H), (90, 140, 90))
+    picture = np.asarray(annotate(ArenaReading(units=[], towers={}, frame=floor)))
+
+    def bright(row):
+        x, y = map(round, tile_to_frame(4.5, row))
+        return (picture[y - 1:y + 2, x, :2] > 200).all(axis=1).any()
+
+    assert [row for row in range(1, 32) if bright(row)] == [arena.river_y_min, arena.river_y_max]
 
 
 # ----------------------------------------------------------------- detector

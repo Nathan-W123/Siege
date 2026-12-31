@@ -227,9 +227,13 @@ def test_saving_again_replaces_only_the_same_art(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == names
 
 
-def test_a_broken_file_is_no_picture_and_in_nobodys_way(tmp_path):
+@pytest.mark.parametrize("broken", [
+    lambda png: png[:3000],                         # the saving was cut short
+    lambda png: png[:36] + b"!" + png[37:],         # one wrong byte: another kind of error
+])
+def test_a_broken_file_is_no_picture_and_in_nobodys_way(tmp_path, broken):
     file, = save_named(FOUR[:1], ["knight"], tmp_path)
-    file.write_bytes(file.read_bytes()[:3000])      # the saving was cut short
+    file.write_bytes(broken(file.read_bytes()))
     with pytest.raises(ValueError, match="knight"):
         HandReader.load(tmp_path, ["knight"])
     save_named(FOUR[:1], ["knight"], tmp_path)
@@ -302,7 +306,8 @@ def test_an_elixir_just_gained_counts_at_once():
     assert 4.0 <= read_elixir(_bar(4.0, magenta=3.1), BAR) < 4.05
 
 
-@pytest.mark.parametrize("off", [(-8, 0), (8, 0), (0, -6), (0, 6), (5, 4), (-5, -4)])
+@pytest.mark.parametrize("off", [(-8, 0), (8, 0), (0, -6), (0, 6), (5, 4), (-5, -4),
+                                 (-13, 0), (13, 0)])            # a third of an elixir
 def test_the_number_holds_when_the_bar_is_calibrated_a_little_off(off):
     moved = Rect(BAR.x + off[0], BAR.y + off[1], BAR.width, BAR.height)
     for elixir in (1.0, 4.0, 6.9, 10.0):

@@ -49,7 +49,11 @@ def diagnose(config: LiveConfig, device: LiveDevice, out_path: Path) -> None:
         reading = hand_reader.read(image, _card_slots(config, image))
         shown = ", ".join("(empty)" if c == "" else c or "?" for c in reading.cards)
         print(f"hand: {shown}; next: {reading.next_card or '?'}")
-    arena_reader, homography = _arena_reader(config, print), config.homography()
+    arena_reader, homography = _arena_reader(config, print), None
+    try:
+        homography = config.homography()
+    except ValueError as error:     # too few anchors, or some that contradict each other
+        print(f"{error}\nRun --calibrate for new homography_anchors.")
     if arena_reader is not None and homography is not None:
         _diagnose_arena(arena_reader, image, homography.scaled_to(config.reference_size, image.size),
                         out_path.with_stem(out_path.stem + "_arena"))
@@ -129,6 +133,9 @@ def enroll_hand(config: LiveConfig, device: LiveDevice, ask=input) -> None:
           "the match ends, or on Ctrl+C once all eight cards have been in your hand. "
           "A card that can evolve must also be seen in its evolved look, so play it "
           "often enough; later, give both pictures the same name.")
+    # The bar in the config may still be that of another window. The slots have to be
+    # right for this command anyway, and they tell where the bar is.
+    config = replace(config, elixir_bar=Rect(*_elixir_bar(config.card_slots)))
     strips, slots = _watch_hand(config, device)
     print(f"Looking for cards in {len(strips)} captures.")
     pictures = collect(strips, slots) if strips else []
@@ -167,7 +174,7 @@ def _watch_hand(config: LiveConfig, device: LiveDevice):
                 image, now = device.screenshot(), time.monotonic()
             except (RuntimeError, OSError) as error:    # minimised for a moment
                 print(f"No capture: {error}")
-                failed += 1
+                failed += last_seen is not None     # the game may be opened only later
                 time.sleep(1.0)
                 continue
             failed = 0

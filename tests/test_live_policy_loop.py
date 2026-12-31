@@ -220,8 +220,9 @@ def test_a_played_slot_is_looked_at_again_before_it_is_used(play, clock):
 # ------------------------------------------------------------ which match
 
 
-def test_a_short_gap_is_the_same_match(play, clock):
-    """A banner can hide the indicator; the clock must go on."""
+@pytest.mark.parametrize("seconds", [2, 9])
+def test_a_short_gap_is_the_same_match(play, clock, seconds):
+    """A banner or a dialog can hide the indicator; the clock must go on."""
     game, driver, log, runner = play(act=False)
     runner.step()
     clock.now += 60.0
@@ -230,9 +231,9 @@ def test_a_short_gap_is_the_same_match(play, clock):
     clock.now += 2.0
     runner.step()
     game.image = _screen()
-    clock.now += 2.0
+    clock.now += seconds
     runner.step()
-    assert [round(o.match_time) for o in driver.seen] == [0, 60, 64]
+    assert [round(o.match_time) for o in driver.seen] == [0, 60, 62 + seconds]
     assert log.count("Match detected; starting fresh.") == 1
 
 

@@ -12,11 +12,12 @@ from PIL import Image
 
 from src.live.learned.unitnet import (HALF_H, HALF_W, KIND_BAR, KIND_TOWER_BAR, KIND_UNIT,
                                       Found, decode)
-from src.training.vision import find_junk, prepare_cards, score
+from src.training.vision import find_junk, prepare_cards, score, train_cards
 from src.training.vision.find_junk import is_false_alarm
 from src.training.vision.packed import augment, build_targets
 from src.training.vision.prepare import (KIND_BACKGROUND, KIND_IGNORE, SIDE_OURS, SIDE_THEIRS,
-                                         SIDE_UNKNOWN, _bundle_frame, bundle_items, track_side)
+                                         SIDE_UNKNOWN, _bundle_frame, bundle_items, pack,
+                                         track_side)
 from src.training.vision.prepare_cards import frames_2026, pack_frames
 from src.training.vision.score import match
 from src.training.vision.train_cards import Crops, Sampler
@@ -142,7 +143,33 @@ def test_a_unit_that_was_tracked_twice_is_labelled_once(bundle):
     assert [r[6] for r in rows if r[0] == KIND_IGNORE] == ["outlined"]
 
 
+def test_a_name_is_only_a_guess_where_the_box_has_another_size(bundle):
+    """A person named the picture in the other frame. Since then the machine may have
+    gone on with the unit next to it."""
+    judged, other = (100, 100, 140, 150), dict(frames=("m/1.jpg", "m/0.jpg"), best=1)
+    walked, taller, narrower = (200, 300, 244, 346), (300, 300, 340, 400), (400, 300, 428, 350)
+    unnamed = (200, 500, 280, 600)
+    rows = bundle([_track(1, (10, 10, 50, 50)),
+                   _track(2, walked, judged, **other),
+                   _track(3, taller, judged, **other),
+                   _track(4, narrower, judged, **other),
+                   _track(5, unnamed, judged, **other)],
+                  {"2": "giant", "3": "giant", "4": "giant"})
+    assert {tuple(r[2:6]): r[6] for r in rows if r[0] == KIND_UNIT} == {
+        walked: "giant", taller: "~giant", narrower: "~giant", unnamed: "~knight"}
+
+
 # ------------------------------------------------------------ crops of units
+
+
+def test_footage_that_is_all_in_one_part_is_enough(bundle, tmp_path):
+    """`prepare` writes no files for the other part then."""
+    bundle([_track(1, (10, 10, 50, 50)), _track(2, (100, 100, 140, 140))], {"2": "giant"})
+    pack(bundle_items(tmp_path), _bundle_frame, tmp_path / "units", "y2026", False, jobs=1)
+    (_, video, _, rows), = frames_2026(tmp_path / "units")
+    assert video == "some_video" and [name for name, _, _ in rows] == ["giant"]
+    with pytest.raises(FileNotFoundError, match="elsewhere"):
+        frames_2026(tmp_path / "elsewhere")
 
 
 def test_named_units_are_cut_out_of_the_2026_frames(tmp_path, monkeypatch):
@@ -188,6 +215,45 @@ def test_a_unit_is_as_rare_as_its_own_source_has_it():
     assert shown["goblin"] == pytest.approx(10 / 12)        # square roots of 100 and 4
     assert shown["skeleton"] == pytest.approx(2 / 12)
     assert shown["merge"] == 0                              # the network has no such class
+
+
+@pytest.fixture
+def shares(tmp_path, monkeypatch):
+    """How much of a batch `train_cards` takes from each source, given which of them
+    there are and what is on the command line. It stops before it trains."""
+    class Ready(Exception):
+        pass
+
+    def sampler(sets, classes, shares, seed):
+        raise Ready({str(s.videos[0]): share for s, share in zip(sets, shares)})
+
+    def of(sources, *flags):
+        for source in sources:
+            prepare_cards._save(tmp_path, f"{source}_train", [np.zeros((112, 112, 3), np.uint8)],
+                                ["knight"], [SIDE_OURS], [source])
+        monkeypatch.setattr(train_cards, "Sampler", sampler)
+        monkeypatch.setattr("sys.argv", ["train_cards", "--data", str(tmp_path), "--out",
+                                         str(tmp_path / "net.pt"), *flags])
+        with pytest.raises(Ready) as ready:
+            train_cards.main()
+        return pytest.approx(ready.value.args[0])
+
+    return of
+
+
+def test_the_2021_crops_get_what_the_other_sources_leave(shares):
+    every = ("y2026", "frames", "katacr", "junk")
+    assert shares(every) == {"y2026": 0.45, "frames": 0.2, "katacr": 0.35}
+    assert shares(every, "--share-junk", "0.1") == {
+        "y2026": 0.45, "frames": 0.2, "katacr": 0.25, "junk": 0.1}
+
+
+def test_shares_that_leave_nothing_for_the_2021_crops_are_refused(shares):
+    flags = ("--share-2026", "0.7", "--share-junk", "0.1")      # and 0.2 for the 2026 frames
+    without = shares(("y2026", "frames", "junk"), *flags)
+    assert without == {"y2026": 0.7, "frames": 0.2, "junk": 0.1}
+    with pytest.raises(SystemExit, match="add up to 1.00"):
+        shares(("katacr",), *flags)
 
 
 # ------------------------------------------------------------------ scoring

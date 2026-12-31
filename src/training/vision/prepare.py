@@ -45,6 +45,9 @@ SIDE_OURS, SIDE_THEIRS, SIDE_UNKNOWN = 0, 1, -1
 # A tracked box nobody named is trusted as a unit only above this confidence of
 # the set's own classifier: below it, a fifth to a third turned out to be junk.
 MIN_GUESS_CONFIDENCE = 0.35
+# A person named one picture of a track. Where the box was more than this many times
+# larger or smaller than in that one, one name in ten was wrong; elsewhere one in 150.
+SAME_SIZE = 1.25
 MIN_WALK_PX = 45.0            # vertical travel that settles a unit's side
 OUTLINE_PX = 5                # half-size width of the drawn yellow outline
 SAME_UNIT = 0.5               # boxes that overlap this much (IoU) are one unit
@@ -205,6 +208,11 @@ def _bundle_frame(args):
     return _jpeg(Image.fromarray(picture)), rows
 
 
+def _same_size(a, b) -> bool:
+    sides = [(a[i + 2] - a[i], b[i + 2] - b[i]) for i in (0, 1)]
+    return all(max(side) <= SAME_SIZE * min(side) for side in sides)
+
+
 def bundle_items(root: Path):
     for folder in sorted(p for p in root.iterdir() if (p / "tracks.json").exists()):
         split = "val" if video_is_held_out(folder.name) else "train"
@@ -217,7 +225,12 @@ def bundle_items(root: Path):
                 if (kind == KIND_BACKGROUND
                         and _overlap(b["xyxy"], best["xyxy"]) < SAME_SPOT):
                     continue
-                by_frame[b["path"]].append((kind, side, *b["xyxy"], name))
+                # Units do move. For them another size is the warning, and the name
+                # is only a guess again.
+                called = name
+                if not name.startswith("~") and not _same_size(b["xyxy"], best["xyxy"]):
+                    called = "~" + name
+                by_frame[b["path"]].append((kind, side, *b["xyxy"], called))
             preview = folder / "ctx" / f"{t['id']}.jpg"
             if preview.exists():
                 previews[best["path"]].append((preview, tuple(best["xyxy"])))

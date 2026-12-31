@@ -294,6 +294,13 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--port", type=int, default=29518)
     args = ap.parse_args()
+    # The crops of 2021 to 2024 get what the others leave. With nothing left they would
+    # be missing without a word.
+    taken = args.share_2026 + args.share_frames + args.share_junk
+    if round(taken, 6) >= 1 and (Path(args.data) / "katacr_train.npz").exists():
+        raise SystemExit("--share-2026, --share-frames and --share-junk add up to "
+                         f"{taken:.2f}. Keep them below 1: the rest is for the crops "
+                         "of 2021 to 2024.")
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     if args.procs > 1:
         torch.multiprocessing.spawn(run, args=(args,), nprocs=args.procs)

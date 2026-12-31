@@ -297,6 +297,7 @@ def one_rollout(cards, arena, monkeypatch, tmp_path):
     """Runs one round of `distill_stage` and gives what it would learn from."""
     from src.agent import distill
     from src.decks.catalog import DeckCatalog
+    from src.simulator.levels import CardLevels
     from src.training.config import load_training_config
     from src.training.curriculum import load_curriculum
 
@@ -320,7 +321,7 @@ def one_rollout(cards, arena, monkeypatch, tmp_path):
             catalog=DeckCatalog(), arena=arena, cards=cards, training_cfg=config,
             ppo_cfg=PPOConfig(n_steps=60), distill_cfg=DistillConfig(),
             run_dir=tmp_path / "runs" / "t", global_step=1000, step_budget=60,
-            n_envs=1, seed=0)
+            n_envs=1, seed=0, card_levels=CardLevels(default=11))
         return seen
 
     return run
@@ -387,3 +388,11 @@ def test_the_opponent_pool_grows_as_often_as_configured(cards, one_rollout, tmp_
     one_rollout(list(cards), league={"snapshot_every": 60}, p_miss=0.1)
     names = sorted(p.name for p in (tmp_path / "checkpoints" / "t" / "pool").iterdir())
     assert names == ["step_0.pt", "step_60.pt"]
+
+
+def test_the_opponents_in_the_pool_say_their_card_levels(cards, one_rollout, tmp_path):
+    from src.agent.selfplay import checkpoint_card_levels
+
+    one_rollout(list(cards))
+    teacher = tmp_path / "checkpoints" / "t" / "pool" / "step_0.pt"
+    assert checkpoint_card_levels(teacher).default == 11

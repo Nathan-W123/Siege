@@ -150,8 +150,12 @@ def pack_frames(source: str, frames: list, out: Path, jobs: int) -> None:
 def frames_2026(packed: Path) -> list:
     """The units of the packed 2026 frames whose name a person gave them; the
     machine's own guesses, marked `~`, are left out."""
+    # Few recordings can all be in one part, and `prepare` writes no file for an empty one.
+    splits = [s for s in ("train", "val") if (packed / f"y2026_{s}.npz").exists()]
+    if not splits:
+        raise FileNotFoundError(f"There are no packed 2026 frames in {packed}.")
     out = []
-    for split in ("train", "val"):
+    for split in splits:
         base = packed / f"y2026_{split}"
         data = PackedFrames(base)
         for i in range(len(data)):

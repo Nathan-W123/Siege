@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from src.live.config import Rect, load_live_config
+from src.live.config import LiveConfig, Rect, load_live_config
 
 
 def _write(tmp_path, body: str):
@@ -89,6 +89,11 @@ def test_shipped_configs_are_valid():
     for path in [Path("configs/live_play.example.yaml"), *([personal] if personal.exists() else [])]:
         cfg = load_live_config(path)
         assert cfg.reference_size[0] > 0
+
+
+def test_the_example_config_waits_as_long_for_a_new_match_as_the_default():
+    example = load_live_config(Path("configs/live_play.example.yaml"))
+    assert example.match_end_seconds == LiveConfig.match_end_seconds == 10.0
 
 
 def test_lists_left_empty_count_as_not_given(tmp_path):

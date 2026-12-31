@@ -76,6 +76,13 @@ def test_what_walks_out_of_a_broken_building_does_not_take_over_its_health():
     assert same.health == 0.6, "a doubtful look at its name does not heal it"
 
 
+def test_one_faint_look_at_another_card_does_not_heal_a_unit():
+    tracker = UnitTracker()
+    tracker.update([_seen(100, 200, cards=GIANT, health=0.4)], 0.0)
+    same, = tracker.update([_seen(100, 200, score=0.2, cards=KNIGHT)], 0.5)
+    assert same.cards.argmax() == 1 and same.health == 0.4 and same.health_read
+
+
 def test_one_clear_look_outweighs_several_doubtful_ones():
     tracker = UnitTracker()
     for i in range(3):

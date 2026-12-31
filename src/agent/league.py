@@ -20,12 +20,15 @@ from src.agent.selfplay import PolicyBot, load_checkpoint, save_checkpoint
 
 
 class CheckpointPool:
-    def __init__(self, root: Path, pool_max: int = 20, anchor_every: int = 500_000):
+    def __init__(self, root: Path, pool_max: int = 20, anchor_every: int = 500_000,
+                 card_levels=None):
         self.root = Path(root)
         self.pool_dir = self.root / "pool"
         self.pool_dir.mkdir(parents=True, exist_ok=True)
         self.ledger_path = self.root / "ledger.json"
         self.pool_max = pool_max
+        # Goes into every file: one that does not say its levels counts as level 1.
+        self.card_levels = card_levels
         self.anchor_every = anchor_every
         self._next_anchor = anchor_every
         self.ledger: dict[str, dict[str, float]] = {}
@@ -44,7 +47,7 @@ class CheckpointPool:
             self._next_anchor += self.anchor_every
         else:
             path = self.pool_dir / f"step_{step}.pt"
-        save_checkpoint(net, card_names, path)
+        save_checkpoint(net, card_names, path, self.card_levels)
         self._prune()
         return path
 

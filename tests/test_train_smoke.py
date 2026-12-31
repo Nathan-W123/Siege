@@ -73,7 +73,8 @@ def test_ppo_rollout_and_update():
 
 def test_every_checkpoint_of_a_run_says_its_card_levels(tmp_path, monkeypatch):
     """Live play takes the levels from the checkpoint, and people stop early:
-    `latest.pt` and `<stage>_final.pt` have to say them too, not just `final.pt`."""
+    `latest.pt`, `<stage>_final.pt` and the opponents a run collects have to say
+    them too, not just `final.pt`."""
     from src.agent import train
     from src.simulator.levels import CardLevels
 
@@ -81,8 +82,9 @@ def test_every_checkpoint_of_a_run_says_its_card_levels(tmp_path, monkeypatch):
     levels.write_text("card_levels: {default: 11, tower: 9}\n", encoding="utf-8")
     seen = {}
 
-    def stage(*args, global_step, **kwargs):
+    def stage(net, *args, global_step, **kwargs):
         seen.update(kwargs)
+        kwargs["pool"].snapshot(net, kwargs["card_names"], 100)
         return global_step
 
     monkeypatch.setattr(train, "train_stage", stage)
@@ -93,8 +95,9 @@ def test_every_checkpoint_of_a_run_says_its_card_levels(tmp_path, monkeypatch):
     assert seen["card_levels"] == CardLevels(default=11, tower=9)
 
     # Training on from it stays at its levels, or live play would be told level 1.
-    monkeypatch.setattr("sys.argv", ["train", "--run", "u", "--stage", "one_lane",
-                                     "--resume", str(tmp_path / "runs" / "t" / "final.pt")])
-    train.main()
-    assert seen["card_levels"] == CardLevels(default=11, tower=9)
-    assert seen["cards"]["knight"].hp > load_cards()["knight"].hp
+    for file in ("runs/t/final.pt", "checkpoints/t/pool/step_100.pt"):
+        monkeypatch.setattr("sys.argv", ["train", "--run", "u", "--stage", "one_lane",
+                                         "--resume", str(tmp_path / file)])
+        train.main()
+        assert seen["card_levels"] == CardLevels(default=11, tower=9)
+        assert seen["cards"]["knight"].hp > load_cards()["knight"].hp

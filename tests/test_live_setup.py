@@ -1,6 +1,7 @@
 """The commands that set live play up: --diagnose, --calibrate, --enroll-hand."""
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
@@ -9,7 +10,7 @@ from PIL import Image
 
 from src.live import __main__ as cli
 from src.live.bridge import PerceivedUnit
-from src.live.config import load_live_config
+from src.live.config import Rect, load_live_config
 from src.live.homography import ANCHOR_NAMES
 from tests.test_live_bridge import DECK, _policy_config
 from tests.test_live_policy_loop import ELIXIR, INDICATOR, SIZE
@@ -41,7 +42,8 @@ def _screen(hand, in_match=True) -> Image.Image:
 
 
 class _Recording:
-    """Shows one screen after the other, one a second."""
+    """Shows one screen after the other, one a second. Who still waits a minute after
+    the last one presses Ctrl+C."""
 
     def __init__(self, screens, monkeypatch):
         self.screens, self.shown = screens, 0
@@ -50,6 +52,8 @@ class _Recording:
 
     def screenshot(self):
         self.shown += 1
+        if self.shown > len(self.screens) + 60:
+            raise KeyboardInterrupt
         return self.screens[min(self.shown, len(self.screens)) - 1]
 
 
@@ -112,18 +116,40 @@ def test_a_second_match_adds_what_the_first_one_did_not_show(config, monkeypatch
 
 
 def test_a_capture_that_fails_does_not_end_enrolling(config, monkeypatch, capsys):
-    device = _Recording(_match([DECK[:4], DECK[4:]]), monkeypatch)
+    """However many do, as long as the game comes back in between."""
+    device = _Recording(_match([DECK[:4], DECK[4:]], seconds_each=16), monkeypatch)
     show = device.screenshot
 
     def sometimes():
         image = show()
-        if device.shown in (2, 7):
+        if device.shown % 4:
             raise RuntimeError("The game window's client area is empty.")
         return image
 
     device.screenshot = sometimes
     cli.enroll_hand(config, device, lambda q, names=iter(DECK): next(names))
-    assert capsys.readouterr().out.count("client area is empty") == 2
+    assert capsys.readouterr().out.count("client area is empty") > 30
+
+
+def test_enrolling_can_be_started_before_the_game(config, monkeypatch):
+    device = _Recording([None] * 30 + _match([DECK[:4], DECK[4:]]), monkeypatch)
+    show = device.screenshot
+
+    def not_open_yet():
+        image = show()
+        if image is None:
+            raise RuntimeError("No visible window titled 'Clash Royale'.")
+        return image
+
+    device.screenshot = not_open_yet
+    cli.enroll_hand(config, device, lambda q, names=iter(DECK): next(names))
+
+
+def test_enrolling_finds_the_elixir_bar_by_itself(config, monkeypatch):
+    """The one in the config may still be from another window."""
+    device = _Recording(_match([DECK[:4], DECK[4:]]), monkeypatch)
+    cli.enroll_hand(replace(config, elixir_bar=Rect(2000, 10, 300, 20)), device,
+                    lambda q, names=iter(DECK): next(names))
 
 
 def test_enrolling_goes_on_with_what_it_has_when_the_game_was_closed(config, monkeypatch):
@@ -217,15 +243,19 @@ def test_what_is_still_missing_may_be_missing_while_setting_up(tmp_path, arena):
     assert load_live_config(path, setting_up=True).homography() is None
 
 
-def test_what_calibrating_replaces_may_belong_to_another_window(tmp_path, arena):
+@pytest.mark.parametrize("entry, value", [
+    ("elixir_bar", [2000, 10, 300, 20]),
+    ("homography_anchors", {name: [2000, 10] for name in ANCHOR_NAMES}),
+])
+def test_what_calibrating_replaces_may_belong_to_another_window(tmp_path, arena, entry, value):
     import yaml
 
     _policy_config(tmp_path, arena)
     path = tmp_path / "live.yaml"
     body = yaml.safe_load(path.read_text())
-    body["live"]["elixir_bar"] = [2000, 10, 300, 20]
+    body["live"][entry] = value
     path.write_text(yaml.safe_dump(body))
-    with pytest.raises(ValueError, match="elixir_bar"):
+    with pytest.raises(ValueError, match=entry):
         load_live_config(path)
     load_live_config(path, setting_up=True)
 
@@ -260,6 +290,13 @@ def test_diagnosing_works_before_anything_is_set_up(config, monkeypatch, capsys,
     cli.diagnose(config, _Recording([_screen(DECK[:4])], monkeypatch), tmp_path / "shot.png")
     out = capsys.readouterr().out
     assert "No arena models" in out and "hand cannot be read" in out
+
+
+def test_diagnosing_goes_on_when_the_anchors_give_no_arena(config, monkeypatch, capsys, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    three = replace(config, homography_anchors=config.homography_anchors[:3])
+    cli.diagnose(three, _Recording([_screen(DECK[:4])], monkeypatch), tmp_path / "shot.png")
+    assert "--calibrate for new homography_anchors" in capsys.readouterr().out
 
 
 def test_diagnosing_says_when_no_elixir_can_be_read(config, monkeypatch, capsys, tmp_path):

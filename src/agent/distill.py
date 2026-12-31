@@ -369,7 +369,8 @@ def distill_stage(
     snapshot_every = int(league_cfg.get("snapshot_every", 100_000))
     pool = CheckpointPool(Path("checkpoints") / run_dir.name,
                           pool_max=int(league_cfg.get("pool_max", 20)),
-                          anchor_every=int(league_cfg.get("anchor_every", 500_000)))
+                          anchor_every=int(league_cfg.get("anchor_every", 500_000)),
+                          card_levels=card_levels)
     setup_fn = make_setup_fn(stage, catalog, training_cfg, pool, latest_bot)
 
     noise_cfg = ObsNoiseConfig.from_dict(training_cfg.raw.get("obs_noise"))
