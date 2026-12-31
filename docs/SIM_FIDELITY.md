@@ -230,9 +230,9 @@ Amounts are those of the card's first level.
 | Inferno Dragon | the same | 30, 100, 350 |
 | Mighty Miner | always the same | 40, from 2.25 s 200, from 4.5 s 400 |
 | Ice Wizard | slowed nobody | 35% off walking and hitting for 2.5 s (`hit_slow`) |
-| Hunter | one pellet of ten | ten, 7 degrees apart; each ends at the first body (`shots`, `fan`) |
-| Bowler | circle of 1.8 around the target | a lane 7.5 tiles long and 1 to each side (`lane`) |
-| Magic Archer | one target | a lane 11 tiles long and 0.25 to each side |
+| Hunter | one pellet of ten | ten, 7 degrees apart; each ends at the body that it touches first (`shots`, `fan`) |
+| Bowler | circle of 1.8 around the target | a lane that ends 7.5 tiles from him and is 1 wide to each side (`lane`) |
+| Magic Archer | one target | a lane that ends 11 tiles from him and is 0.25 wide to each side |
 | Executioner | circle around the target every 0.9 s | a lane out and, 1.5 s later, back; 2.4 s between throws (`lane_return`) |
 | Valkyrie | circle around her target | around herself |
 | Mortar | shot at everything | not at what is nearer than 3.5 tiles (`min_range`) |
@@ -249,6 +249,12 @@ Four cards also do something where they are played, long before they can act (`l
 | Ice Wizard | 3.0 tiles | 69, none to towers | his slow for 1 s |
 | Mega Knight | 2.2 tiles, on the ground, 0.3 s later | 355, towers too | |
 | Goblin Drill | 2.0 tiles, on the ground | 51, 30% of it to towers | |
+
+The range of a shot counts from its thrower, though it starts a little in front of him
+(`lane_start`), and in the first moment it reaches farther to all sides (`lane_start_extra`). So
+all five sparks hit whoever stands within 1.5 tiles of the Firecracker's target. How many of the
+Hunter's pellets hit a troop follows from their angles: ten up to 2.4 tiles, seven up to 2.9,
+five up to 3.8 and three from there to 5 tiles, which is as far as he shoots.
 
 *Why it matters:* a Miner brought a tower down four times too fast, and an Inferno Tower needed
 12 s for a Golem instead of 6.5. Placing decides what these cards are worth: a Magic Archer in

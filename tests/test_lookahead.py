@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import fields
 from types import SimpleNamespace
 
 import numpy as np
@@ -23,7 +24,8 @@ BUSY = [["fisherman", "executioner", "mega_knight", "witch", "graveyard", "gobli
 
 def state(engine) -> tuple:
     def of(thing) -> dict:
-        return {k: repr(v) for k, v in vars(thing).items() if k not in ("stats", "unit")}
+        return {f.name: repr(getattr(thing, f.name)) for f in fields(thing)
+                if f.name not in ("stats", "unit")}
     return (engine.time, engine.result, engine._next_id, sorted(engine._by_id),
             [(u.stats.name, of(u)) for u in engine.units], [of(t) for t in engine.towers],
             [of(s) for s in engine.spells], [(b.unit.id, of(b)) for b in engine.blows],
