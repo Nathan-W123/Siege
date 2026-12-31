@@ -272,7 +272,7 @@ def train_exploiter(
     frozen = frozen_main_bot(net, card_names)
     opponent = BotOpponent(frozen)
     optimizer = torch.optim.Adam(exploiter.parameters(), lr=ppo_cfg.lr)
-    shaper = RewardShaper()
+    shaper = RewardShaper(rewards_mod.parse_reward_config(training_cfg.raw))
     reward_fn = ShapedRewardFn(shaper)
     reward_fn.weight = shaper.anneal_factor(global_step)
 
@@ -340,8 +340,10 @@ def train_stage(
     matchup_tracker: MatchupTracker | None = None,
     card_levels=None,
 ) -> int:
-    shaper = RewardShaper()
+    shaper = RewardShaper(rewards_mod.parse_reward_config(training_cfg.raw))
+    _report(f"[{stage.name}] reward mode: {shaper.config.mode}")
     reward_fn = ShapedRewardFn(shaper)
+    reward_fn.weight = shaper.anneal_factor(global_step)
     latest_bot = PolicyBot(net, card_names, name="latest", deterministic=False)
     focused = (FocusedRotationState(stage, catalog, training_cfg)
                if stage.focused_rotation else None)
@@ -506,6 +508,9 @@ def train_stage(
             envs.set_weights(net.state_dict())
         global_step += ppo_cfg.n_steps * n_envs
         reward_fn.weight = shaper.anneal_factor(global_step)
+        # Workers also score with their own copy of the reward function, which
+        # would otherwise stay at the weight it was spawned with.
+        envs.set_attr("reward_fn", reward_fn)
         sps = ppo_cfg.n_steps * n_envs / (time.perf_counter() - t0)
 
         if ep_metrics:
