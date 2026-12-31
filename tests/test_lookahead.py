@@ -164,3 +164,20 @@ def test_it_does_not_know_the_enemys_hand(cards, arena):
     (a, da), (b, db) = average(engine), average(other)
     assert abs(a - b) < 4 * (da + db)
     assert da > 0
+
+
+def test_all_options_are_tried_against_the_same_guesses_and_the_average_counts(cards, arena):
+    engine = make_engine(cards, arena)
+    engine.players[Side.BOTTOM].elixir = 10.0
+    teacher, hands = Lookahead(most=5, guesses=3), []
+
+    def count(copied, side, action):
+        hands.append(tuple(card.name for card in copied.players[Side.TOP].hand))
+        return float(len(hands))
+
+    teacher._try = count
+    scores = teacher.scores(engine, Side.BOTTOM)
+    assert len(scores) == 5 and len(hands) == 15
+    guessed = [set(hands[i:i + 5]) for i in (0, 5, 10)]
+    assert all(len(hand) == 1 for hand in guessed) and len(set(hands)) == 3
+    assert list(scores.values()) == [6.0, 7.0, 8.0, 9.0, 10.0]

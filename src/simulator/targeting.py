@@ -13,32 +13,36 @@ def dist(ax: float, ay: float, bx: float, by: float) -> float:
 
 def edge_dist(a, b) -> float:
     """Center distance minus body radii (edge-to-edge, floored at 0)."""
-    return max(0.0, dist(a.x, a.y, b.x, b.y) - a.radius - b.radius)
-
-
-def _in_sight(unit: Unit, other: Unit | Tower) -> float | None:
-    """The edge distance to `other`, or None if the unit does not see it."""
-    stats, bodies = unit.stats, unit.radius + other.radius
-    aside, ahead = abs(other.x - unit.x) - bodies, abs(other.y - unit.y) - bodies
-    if (aside > (stats.sight_aside or stats.sight_range)
-            or ahead > (stats.sight_ahead or stats.sight_range)):
-        return None
-    d = edge_dist(unit, other)
-    return d if stats.min_range <= d + other.radius and d <= stats.sight_range else None
+    d = math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius
+    return d if d > 0.0 else 0.0
 
 
 def unit_acquire(unit: Unit, enemies: list[Unit], enemy_towers: list[Tower]) -> int | None:
     """What a unit goes for: the nearest enemy in sight that it can attack, where a
-    tower counts like any other; with none in sight, the nearest tower."""
+    tower counts like any other; with none in sight, the nearest tower.
+
+    Hot path: every unit on its way asks this in every tick."""
+    stats, x, y, radius = unit.stats, unit.x, unit.y, unit.radius
+    sight, least = stats.sight_range, stats.min_range
+    wide, deep = stats.sight_aside or sight, stats.sight_ahead or sight
+
+    def in_sight(other: Unit | Tower) -> float | None:
+        """The edge distance to `other`, or None if the unit does not see it."""
+        bodies = radius + other.radius
+        if abs(other.x - x) - bodies > wide or abs(other.y - y) - bodies > deep:
+            return None
+        d = edge_dist(unit, other)
+        return d if d <= sight and least <= d + other.radius else None
+
     best_id, best_d = None, float("inf")
     for e in enemies:
-        d = _in_sight(unit, e)
+        d = in_sight(e)
         if (d is not None and d < best_d and not e.hidden
                 and unit.can_target(e.flying, e.is_building)):
             best_id, best_d = e.id, d
     seen = best_id is not None
     for t in enemy_towers:
-        d = _in_sight(unit, t) if seen else edge_dist(unit, t)
+        d = in_sight(t) if seen else edge_dist(unit, t)
         if d is not None and d < best_d:
             best_id, best_d = t.id, d
     return best_id

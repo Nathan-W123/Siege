@@ -13,7 +13,10 @@ class Side(enum.IntEnum):
 
     @property
     def other(self) -> "Side":
-        return Side(1 - self)
+        return _OTHER[self]
+
+
+_OTHER = (Side.TOP, Side.BOTTOM)
 
 
 class CardType(enum.StrEnum):
