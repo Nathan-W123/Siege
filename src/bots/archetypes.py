@@ -67,7 +67,7 @@ class _ArchetypeBot:
 
     def _offense(self, engine: BattleEngine, side: Side, hand: set[str]) -> Action | None:
         player = engine.players[side]
-        for win in self.win_cards:
+        for win in (*self.win_cards, *_building_hunters(player)):
             if win not in hand:
                 continue
             slot = base.hand_slot(player, win)
@@ -95,15 +95,18 @@ class _ArchetypeBot:
             card = player.hand[slot]
             anywhere = (card.deploy_anywhere
                         or card.type == CardType.SPELL and not card.own_ground)
-            if card.spawn and anywhere:
-                # Goblin Barrel, Graveyard, Goblin Drill: at the weakest tower.
+            if (card.spawn or card.dig_speed) and anywhere:
+                # Goblin Barrel, Graveyard, Goblin Drill, Miner: at the weakest tower.
                 tower = min(engine.towers_of(side.other), key=lambda t: (t.is_king, t.hp))
                 return Action(slot, tower.x, tower.y)
         return None
 
     def _cycle(self, engine: BattleEngine, side: Side) -> Action | None:
+        """The cheapest card, only to get at the next ones. Never a spell: it would hit
+        nobody back there."""
         player = engine.players[side]
-        slots = base.affordable_slots(player)
+        slots = [s for s in base.affordable_slots(player)
+                 if player.hand[s].type != CardType.SPELL]
         if not slots:
             return None
         slot = min(slots, key=lambda s: player.hand[s].cost)
@@ -112,6 +115,14 @@ class _ArchetypeBot:
         if engine.legal_deploy(side, card, x, y):
             return Action(slot, x, y)
         return None
+
+
+def _building_hunters(player) -> list[str]:
+    """Balloon, Golem, Royal Hogs and all others in the hand that walk past every troop:
+    no defence, so somebody has to think of them when it is time to attack."""
+    return [c.name for c in player.hand
+            if c.type == CardType.TROOP and c.targets == TargetType.BUILDINGS_ONLY
+            and c.cost >= 4]
 
 
 class RusherBot(_ArchetypeBot):

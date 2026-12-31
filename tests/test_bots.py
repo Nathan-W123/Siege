@@ -53,6 +53,33 @@ def test_what_has_to_dig_first_is_no_answer_to_an_attack(cards, arena):
     assert generic_counter(threat, player) == 2
 
 
+@pytest.mark.parametrize("side", [Side.BOTTOM, Side.TOP])
+@pytest.mark.parametrize("name", ["balloon", "golem", "lava_hound", "ram_rider", "royal_giant",
+                                  "royal_hogs", "miner", "hog_rider", "graveyard"])
+def test_bots_attack_with_every_card_that_goes_for_towers(cards, arena, side, name):
+    """No list names them all, and none of them is ever an answer to an attack."""
+    engine = make_engine(cards, arena)
+    player = engine.players[side]
+    force_hand(player, cards, ["knight", name, "musketeer", "cannon"])
+    player.elixir = 10.0
+    action = get_bot("generic").decide(engine, side)
+    assert player.hand[action.slot].name == name
+    near = min(abs(t.y - action.y) for t in engine.towers_of(side.other))
+    assert (near < 1) == (name in ("miner", "graveyard")), "one that may go anywhere does"
+
+
+def test_bots_throw_no_spell_behind_their_own_tower(cards, arena):
+    """With a full bar and no enemy in sight they play the cheapest card, only not a spell."""
+    engine = make_engine(cards, arena)
+    player = engine.players[Side.BOTTOM]
+    player.elixir = 10.0
+    bot = get_bot("generic")
+    force_hand(player, cards, ["zap", "log", "knight", "musketeer"])
+    assert player.hand[bot.decide(engine, Side.BOTTOM).slot].name == "knight"
+    force_hand(player, cards, ["zap", "log", "arrows", "freeze"])
+    assert bot.decide(engine, Side.BOTTOM) is None
+
+
 def test_affordable_slots_respects_elixir(cards, arena, rng):
     engine = make_engine(cards, arena)
     player = engine.players[Side.BOTTOM]
