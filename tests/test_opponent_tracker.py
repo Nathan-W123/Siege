@@ -113,7 +113,7 @@ def test_collector_payouts_come_when_the_simulator_pays_them(cards, arena):
     events = engine.play_card(Side.TOP, slot_of(owner, "elixir_collector"), 9.0, 26.0)
     track_from_events(tracker, events, engine.time, Side.TOP)
     apart = 0
-    for _ in range(700):
+    for _ in range(1150):
         engine.tick()
         tracker.advance(engine.time)
         apart += tracker.elixir != pytest.approx(owner.elixir, abs=1e-3)

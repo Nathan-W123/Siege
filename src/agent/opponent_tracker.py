@@ -46,8 +46,8 @@ DECK_SIZE = 8
 # makes a collector-punish window exist at all. It begins one second after it
 # was placed; the last of the eight is what it leaves when its time is up.
 COLLECTOR_START = 1.0
-COLLECTOR_INTERVAL = 9.0
-COLLECTOR_LIFETIME = 65.0
+COLLECTOR_INTERVAL = 15.0
+COLLECTOR_LIFETIME = 110.0
 COLLECTOR_PAYOUTS = 8
 COLLECTOR_CARDS = frozenset({"elixir_collector", "elixir_pump"})
 
