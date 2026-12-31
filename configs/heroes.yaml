@@ -175,15 +175,17 @@ goblinstein:
   rarity: champion
   is_hero: true
   hp: 2240   # the Monster's
-  damage: 256   # an estimate
-  hit_speed: 1.4
-  range: 1.0
+  damage: 128
+  hit_speed: 1.5
+  range: 1.2
   sight_range: 5.5
   speed: 1.0
-  targets: ground
+  targets: buildings_only
   flying: false
   count: 1
   splash_radius: 0.0
+  second_unit: goblinstein_doctor
+  second_count: 1
   ability: spawn
   ability_charge: 22.0
   ability_spawn: goblins

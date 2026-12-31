@@ -35,7 +35,7 @@ _CARD_OF_ONE = {
     "fire-spirit": "fire_spirits",
     "goblin": "goblins", "guard": "guards", "minion": "minions",
     "phoenix-big": "phoenix", "phoenix-small": "phoenix_hatched",
-    "rascal-boy": "rascals", "rascal-girl": "rascals", "royal-hog": "royal_hogs",
+    "rascal-boy": "rascals", "rascal-girl": "rascal_girl", "royal-hog": "royal_hogs",
     "royal-recruit": "royal_recruits", "skeleton": "skeletons",
     "skeleton-dragon": "skeleton_dragons", "spear-goblin": "spear_goblins",
     "wall-breaker": "wall_breakers", "zappy": "zappies",

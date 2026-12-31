@@ -506,10 +506,11 @@ def _ahead(side: Side) -> float:
 
 
 def _around(count: int, radius: float, side: Side,
-            turn: float = 0.0) -> list[tuple[float, float]]:
+            turn: float | None = None) -> list[tuple[float, float]]:
     """`count` places on a circle: the first one ahead, or `turn` from there, but a
     pair left and right."""
-    turn = math.pi / 2 if count == 2 else turn
+    if turn is None:
+        turn = math.pi / 2 if count == 2 else 0.0
     angles = [turn + 2 * math.pi * k / count for k in range(count)]
     return [(radius * math.sin(a), _ahead(side) * radius * math.cos(a)) for a in angles]
 
@@ -524,7 +525,7 @@ def ring(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
         radius *= 0.577 / math.sin(math.radians(90 // count))
     if count == 7:
         return [(0.0, 0.0), *_around(6, radius, side)]
-    places = _around(count, radius, side, math.pi / 4 if count == 4 else 0.0)
+    places = _around(count, radius, side, math.pi / 4 if count == 4 else None)
     if count < 7:
         return places
     return [(dx * (3 * k % 7) / 6, dy * (3 * k % 7) / 6) for k, (dx, dy) in enumerate(places)]
@@ -540,11 +541,19 @@ def formation(card: CardStats, count: int, side: Side) -> list[tuple[float, floa
         step = card.summon_width / (count - 1)
         return [(k * step - card.summon_width / 2, _ahead(side) * radius * (k % 2 - 0.5))
                 for k in range(count)]
-    if card.second_unit:                # Goblin Gang: these are the front of the ring
-        radius *= 0.577 / math.sin(math.radians(90 // count))
-        both = _around(2 * count, radius, side)
-        return both[-(count // 2):] + both[:count - count // 2]
     return ring(count, radius, side)
+
+
+def two_rows(card: CardStats, side: Side) -> tuple[list[tuple[float, float]], ...]:
+    """Where a Goblin Gang and Rascals stand: both kinds in one ring, the card's own in its
+    front half and its `second_unit` behind them."""
+    radius = (card.summon_radius or card.radius) * 0.577
+    radius /= math.sin(math.radians(90 // card.count))
+    ring_of_both = _around(card.count + card.second_count, radius, side, turn=0.0)
+    left, right = card.count // 2, card.count - card.count // 2
+    front = [ring_of_both[k] for k in range(-left, right)]
+    behind = [ring_of_both[-1 - left - k] for k in range(card.second_count)]
+    return front, behind
 
 
 def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[dict]) -> None:
@@ -560,6 +569,9 @@ def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[d
     unit.next_wave = (stats.spawn_first if unit.next_wave is None
                       else unit.next_wave - dt * hit_pace(unit, engine.time))
     if unit.next_wave > TIME_EPS:
+        return
+    if stats.spawn_sight > 0 and not _troop_near(unit, engine):
+        unit.next_wave = None           # so the next one comes as soon as somebody does
         return
     unit.next_wave += stats.spawn_interval
     give_elixir(engine, unit.side, stats.spawn_elixir, events)
@@ -577,6 +589,12 @@ def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[d
                        "card": stats.name, "spawned": stats.spawn})
     if stats.spawn_once:
         unit.hp = 0.0
+
+
+def _troop_near(unit: "Unit", engine: "BattleEngine") -> bool:
+    """Whether a hut sees an enemy troop. A hidden Royal Ghost it does not."""
+    return any(not (e.is_building or e.hidden) and edge_dist(unit, e) <= unit.stats.spawn_sight
+               for e in engine.units_of(unit.side.other))
 
 
 def dig(engine: "BattleEngine", side: Side, card: "CardStats", x: float,

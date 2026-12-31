@@ -81,7 +81,6 @@ def until_gone(engine, unit, limit=30.0):
 # When they come, in seconds after the card stands there, and how many.
 WAVES = {
     "tombstone": ("skeletons", {1: 2, 5: 2, 9: 2, 13: 2, 17: 2, 21: 2, 25: 2, 29: 2, 30: 4}),
-    "goblin_hut": ("spear_goblins", {1: 3, 12: 3, 23: 3, 29: 1}),
     "barbarian_hut": ("barbarians", {1: 3, 16: 3, 30: 1}),
     "goblin_cage": ("goblin_brawler", {20: 1}),
     "goblin_cage_evo": ("goblin_brawler", {20: 1}),
@@ -112,9 +111,32 @@ def test_the_hero_tombstone_does_so_besides_its_ability(quiet, cards):
 
 @BOTH_SIDES
 def test_units_leave_a_building_through_its_front(quiet, cards, side):
-    play(quiet, cards, side, "goblin_hut", 9.0, 8.0)
+    play(quiet, cards, side, "barbarian_hut", 9.0, 8.0)
     places = [(u.x, seen_from(side, u.y)) for _, u in arrivals(quiet, 2.0)]
     assert places == [(8.0, 9.5), (9.0, 9.5), (10.0, 9.5)]
+
+
+@BOTH_SIDES
+def test_a_goblin_hut_stays_shut_until_a_troop_comes_near(quiet, cards, side):
+    """Since May 2025. It is a building against attacks and no longer brings a wave of its
+    own accord."""
+    hut, = place(quiet, cards, side, "goblin_hut", 9.0, 8.0)
+    spawn_unit(quiet, cards["elixir_collector"], side.other, 9.0, seen_from(side, 12.0))
+    ghost = spawn_unit(quiet, dummy_stats(), side.other, 9.0, seen_from(side, 12.0))
+    ghost.hidden = True
+    far = spawn_unit(quiet, dummy_stats(), side.other, 9.0, seen_from(side, 15.7))
+    assert not arrivals(quiet, 5.0), "for a building, one that it cannot see and one too far"
+    near = seen_from(side, 15.3)            # 5.8 tiles from edge to edge
+    far.y = near
+    came = arrivals(quiet, 10.2)
+    assert [t for t, _ in came] == [5.0, 7.4, 9.8], "the first at once"
+    assert {u.stats.name for _, u in came} == {"spear_goblins"}
+    first = came[0][1]
+    assert first.deployed_at + first.stats.deploy_time == pytest.approx(5.0 + 0.5)
+    far.y = seen_from(side, 20.0)
+    assert not arrivals(quiet, 15.0)
+    hut.hp = 0.0
+    assert len(arrivals(quiet, 16.0)) == 1, "one more when it falls"
 
 
 @BOTH_SIDES
@@ -420,7 +442,7 @@ def test_a_short_stun_does_not_end_a_long_freeze(quiet, cards):
 
 
 @pytest.mark.parametrize("name, hp, hit, cost", [
-    ("tombstone", 250, None, 3), ("furnace", 343, 84.5, 4), ("goblin_hut", 400, None, 5),
+    ("tombstone", 250, None, 3), ("furnace", 343, 84.5, 4), ("goblin_hut", 557, None, 4),
     ("barbarian_hut", 550, None, 6), ("goblin_cage", 368, None, 4),
     ("goblin_drill", 820, None, 4), ("skeleton_barrel", 208, 64, 3),
     ("goblin_brawler", 529, 159, 4), ("fire_spirits", 84, 84, 1), ("heal_spirit", 101.5, 52, 1),
@@ -500,7 +522,7 @@ def test_bats_may_be_left_over_the_river(quiet, cards):
     ("skeleton_army", 3 / 15), ("goblin_gang", 3 / 6), ("miner", 3),    # cards themselves
     ("goblin_barrel", 3 / 3), ("goblin_barrel_evo", 3 / 4), ("graveyard", 5 / 12),
     ("barbarian_barrel", 5 / 5), ("royal_delivery", 7 / 6),     # its damage has a price too
-    ("tombstone", 0), ("goblin_hut", 0)])       # paid with the building
+    ("tombstone", 0), ("barbarian_hut", 0)])    # paid with the building
 def test_a_brought_unit_counts_for_what_was_paid_for_it(quiet, cards, name, each):
     play(quiet, cards, Side.BOTTOM, name, 9.0, 12.0)
     standing = {u.id for u in quiet.units if u.is_building}
@@ -520,6 +542,45 @@ def test_goblin_gang_is_three_of_each(quiet, cards):
     assert (len(front), len(back)) == (3, 3)
     assert min(u.y for u in back) > min(u.y for u in front), "the throwers stand behind"
     assert sum(e["type"] == "spawn" for e in events) == 6
+
+
+@BOTH_SIDES
+def test_rascals_are_a_boy_with_two_girls_behind_him(quiet, cards, side):
+    events = play(quiet, cards, side, "rascals", 9.0, 8.0)
+    boy, *girls = quiet.units
+    assert [u.stats.name for u in quiet.units] == ["rascals", "rascal_girl", "rascal_girl"]
+    assert all(seen_from(side, g.y) < 8.0 < seen_from(side, boy.y) for g in girls)
+    assert boy.x == 9.0 and sorted(g.x - 9.0 for g in girls) == pytest.approx([-1.5, 1.5], abs=0.01)
+    assert sum(u.elixir_paid for u in quiet.units) == pytest.approx(cards["rascals"].cost)
+    assert boy.elixir_value == boy.elixir_paid, "a third of the card, not all of it"
+    assert sum(e["type"] == "spawn" for e in events) == 3
+
+
+@BOTH_SIDES
+def test_the_doctor_walks_behind_his_monster(quiet, cards, side):
+    play(quiet, cards, side, "goblinstein", 9.0, 8.0)
+    monster, doctor = quiet.units
+    assert (monster.stats.name, doctor.stats.name) == ("goblinstein", "goblinstein_doctor")
+    assert monster.stats.targets == TargetType.BUILDINGS_ONLY and monster.is_hero
+    assert seen_from(side, doctor.y) < seen_from(side, monster.y) and monster.x == doctor.x
+    assert not doctor.is_hero, "the ability is there once"
+
+
+def test_half_of_a_cannon_cart_goes_on_standing(quiet, cards):
+    """Its wheels are off at half of its health: 1809 at level 11."""
+    cart = spawn_unit(quiet, cards["cannon_cart"], Side.BOTTOM, 9.0, 8.0)
+    cart.hp = 0.0
+    quiet.tick()
+    cannon, = quiet.units
+    assert cannon.is_building and (cannon.x, cannon.y) == (9.0, 8.0)
+    assert int((cart.stats.hp + cannon.stats.hp) * 2.56) == 1809
+    victim = spawn_unit(quiet, dummy_stats(), Side.TOP, 9.0, 13.0)
+    run(quiet, 1.0)
+    assert victim.hp < 1_000_000.0, "it shoots on nearly at once"
+    run(quiet, 28.5)
+    assert cannon in quiet.units
+    run(quiet, 1.5)
+    assert cannon not in quiet.units, "but no longer than 30 seconds"
 
 
 def test_elixir_collector_pays_eight(quiet, cards):

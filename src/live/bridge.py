@@ -177,7 +177,7 @@ class ShadowEngine:
             hp=hp, cooldown=stats.hit_speed,
             # Whoever lost some of its own health has lost its shield before.
             shield_hp=stats.shield if perceived.hp_fraction >= 1.0 else 0.0,
-            elixir_value=stats.cost / max(stats.count, 1),
+            elixir_value=stats.cost / (stats.count + stats.second_count),
             deployed_at=_LONG_AGO,
         )
         engine.units.append(unit)

@@ -88,6 +88,14 @@ def test_hp_fraction_becomes_unit_hp(shadow, cards):
     assert engine.units[0].hp == pytest.approx(cards["giant"].hp * 0.5)
 
 
+@pytest.mark.parametrize("name", ["giant", "archers", "rascals"])
+def test_a_unit_is_worth_as_much_as_in_a_match(shadow, cards, name):
+    engine = shadow.build(_obs(units=[
+        PerceivedUnit(card=name, tile_x=9.0, tile_y=20.0, hostile=True)]))
+    played = engine.spawn_units(cards[name], Side.TOP, 9.0, 20.0)
+    assert engine.units[0].elixir_value == played[0].elixir_value
+
+
 @pytest.mark.parametrize("health,shield", [(1.0, True), (0.9, False)])
 def test_only_a_unit_at_full_health_still_has_its_shield(shadow, cards, health, shield):
     engine = shadow.build(_obs(units=[
@@ -415,6 +423,7 @@ def test_a_move_that_comes_out_better_replaces_the_policys(cards, arena):
 def test_only_moves_that_the_game_takes_are_tried_out(cards, arena):
     seen = _obs(hand=["knight", "archers", "cannon", "fireball"], units=[CANNON],
                 playable=(True, False, True, False), refused=[("goblins", (3.0, 9.0))])
+    own = _always_plays(cards, arena, 0, _obs()).decide(seen)
     driver = _always_plays(cards, arena, 0, _obs())
     driver.lookahead, tried = Lookahead(most=100), []
     driver.lookahead._try = lambda engine, side, action: tried.append(action) or 0.0
@@ -423,7 +432,7 @@ def test_only_moves_that_the_game_takes_are_tried_out(cards, arena):
     engine = driver.last_engine
     assert engine.players[Side.TOP].elixir == 5.0, "a guess: nobody sees it"
     assert all(_allowed(driver, seen, (a.x, a.y)) for a in tried if a)
-    assert tried[1].slot == 0, "the policy's own move is among them"
+    assert tried[1].slot == own.slot, "the policy's own move is among them"
 
 
 def test_driver_is_deterministic_by_default(cards, arena):

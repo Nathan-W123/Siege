@@ -120,8 +120,7 @@ SPELL_FIELDS = SAFE_SPELL_FIELDS + REVIEW_SPELL_FIELDS
 
 # Cards whose upstream row does not describe the same entity our config does,
 # so even the "safe" fields are wrong for them. Spawner buildings attack by
-# summoning (upstream hit_speed 10s, sight 0); Rascals' row covers only the
-# boy, not the pair of girls the card also summons.
+# summoning (upstream hit_speed 10s, sight 0).
 SCHEMA_MISMATCH = frozenset({
     # Spawner buildings: upstream models the attack as summoning (hit_speed
     # 10s, sight 0), where this simulator gives them a nominal attack.
@@ -131,9 +130,6 @@ SCHEMA_MISMATCH = frozenset({
     # Cards that only bring units: upstream has no damage in their own row, or
     # keeps it in the row of the container they drop.
     "goblin_barrel", "skeleton_barrel", "goblin_drill",
-    # Upstream row covers only part of the card: Rascals' boy without the two
-    # girls.
-    "rascals",
     # Upstream models these as spell projectiles; this simulator models them
     # as the little troops that carry them.
     "fire_spirits", "heal_spirit",
@@ -145,8 +141,10 @@ SCHEMA_MISMATCH = frozenset({
 # whole class of silent mis-syncs into a visible warning.
 POSITIVE_FIELDS = frozenset({"hp", "damage", "spell_damage", "hit_speed", "count"})
 
-# Units that are no card of their own: what others leave when they fall.
+# Units that are no card of their own: what others leave when they fall, or bring along.
 LEFT_BEHIND = {
+    "broken_cannon": "BrokenCannon",
+    "rascal_girl": "RascalGirl",
     "lava_pup": "LavaPups",
     "golemite": "Golemite",
     "goblin_brawler": "GoblinBrawler",
@@ -234,7 +232,7 @@ def _splash(row: dict, projectiles: dict) -> float:
 
 def distil(raw: dict) -> dict:
     """Upstream dump -> the small table this project actually consumes."""
-    chars = {c["name"]: c for c in raw["characters"] if c.get("name")}
+    chars = {c["name"]: c for c in raw["building"] + raw["characters"] if c.get("name")}
     projectiles = {p["name"]: p for p in raw["projectile"] if p.get("name")}
     troops = {t["key"].replace("-", "_"): t for t in raw["troop"] if t.get("key")}
     troops |= {key: {"summon_character": name} for key, name in LEFT_BEHIND.items()}

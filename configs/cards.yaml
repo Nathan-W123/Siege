@@ -1116,23 +1116,23 @@ furnace:                 # it walks since August 2025
   spawn_count: 1
   spawn_interval: 6.0
   spawn_radius: 1.0      # just ahead of it; no page says how far
-  death_spawn: fire_spirits
-  death_spawn_count: 1
 
 goblin_hut:
   type: building
-  cost: 5
+  cost: 4
   rarity: rare
-  hp: 400
+  hp: 557
   damage: 1
   hit_speed: 1.0
   range: 0.0
   sight_range: 5.5
   targets: ground
-  lifetime: 29.0
+  lifetime: 30.0
   spawn: spear_goblins
-  spawn_count: 3
-  spawn_interval: 11.0
+  spawn_count: 1
+  spawn_interval: 2.4
+  spawn_sight: 6.0   # an enemy troop so near lets them out
+  spawn_ready: 0.5
   death_spawn: spear_goblins
   death_spawn_count: 1
   radius: 1.0
@@ -1497,17 +1497,21 @@ guards:
 rascals:
   type: troop
   cost: 5
-  hp: 200
-  damage: 55
-  hit_speed: 1.1
-  range: 5.0
+  hp: 716     # the Boy
+  damage: 85
+  hit_speed: 1.5
+  range: 0.8
   sight_range: 5.5
   speed: 1.0
-  targets: both
+  targets: ground
   flying: false
-  count: 3
+  count: 1
   splash_radius: 0.0
-  load_time: 0.5
+  load_time: 1.1
+  second_unit: rascal_girl
+  second_count: 2
+  summon_radius: 3.0
+  radius: 0.75
 
 goblin_machine:
   type: troop
@@ -1713,7 +1717,7 @@ cannon_cart:
   type: troop
   cost: 5
   rarity: epic
-  hp: 565.4   # half of what it has: at the other half it stands still, which it does not here
+  hp: 565.4   # half of what it has: with the other half it stands still
   damage: 126.5
   hit_speed: 0.9
   range: 5.5
@@ -1724,6 +1728,9 @@ cannon_cart:
   count: 1
   splash_radius: 0.0
   load_time: 0.3
+  death_spawn: broken_cannon
+  death_spawn_count: 1
+  spawn_ready: 0.15
   steady: true
   radius: 0.6
 
@@ -2035,4 +2042,50 @@ phoenix_hatched:
   count: 1
   splash_radius: 0.0
   load_time: 0.5
+  no_card: true
+
+# The two Girls behind the Boy of the Rascals.
+rascal_girl:
+  type: troop
+  cost: 2
+  hp: 102
+  damage: 49
+  hit_speed: 1.0
+  range: 5.0
+  sight_range: 5.5
+  speed: 1.0
+  targets: both
+  count: 1
+  load_time: 0.5
+  no_card: true
+
+# A Cannon Cart that has lost its wheels.
+broken_cannon:
+  type: building
+  cost: 3
+  rarity: epic
+  hp: 566
+  damage: 126.5
+  hit_speed: 0.9
+  range: 5.5
+  sight_range: 5.5
+  targets: ground
+  lifetime: 30.0
+  load_time: 0.4
+  radius: 0.6
+  no_card: true
+
+# He walks behind the Monster of the Goblinstein.
+goblinstein_doctor:
+  type: troop
+  cost: 2
+  rarity: champion
+  hp: 721
+  damage: 135
+  hit_speed: 1.8
+  range: 5.5
+  sight_range: 5.5
+  speed: 1.0
+  targets: both
+  count: 1
   no_card: true

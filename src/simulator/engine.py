@@ -188,11 +188,10 @@ class BattleEngine:
             self.spells.append(mechanics.dig(self, side, card, x, y))
             return events
         paid = card.cost / (card.count + card.second_count)
-        spawned = self.spawn_units(card, side, x, y, card.count, paid=paid)
+        front, behind = mechanics.two_rows(card, side) if card.second_unit else (None, None)
+        spawned = self.spawn_units(card, side, x, y, card.count, places=front, paid=paid)
         mechanics.land(spawned[0], self)
         if card.second_unit:
-            # Both kinds stand in one ring, the first one in its front half.
-            behind = [(dx, -dy) for dx, dy in mechanics.formation(card, card.count, side)]
             spawned += self.spawn_units(self.cards[card.second_unit], side, x, y,
                                         card.second_count, places=behind, paid=paid)
         for u in spawned:
@@ -262,7 +261,7 @@ class BattleEngine:
                 shield_hp=card.shield if hp_override is None else min(card.shield, hp_override),
                 cooldown=(card.hit_speed if card.loads_first or card.load_time is None
                           else card.strike),
-                elixir_value=card.cost / max(card.count, 1),
+                elixir_value=card.cost / (card.count + card.second_count),
                 elixir_paid=paid,
                 expires_at=self.time + card.lifetime if card.lifetime else 0.0,
                 deployed_at=ready - card.deploy_time,

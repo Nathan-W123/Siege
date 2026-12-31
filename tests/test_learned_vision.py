@@ -140,6 +140,7 @@ def test_weights_survive_a_round_trip(tmp_path):
     ("skeleton", "skeletons"), ("hog-rider", "hog_rider"),
     ("knight-evolution", "knight_evo"),
     ("skeleton-barrel", "skeleton_barrel"), ("goblin-brawler", "goblin_brawler"),
+    ("rascal-boy", "rascals"), ("rascal-girl", "rascal_girl"),
     ("elixir-golem-mid", "elixir_golemite"), ("elixir-golem-small", "elixir_blob"),
     ("phoenix-big", "phoenix"), ("phoenix-egg", "phoenix_egg"), ("phoenix-small", "phoenix_hatched"),
     ("barbarian-launcher", "barbarian_hut"),    # not simulated: closest health

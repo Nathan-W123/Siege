@@ -42,6 +42,7 @@ pages:   # below https://supercell.com/en/games/clashroyale/blog/ if it is no wh
   2025-05: release-notes/may-balance-changes-2/
   2025-06: release-notes/june-balance-changes-2/
   2025-07: release-notes/july-balance-changes-2/
+  2025-08-season: release-notes/new-season-fired-up/
   2025-08: release-notes/august-balance-changes-2/
   2025-09-season: release-notes/new-season-back-to-drool/
   2025-09: release-notes/september-balance-changes/
@@ -151,6 +152,11 @@ cards:
     slow_hits: {table: 0.35, today: 0.3, changed: [2025-10]}
   royal_delivery:
     spell_damage: {table: 171, today: 150, level_11: 384, changed: [2026-08]}
+  rascals:   # the Boy
+    hp: {table: 758, today: 716, level_11: 1832, changed: [2026-06]}
+    damage: {table: 52, today: 85, level_11: 217, changed: [2025-07, 2025-11]}
+  rascal_girl:
+    damage: {table: 52, today: 49, level_11: 125, changed: [2025-07]}
 
   # --- Rare ---
   giant:
@@ -207,6 +213,14 @@ cards:
     spawn_interval: {table: 9.0, today: 15.0, changed: [2024-05, 2025-11, 2026-10]}
     spawn_first: {table: 9.0, today: 15.0, changed: [2024-05, 2025-11, 2026-10]}
     lifetime: {table: 65, today: 110, changed: [2024-05, 2025-11, 2026-10]}
+  goblin_hut:   # since May 2025 it stays shut until an enemy troop comes near
+    cost: {table: 5, today: 4, changed: [2025-05, deckai]}
+    hp: {table: 400, today: 557, level_11: 1180, changed: [2025-05, 2025-06, 2025-10]}
+    lifetime: {table: 29, today: 30, changed: [2025-05, deckai]}
+    spawn_count: {table: 3, today: 1, changed: [2025-05, deckai]}
+    spawn_interval: {table: 11.0, today: 2.4, changed: [2025-05, 2025-06, 2025-08, 2025-11, 2026-04, 2026-12]}
+    spawn_ready: {table: 1.0, today: 0.5, changed: [2025-08]}
+    spawn_sight: {today: 6.0, changed: [2025-05], note: "that it waits is on the page, how near is not: 6 tiles are from what a search shows of clashroyale.fandom.com/wiki/Goblin_Hut and royaleapi.com/blog/card-reworks-2025-may"}
   furnace:
     # Until August 2025 it was a building. The page of the rework, release-notes/new-season-fired-up/,
     # has no numbers. Its damage is from deckai and two other sites that agree: 260 at level 15 with
@@ -222,6 +236,8 @@ cards:
     radius: {table: 1.0, today: null, changed: [2025-08], note: no page says how wide it is now}
     lifetime: {table: 28, today: null, changed: [2025-08]}
     spawn_interval: {table: 5.0, today: 6.0, changed: [2025-08, 2026-12]}
+    death_spawn: {table: fire_spirits, today: null, changed: [2025-08-season, deckai]}
+    death_spawn_count: {table: 1, today: null, changed: [2025-08-season, deckai]}
   fireball:
     tower_multiplier: {table: 0.3, today: 0.231, changed: [2026-06, 2026-09], note: 159 of 689}
   rocket:
@@ -294,6 +310,9 @@ cards:
     damage: {table: 133, today: 126.5, level_11: 202, changed: [2026-10]}
     hit_speed: {table: 1.0, today: 0.9, changed: [2024-08]}
     load_time: {table: 0.4, today: 0.3, changed: [2024-08]}
+  broken_cannon:   # what stands there then
+    hp: {table: 513, today: 566, changed: [2025-01, 2025-05, 2025-06], note: the other half of 1809}
+    damage: {table: 133, today: 126.5, level_11: 202, changed: [2026-10]}
   x_bow:   # load_time 0 stays, as for the Cannon
     damage: {table: 26, today: 38.2, level_11: 61, changed: [2026-08, 2026-10]}
     hit_speed: {table: 0.3, today: 0.4, changed: [2026-08]}
@@ -413,8 +432,17 @@ cards:
     damage: {today: 245, level_11: 245, changed: [2026-01]}
     hit_speed: {today: 1.1, changed: [2026-01]}
     ability_damage: {today: 491, level_11: 491, changed: [2026-01]}
-  goblinstein:   # the Monster; the simulator has no Doctor
+  goblinstein:   # the Monster
     hp: {today: 2240, level_11: 2240, changed: [2024-11, 2025-02, 2025-04, 2025-09, 2026-08]}
+    damage: {today: 128, level_11: 128, changed: [deckai]}
+    hit_speed: {today: 1.5, changed: [deckai]}
+    range: {today: 1.2, changed: [deckai]}
+    targets: {today: buildings_only, changed: [deckai]}
+  goblinstein_doctor:
+    hp: {today: 721, level_11: 721, changed: [2025-01]}
+    damage: {today: 135, level_11: 135, changed: [2026-08]}
+    hit_speed: {today: 1.8, changed: [deckai]}
+    range: {today: 5.5, changed: [deckai]}
 
   # --- Cards that the table lacks, on the scale of a Common ---
   goblin_machine:   # without its rocket
