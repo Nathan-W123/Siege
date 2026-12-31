@@ -454,6 +454,9 @@ ice_wizard:
   flying: false
   count: 1
   splash_radius: 1.0
+  land_damage: 69
+  land_radius: 3.0
+  land_tower_multiplier: 0.0
 
 electro_wizard:
   type: troop
@@ -469,6 +472,11 @@ electro_wizard:
   count: 1
   splash_radius: 0.0
   hit_stun: 0.5
+  targets_at_once: 2
+  land_damage: 159   # he comes with a Zap of his own
+  land_radius: 2.5
+  land_stun: 0.5
+  land_tower_multiplier: 0.0
 
 wizard:
   type: troop
@@ -1047,6 +1055,9 @@ goblin_drill:
   spawn_ready: 0.5
   death_spawn: goblins
   death_spawn_count: 2
+  land_damage: 51
+  land_radius: 2.0
+  land_tower_multiplier: 0.3
 
 goblin_giant:
   type: troop
@@ -1097,6 +1108,9 @@ mega_knight:
   flying: false
   count: 1
   splash_radius: 1.3
+  land_damage: 355
+  land_radius: 2.2
+  land_delay: 0.3
 
 royal_ghost:
   type: troop

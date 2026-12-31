@@ -20,7 +20,7 @@ from src.simulator import (
 )
 from src.simulator.cards import ArenaConfig, CardStats, load_cards
 from src.simulator.constants import POCKET_DEPTH, TIME_EPS, CardType, MatchResult, Side
-from src.simulator.entities import PendingSpell, Tower, Unit
+from src.simulator.entities import Blow, PendingSpell, Tower, Unit
 from src.simulator.player import PlayerState
 
 # Deterministic spawn offsets for swarm deploys, indexed by unit count.
@@ -56,6 +56,7 @@ class BattleEngine:
         self.result = MatchResult.ONGOING
         self.units: list[Unit] = []
         self.spells: list[PendingSpell] = []
+        self.blows: list[Blow] = []
         self.towers: list[Tower] = []
         self._next_id = 1
         self._by_id: dict[int, Unit | Tower] = {}
@@ -162,6 +163,8 @@ class BattleEngine:
             self.spells.append(self.cast(side, card, x, y))
             return events
         spawned = self.spawn_units(card, side, x, y, card.count)
+        if card.land_radius > 0:
+            self.blows.append(Blow(self.time + card.land_delay, spawned[0], x, y))
         if card.second_unit:
             behind = y - 1.0 if side == Side.BOTTOM else y + 1.0
             spawned += self.spawn_units(self.cards[card.second_unit], side, x, behind,
@@ -284,6 +287,9 @@ class BattleEngine:
                                      s.x, s.y, s.radius, stats.stun_duration)
             mechanics.spawn_from_spell(s, self, events)
             spell_effects.reschedule(s, self)
+
+        if self.blows:
+            mechanics.deal_blows(self, events)
 
         # 3. Tower attacks
         for t in self.towers:

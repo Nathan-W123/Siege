@@ -21,7 +21,7 @@ UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
 # Fields that hold an amount of health or damage: they grow with a card's level.
 HEALTH_FIELDS = ("hp",)
-DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage")
+DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "land_damage")
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,18 @@ class CardStats:
     # How a hit lands. Without these it is one blow at one target.
     #   tower_multiplier  the share of its damage that a crown tower takes: of a
     #                 spell, but also of the Miner's hits.
+    #   targets_at_once  Electro Wizard: one attack is this many beams, for his target
+    #                 and the nearest others in reach. With nobody else there,
+    #                 all of them hit the one.
     tower_multiplier: float = 1.0
+    targets_at_once: int = 1
+    # What a card does to the enemies around where it is played, `land_delay` seconds
+    # after that: long before it can act itself. It reaches whom the card may attack.
+    land_damage: float = 0.0
+    land_radius: float = 0.0
+    land_delay: float = 0.0
+    land_stun: float = 0.0
+    land_tower_multiplier: float = 1.0
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
     #   charge_*      Prince/Battle Ram/Dark Prince/Ram Rider, and the

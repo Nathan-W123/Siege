@@ -47,8 +47,8 @@ def deal(body: Unit | Tower, amount: float, events: list[dict], tower_share: flo
         damage_unit(body, amount, events)
 
 
-def _exposed(attacker: Unit, units: Iterable[Unit],
-             towers: Iterable[Tower]) -> list[Unit | Tower]:
+def exposed(attacker: Unit, units: Iterable[Unit],
+            towers: Iterable[Tower]) -> list[Unit | Tower]:
     """The enemies that a blast of `attacker` would hurt, wherever they stand.
 
     It reaches what he may aim at. Only those that run at nothing but buildings (Wall
@@ -60,6 +60,17 @@ def _exposed(attacker: Unit, units: Iterable[Unit],
             and (everything or b.flying == (targets == TargetType.AIR))]
 
 
+def _beam_targets(attacker: Unit, target: Unit | Tower,
+                  others: list[Unit | Tower]) -> list[Unit | Tower]:
+    """Where the beams of one attack go: to the target, then to the nearest others in
+    reach. Those that find nobody else hit the target as well."""
+    beams = attacker.stats.targets_at_once
+    in_reach = [b for b in others if b is not target
+                and edge_dist(attacker, b) <= attacker.stats.range]
+    hit = [target, *sorted(in_reach, key=lambda b: edge_dist(attacker, b))[:beams - 1]]
+    return hit + [target] * (beams - len(hit))
+
+
 def apply_attack(
     attacker: Unit | Tower,
     target: Unit | Tower,
@@ -69,7 +80,7 @@ def apply_attack(
     towers: Iterable[Tower] = (),
 ) -> list[Unit | Tower]:
     """Deal one hit; splash attackers damage everything legal around the target, units
-    and towers alike. Returns everything it hit.
+    and towers alike. Returns everything it hit, and what it hit twice also twice.
 
     `units` and `towers` are all that might stand there; the attacker's own side among
     them is spared.
@@ -87,8 +98,10 @@ def apply_attack(
     damage = stats.damage * damage_scale * attacker.damage_multiplier
     hit: list[Unit | Tower] = [target]
     if stats.splash_radius > 0:
-        hit += [b for b in _exposed(attacker, units, towers) if b is not target
+        hit += [b for b in exposed(attacker, units, towers) if b is not target
                 and dist(target.x, target.y, b.x, b.y) <= stats.splash_radius + b.radius]
+    elif stats.targets_at_once > 1:
+        hit = _beam_targets(attacker, target, exposed(attacker, units, towers))
     for body in hit:
         deal(body, damage, events, stats.tower_multiplier)
     return hit

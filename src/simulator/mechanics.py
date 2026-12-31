@@ -130,6 +130,22 @@ def on_attack(unit: "Unit") -> None:
         break_charge(unit)
 
 
+# --------------------------------------------------------------- landing
+
+
+def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
+    """The blows that are due: what cards do to those around them when they land."""
+    due = [b for b in engine.blows if b.at <= engine.time + TIME_EPS]
+    engine.blows = [b for b in engine.blows if b.at > engine.time + TIME_EPS]
+    for blow in due:
+        stats = blow.unit.stats
+        for body in combat.exposed(blow.unit, engine.units, engine.towers):
+            if dist(blow.x, blow.y, body.x, body.y) <= stats.land_radius + body.radius:
+                combat.deal(body, stats.land_damage, events, stats.land_tower_multiplier)
+                if stats.land_stun > 0:
+                    stun(body, engine.time + stats.land_stun)
+
+
 # ----------------------------------------------------------------- stun
 
 

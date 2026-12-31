@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from src.simulator.constants import Side
-from tests.conftest import dummy_stats, make_engine, spawn_unit
+from tests.conftest import dummy_stats, force_hand, make_engine, spawn_unit
 
 BOTH_SIDES = pytest.mark.parametrize("side", [Side.BOTTOM, Side.TOP], ids=["bottom", "top"])
 
@@ -32,6 +32,20 @@ def lost(body):
 def spot(engine, side, x, y):
     """(x, y) as `side` sees it: it attacks upward from y = 0."""
     return (x, y) if side == Side.BOTTOM else engine.mirror(x, y)
+
+
+def play(engine, cards, side, name, x, y):
+    """Play a card at (x, y) as `side` sees it, and return the unit."""
+    player = engine.players[side]
+    force_hand(player, cards, [name, "knight", "archers", "goblins"])
+    player.elixir = 10.0
+    engine.play_card(side, 0, *spot(engine, side, x, y))
+    return engine.units[-1]
+
+
+def run(engine, seconds):
+    for _ in range(round(seconds / engine.arena.dt)):
+        engine.tick()
 
 
 def strike(engine, attacker, seconds=6.0):
@@ -96,3 +110,69 @@ def test_the_blast_of_wall_breakers_takes_the_troops_beside_the_building(cards, 
     above = bag(engine, Side.BOTTOM, 8.0, 12.0, flying=True)
     strike(engine, spawn_unit(engine, cards["wall_breakers"], Side.BOTTOM, 9.0, 10.8))
     assert lost(cannon) == lost(beside) == lost(above) == cards["wall_breakers"].damage
+
+
+# ---------------------------------------------------------- several targets
+
+
+@BOTH_SIDES
+def test_the_electro_wizard_hits_two_at_once_and_stuns_both(cards, arena, side):
+    engine = quiet(cards, arena)
+    wizard = spawn_unit(engine, cards["electro_wizard"], side, *spot(engine, side, 9.0, 8.0))
+    first, second, third = (bag(engine, side, *spot(engine, side, 9.0 + dx, 11.0))
+                            for dx in (0.0, 1.5, -2.5))
+    strike(engine, wizard)
+    beam = cards["electro_wizard"].damage
+    assert [lost(b) for b in (first, second, third)] == [beam, beam, 0.0]
+    assert first.frozen_until == second.frozen_until > engine.time
+    assert third.frozen_until == 0.0
+
+
+def test_a_lone_target_takes_both_beams(cards, arena):
+    engine = quiet(cards, arena)
+    alone = bag(engine, Side.BOTTOM, 9.0, 11.0)
+    bag(engine, Side.BOTTOM, 9.0, 14.5)         # half a tile beyond his reach
+    strike(engine, spawn_unit(engine, cards["electro_wizard"], Side.BOTTOM, 9.0, 8.0))
+    assert lost(alone) == 2 * cards["electro_wizard"].damage
+
+
+# ----------------------------------------------------------------- landing
+
+
+@pytest.mark.parametrize("name, damage, radius, air, tower_share, delay", [
+    ("electro_wizard", 159, 2.5, True, 0.0, 0.0),
+    ("ice_wizard", 69, 3.0, True, 0.0, 0.0),
+    ("mega_knight", 355, 2.2, False, 1.0, 0.3),
+    ("goblin_drill", 51, 2.0, False, 0.3, 0.0),
+])
+def test_what_a_card_does_where_it_lands(cards, arena, name, damage, radius, air,
+                                         tower_share, delay):
+    engine = make_engine(cards, arena)
+    tower = next(t for t in engine.towers if t.side == Side.BOTTOM and t.kind == "princess_left")
+    tower.side = Side.TOP                       # so that a hostile one stands in our half
+    engine.towers = [t for t in engine.towers if t.is_king or t is tower]
+    x, y = tower.x, tower.y - 2.5
+    reach = radius + 0.5
+    near = bag(engine, Side.BOTTOM, x + reach - 0.01, y)
+    far = bag(engine, Side.BOTTOM, x - reach - 0.01, y)
+    flyer = bag(engine, Side.BOTTOM, x, y, flying=True)
+    play(engine, cards, Side.BOTTOM, name, x, y)
+    run(engine, delay)
+    assert lost(near) == 0.0
+    engine.tick()
+    assert [lost(near), lost(far), lost(flyer)] == [damage, 0.0, damage if air else 0.0]
+    assert lost(tower) == pytest.approx(damage * tower_share)
+    run(engine, 0.5)
+    assert lost(near) == damage, "once, and long before the card itself can act"
+
+
+def test_the_electro_wizard_clears_a_swarm_where_he_is_put(cards, arena):
+    """His landing is what he is played for against a Skeleton Army at the tower."""
+    engine = quiet(cards, arena)
+    for dx in (-1.0, 0.0, 1.0):
+        spawn_unit(engine, cards["skeletons"], Side.TOP, 9.0 + dx, 9.0)
+    giant = spawn_unit(engine, cards["giant"], Side.TOP, 9.0, 10.0)
+    wizard = play(engine, cards, Side.BOTTOM, "electro_wizard", 9.0, 8.0)
+    engine.tick()
+    assert engine.units == [giant, wizard]
+    assert giant.frozen_until == pytest.approx(cards["electro_wizard"].land_stun)

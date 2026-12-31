@@ -90,6 +90,15 @@ class Tower:
 
 
 @dataclass
+class Blow:
+    """A hit that falls later than what causes it: a Mega Knight is still in the air."""
+    at: float                     # sim time
+    unit: Unit                    # whose hit it is
+    x: float                      # where it falls
+    y: float
+
+
+@dataclass
 class PendingSpell:
     side: Side                    # caster
     x: float
