@@ -24,13 +24,7 @@ def _in_sight(unit: Unit, other: Unit | Tower) -> float | None:
             or ahead > (stats.sight_ahead or stats.sight_range)):
         return None
     d = edge_dist(unit, other)
-    return d if d <= stats.sight_range and not _too_near(unit, other, d) else None
-
-
-def _too_near(unit: Unit, other: Unit | Tower, d: float) -> bool:
-    """Whether `other`, `d` tiles from edge to edge, stands in the blind ring of a Mortar.
-    What counts there is its middle, not its edge."""
-    return d + other.radius < unit.stats.min_range
+    return d if stats.min_range <= d + other.radius and d <= stats.sight_range else None
 
 
 def unit_acquire(unit: Unit, enemies: list[Unit], enemy_towers: list[Tower]) -> int | None:
@@ -58,7 +52,7 @@ def unit_keeps_lock(unit: Unit, target: Unit | Tower | None) -> bool:
     if target is None or target.hp <= 0:
         return False
     d = edge_dist(unit, target)
-    return d <= unit.stats.range and not _too_near(unit, target, d)
+    return d <= unit.stats.range and unit.stats.min_range <= d + target.radius
 
 
 def tower_acquire(tower: Tower, enemies: list[Unit]) -> int | None:

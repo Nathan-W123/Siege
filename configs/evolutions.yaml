@@ -59,8 +59,7 @@ executioner:
 
 firecracker:
   hp: 180
-  damage: 110
-  splash_radius: 2.0
+  damage: 25   # a spark, as its base
 
 furnace:
   hp: 480
