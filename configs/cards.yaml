@@ -826,6 +826,7 @@ ram_rider:
   rider_damage: 86
   rider_range: 5.5
   rider_hit_speed: 1.0
+  rider_load_time: 0.6
   rider_slow: 2.0
   slow_walk: 0.7
   load_time: 1.1

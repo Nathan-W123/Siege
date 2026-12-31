@@ -86,7 +86,7 @@ class Unit:
 
     @property
     def dashing(self) -> bool:
-        """On its way to the target it dashes to. Nothing hurts it meanwhile."""
+        """On its way to the target it dashes to. Nothing hurts, stops or moves it meanwhile."""
         return self.dash_target_id is not None and self.dash_target_id == self.target_id
 
     @property
@@ -125,6 +125,7 @@ class Tower:
     flying: ClassVar[bool] = False
     hidden: ClassVar[bool] = False
     underground: ClassVar[bool] = False
+    dashing: ClassVar[bool] = False
 
     def __post_init__(self) -> None:
         self.radius = self.stats.radius
@@ -144,6 +145,7 @@ class Blow:
     y: float
     way: tuple[float, float] | None = None   # the lane's direction; None = a landing
     damage: float = 0.0           # of the axe
+    heals: float = 0.0            # no blow, but so much health for its own side
 
 
 @dataclass

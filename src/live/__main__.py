@@ -319,6 +319,7 @@ def _build_driver(config, log):
     if config.decision_mode != "policy":
         return None
 
+    from src.agent.lookahead import Lookahead
     from src.agent.selfplay import checkpoint_card_levels, load_checkpoint
     from src.live.bridge import PolicyDriver
     from src.simulator.cards import load_arena, load_cards
@@ -337,8 +338,11 @@ def _build_driver(config, log):
     arena = scale_arena(load_arena(), levels)
 
     deck = config.eight_cards()
-    driver = PolicyDriver(net, card_names, cards, arena, deck)
+    driver = PolicyDriver(net, card_names, cards, arena, deck,
+                          lookahead=Lookahead() if config.look_ahead else None)
     log(f"Policy driving live play with deck: {', '.join(deck)}")
+    if config.look_ahead:
+        log("Moves are tried out in the simulator before one is played (look_ahead).")
     return driver
 
 

@@ -211,12 +211,13 @@ def apply_rage(spell: "PendingSpell", engine: "BattleEngine",
                friends: list["Unit | Tower"]) -> None:
     """Quicken own troops, buildings and towers in the zone (`mechanics.RAGE_PACE`).
 
-    Who leaves it keeps that for a while, but hardly longer than the zone lasts.
+    Who leaves it keeps that for a while, but hardly longer than the zone lasts. An own
+    Tesla that is down gets nothing: only the damage goes under the ground.
     """
     zone_ends = spell.zone_until or engine.time + RAGE_DURATION
     until = min(engine.time + RAGE_LINGERS, zone_ends + tick_interval("rage"))
     for b in friends:
-        if spell.hits(b):
+        if spell.hits(b) and not b.underground:
             b.raged_until = max(b.raged_until, until)
 
 
@@ -226,11 +227,11 @@ def apply_tornado(spell: "PendingSpell", engine: "BattleEngine", enemy_units: li
     How far depends on how fast they walk themselves: a Knight comes 4.5 tiles
     closer in all, a Giant 3.4, and a Hog Rider lands in the middle from anywhere.
     One that walks is not dragged into the water, and one that is still being
-    placed not at all.
+    placed or dashes not at all.
     """
     seconds = TORNADO_DURATION / total_ticks("tornado")
     for u in enemy_units:
-        if u.is_building or not u.stats.speed or engine._is_deploying(u):
+        if u.is_building or not u.stats.speed or engine._is_deploying(u) or u.dashing:
             continue
         d = dist(spell.x, spell.y, u.x, u.y)
         if d <= spell.radius + u.radius and d > 1e-6:

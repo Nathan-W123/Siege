@@ -87,7 +87,8 @@ def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
 
 def hide(unit: "Unit", engine: "BattleEngine") -> None:
     """A Royal Ghost and a Tesla are out of sight when they had nobody in reach for a
-    while (`CardStats.hides_after`). A Tesla that is frozen stays as it is."""
+    while (`CardStats.hides_after`), he from the moment he is played. A Tesla that is
+    frozen stays as it is."""
     if unit.is_building and engine._is_frozen(unit):
         unit.hides_at += engine.arena.dt
         return
@@ -131,9 +132,9 @@ def aim_dash(unit: "Unit", target: Unit | Tower, engine: "BattleEngine") -> bool
     target and after a stun, but not because it comes nearer. A dash ends with its target:
     she does not run on unhurt."""
     stats = unit.stats
-    if unit.dash_target_id == target.id:
+    if unit.dash_target_id == target.id and unit.cooldown <= TIME_EPS:
         return False
-    unit.dash_target_id = None
+    unit.dash_target_id = None              # it has gone, or she has struck it
     gap = edge_dist(unit, target)
     if unit.dash_aim_id != target.id or gap <= stats.range:
         unit.dash_aim_id = None
@@ -213,8 +214,10 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
         for body in hit:
             push_back(engine, body, unit.x, unit.y, stats.push_back, stats.push_all)
     if stats.heal_hit > 0:
+        # When all have struck: who is hurt in this tick is healed, whoever was first in line.
         middle = target if stats.one_shot else unit         # a spirit flies to its target
-        heal(engine, unit.side, middle.x, middle.y, stats.heal_radius, stats.heal_hit, unit)
+        engine.blows.append(Blow(now + engine.arena.dt, unit, middle.x, middle.y,
+                                 heals=stats.heal_hit))
     if stats.lane_return > 0:
         way = combat.way_to(unit, target)
         unit.rooted_until = now + stats.lane_return
@@ -228,8 +231,9 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
 
 
 def on_attack(unit: "Unit") -> None:
-    """A charge or a dash is spent by connecting; the ramp is not."""
-    if unit.charged or unit.dashing:
+    """A charge is spent by connecting; the ramp is not. Nor is a dash: nothing hurts a
+    Bandit in the 0.1 s after it either, so it ends when she moves next (`aim_dash`)."""
+    if unit.charged:
         break_charge(unit)
 
 
@@ -251,7 +255,7 @@ def strike_back(attacker: Unit | Tower, hit: list[Unit | Tower], engine: "Battle
     for giant in {b.id: b for b in hit if isinstance(b, Unit) and b.stats.reflect_radius}.values():
         stats = giant.stats
         if (engine._is_frozen(giant) or edge_dist(giant, attacker) >= stats.reflect_radius
-                or (isinstance(attacker, Unit) and attacker.dashing)):
+                or attacker.dashing):
             continue
         combat.deal(attacker, stats.reflect_tower_damage if isinstance(attacker, Tower)
                     else stats.reflect_damage, events)
@@ -279,13 +283,15 @@ def _tick_rider(unit: "Unit", engine: "BattleEngine", dt: float, events: list[di
     """The Ram Rider's bola: for the nearest enemy troop, and before it for one that
     she has not slowed yet."""
     stats, now = unit.stats, engine.time
-    unit.rider_cooldown = max(0.0, unit.rider_cooldown - dt * hit_pace(unit, now))
-    if unit.rider_cooldown > TIME_EPS:
+    unit.rider_cooldown -= dt * hit_pace(unit, now)
+    if unit.rider_cooldown > stats.rider_strike:       # her arm is still down
         return
     near = [(is_slowed(e, now, stats.slow_walk), d, e.id, e)
             for e in engine.units if e.side != unit.side and e.hp > 0 and not e.is_building
             and not e.hidden and (d := edge_dist(unit, e)) <= stats.rider_range]
     if not near:
+        unit.rider_cooldown = stats.rider_strike
+    if not near or unit.rider_cooldown > TIME_EPS:
         return
     body = min(near)[-1]
     combat.deal(body, stats.rider_damage * unit.damage_multiplier, events)
@@ -316,6 +322,9 @@ def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine"
     if not hook.caught:
         hook.left -= dt * hit_pace(unit, now)
         if -hook.left * HOOK_FLIES < away(body) - unit.radius:
+            return True
+        if body.dashing:
+            unit.hook, unit.cooldown = None, stats.hit_speed
             return True
         hook.caught = True
         for other in engine.units if _walks(body) else ():
@@ -360,8 +369,8 @@ def land(unit: "Unit", engine: "BattleEngine") -> None:
 
 
 def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
-    """The blows that are due: axes on their way back, and what cards do to those
-    around them where they land."""
+    """The blows that are due: axes on their way back, what cards do to those around them
+    where they land, and the healing that came with a hit."""
     due = [b for b in engine.blows if b.at <= engine.time + TIME_EPS]
     engine.blows = [b for b in engine.blows if b.at > engine.time + TIME_EPS]
     for blow in due:
@@ -369,6 +378,9 @@ def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
         enemies = combat.exposed(blow.unit, engine.units, engine.towers)
         if blow.way is not None:
             combat.fly(stats, blow.x, blow.y, blow.way, blow.way, blow.damage, enemies, events)
+            continue
+        if blow.heals > 0:
+            heal(engine, blow.unit.side, blow.x, blow.y, stats.heal_radius, blow.heals, blow.unit)
             continue
         if stats.land_heal > 0:
             heal(engine, blow.unit.side, blow.x, blow.y, stats.land_radius, stats.land_heal)
@@ -399,7 +411,7 @@ def on_stun(body: Unit | Tower) -> None:
         break_charge(body)
         break_ramp(body)
         body.dash_aim_id = body.hook = None
-        body.rider_cooldown = body.stats.rider_hit_speed
+        body.rider_cooldown = max(body.rider_cooldown, body.stats.rider_strike)
     body.cooldown = max(body.cooldown, body.stats.strike)
     if getattr(body.stats, "loads_first", False):
         body.cooldown = body.stats.hit_speed
@@ -417,6 +429,8 @@ def apply_stun(engine: "BattleEngine", bodies: list[Unit | Tower], x: float, y: 
 
 
 def stun(body: Unit | Tower, until: float) -> None:
+    if body.dashing:
+        return
     body.frozen_until = max(body.frozen_until, until)
     on_stun(body)
 
@@ -433,7 +447,7 @@ def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
     has come to rest. Here it is there at once and stands still for that time. Its
     strike, a charge and an inferno's ramp start over; only Sparky stays loaded.
     """
-    if (not isinstance(body, Unit) or body.is_building or body.hp <= 0
+    if (not isinstance(body, Unit) or body.is_building or body.hp <= 0 or body.dashing
             or (body.stats.steady and not push_all)):
         return
     dx, dy = body.x - x, body.y - y
@@ -457,6 +471,8 @@ def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: floa
     Of two slows only the stronger one works, as long as it lasts, and of two equal
     ones the longer.
     """
+    if body.dashing:
+        return
     if now < body.slowed_until - TIME_EPS and (
             (body.slow_walk + body.slow_hits, body.slowed_until) > (walk + hits, now + seconds)):
         return

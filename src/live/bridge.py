@@ -34,7 +34,9 @@ about what it cannot:
 
 The one thing that would be dishonest is inventing opponent elixir. The shadow
 engine holds a number for it like any engine, but no `human`-tier policy is
-given it, and `check_tier` rejects a `full`-tier one, which would read it.
+given it, and `check_tier` rejects a `full`-tier one, which would read it. Where
+moves are tried out before one is played (`Lookahead`), the enemy is taken to
+have `ENEMY_ELIXIR`, whatever he really has.
 """
 from __future__ import annotations
 
@@ -44,6 +46,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from src.agent import masking, obs_layout
+from src.agent.lookahead import Choice, Lookahead
 from src.agent.network import PolicyNetwork, masks_to_tensors, obs_to_tensors
 from src.live.learned.ground import stands_still
 from src.simulator.cards import ArenaConfig, CardStats
@@ -55,6 +58,9 @@ from src.simulator.entities import Unit
 # that the engine treats them as fully active. A live detection is by
 # definition a unit already on the arena.
 _LONG_AGO = -1000.0
+
+# What the enemy is taken to have while moves are tried out. Nobody can see it.
+ENEMY_ELIXIR = 5.0
 
 
 @dataclass
@@ -269,7 +275,10 @@ def _tile_of(x: float, y: float) -> tuple[float, float]:
 
 
 class PolicyDriver:
-    """Turns a live observation into a card + placement using a checkpoint."""
+    """Turns a live observation into a card + placement using a checkpoint.
+
+    With a `lookahead` the policy's move is one of several that are played on in
+    the simulator, and the one that comes out best is taken."""
 
     def __init__(
         self,
@@ -279,12 +288,14 @@ class PolicyDriver:
         arena: ArenaConfig,
         deck: list[str],
         deterministic: bool = True,
+        lookahead: Lookahead | None = None,
     ):
         check_tier(net)
         self.net = net
         self.card_to_id = {n: i for i, n in enumerate(card_names)}
         self.shadow = ShadowEngine(cards, arena, deck)
         self.deterministic = deterministic
+        self.lookahead = lookahead
         self.last_engine: BattleEngine | None = None
         # The tiles buildings stood on lately, each with the match time.
         self._buildings: dict[tuple[float, float], float] = {}
@@ -311,6 +322,8 @@ class PolicyDriver:
                                          masks_to_tensors(masks, device),
                                          deterministic=self.deterministic)
         choice, cell = int(actions[0, 0]), int(actions[0, 1])
+        if self.lookahead is not None:
+            choice, cell = self._best(engine, m["place"] & usable[:, None], (choice, cell))
         if choice == 0:
             return None
         slot = choice - 1
@@ -320,6 +333,13 @@ class PolicyDriver:
         if card.type != CardType.SPELL:
             tile = _free_tile(card, *tile, engine, standing)
         return LiveAction(slot=slot, card=card.name, tile=tile)
+
+    def _best(self, engine: BattleEngine, place: np.ndarray, choice: Choice) -> Choice:
+        """The move that comes out best: the policy's, waiting or one of the usual ones."""
+        engine.players[Side.TOP].elixir = ENEMY_ELIXIR
+        scores = self.lookahead.scores(engine, Side.BOTTOM, place,
+                                       also=(choice,) if choice[0] else ())
+        return max(scores, key=scores.get)
 
     def played(self, action: LiveAction) -> None:
         """The taps for `action` went out: a building stands there from now on,

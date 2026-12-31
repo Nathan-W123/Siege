@@ -12,9 +12,11 @@ import pytest
 from src.simulator import mechanics
 from src.simulator.combat import damage_unit
 from src.simulator.constants import Side
+from src.simulator.entities import Hook
 from src.simulator.movement import in_the_river
+from src.simulator.spell_effects import apply_clone
 from src.simulator.targeting import dist, edge_dist
-from tests.conftest import dummy_stats, make_engine, spawn_unit
+from tests.conftest import dummy_stats, make_engine, scaled_tables, spawn_unit
 from tests.test_mechanics import kings_only
 
 
@@ -86,6 +88,18 @@ def test_a_charge_hits_when_it_connects(cards, arena):
     assert 1_000_000.0 - bag.hp == pytest.approx(2 * cards["prince"].damage)
 
 
+@pytest.mark.parametrize("name,way", [("prince", 0.2), ("bandit", 1.5)])
+def test_a_charge_and_a_dash_need_no_strike(cards, arena, name, way):
+    """Also when only so much `way` is left once she runs, or he is at full speed."""
+    card = cards[name]
+    eng = kings_only(make_engine(cards, arena))
+    runner = spawn_unit(eng, card, Side.BOTTOM, 9.0, 4.0)
+    run_up = card.charge_distance + card.range if name == "prince" else card.dash_from
+    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 4.5 + runner.radius + run_up + way)
+    assert seconds_from_arrival_to_a_hit(eng, runner, bag) <= 0.11
+    assert 1_000_000.0 - bag.hp >= 2 * card.damage
+
+
 @pytest.mark.parametrize("chaser_first", [True, False])
 def test_a_unit_hits_what_walks_away_from_it(cards, arena, chaser_first):
     """Its strike goes on while it keeps up, whoever of the two moves first."""
@@ -150,6 +164,27 @@ def test_who_jumps_the_river_needs_no_bridge(cards, arena, name, jumps):
     assert crossed_at and any(on_a_bridge) != jumps and all(on_a_bridge) != jumps
 
 
+@pytest.mark.parametrize("side", list(Side))
+def test_who_is_in_the_water_goes_straight_ashore(cards, arena, side):
+    """A Tornado can drag somebody there, and a dash can end there with its target."""
+    eng = kings_only(make_engine(cards, arena))
+    knight = spawn_unit(eng, cards["knight"], side, 9.0, 16.0)
+    while in_the_river(knight.x, knight.y, arena):
+        assert eng.time < 3.0
+        eng.tick()
+    assert knight.x == 9.0
+
+
+def test_a_flyer_stops_over_the_river_when_its_target_is_in_reach(cards, arena):
+    eng = kings_only(make_engine(cards, arena))
+    dragon = spawn_unit(eng, cards["baby_dragon"], Side.BOTTOM, 9.0, 13.0)
+    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 16.0 + cards["baby_dragon"].range
+                     + dragon.radius + 0.5)
+    for _ in range(60):
+        eng.tick()
+    assert bag.hp < bag.stats.hp and dragon.y == pytest.approx(16.0, abs=0.2)
+
+
 # -------------------------------------------------------------------- dash
 
 
@@ -178,8 +213,25 @@ def test_a_bandit_charges_for_0_8_s_and_dashes(cards, arena, gap, seconds, side)
     seconds_to_a_hit(eng, victim)
     assert eng.time == pytest.approx(seconds)
     assert victim.stats.hp - victim.hp == bandit.stats.dash_damage
+    eng.tick()
     damage_unit(bandit, 10.0, [])
     assert bandit.hp == pytest.approx(bandit.stats.hp - 90.0), "only during the dash"
+
+
+@pytest.mark.parametrize("first", list(Side))
+def test_two_bandits_who_dash_at_each_other_both_miss(cards, arena, first):
+    """Nothing hurts her for a moment after the dash either. Otherwise the one who is first
+    in line would land first and be the only one who is hurt."""
+    eng = kings_only(make_engine(cards, arena))
+    both = [spawn_unit(eng, cards["bandit"], side, 9.0, 13.5 if side == Side.BOTTOM else 18.5)
+            for side in (first, first.other)]
+    for _ in range(15):
+        eng.tick()
+    assert dist(9.0, both[0].y, 9.0, both[1].y) < 2.0, "they have met"
+    assert [b.hp for b in both] == [b.stats.hp for b in both]
+    for _ in range(8):
+        eng.tick()
+    assert all(b.hp < b.stats.hp for b in both), "in time for the next blow"
 
 
 def test_a_bandit_walks_up_to_what_is_nearer(cards, arena):
@@ -189,7 +241,8 @@ def test_a_bandit_walks_up_to_what_is_nearer(cards, arena):
 
 
 @pytest.mark.parametrize("what,seconds", [
-    ("nothing", 0.3), ("it comes nearer", 0.3), ("another target", 0.8), ("a stun", 0.5 + 0.8)])
+    ("nothing", 0.3), ("it comes nearer", 0.3), ("another target", 0.8), ("a stun", 0.5 + 0.8),
+    ("a slow", 0.5)])
 def test_what_makes_a_bandit_charge_again(cards, arena, what, seconds):
     eng, bandit, victim = bandit_and_victim(cards, arena, 5.0)
     for _ in range(5):
@@ -201,12 +254,39 @@ def test_what_makes_a_bandit_charge_again(cards, arena, what, seconds):
         spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, victim.y)
     elif what == "a stun":
         mechanics.stun(bandit, eng.time + 0.5)
+    elif what == "a slow":              # does not, but the rest takes longer: 0.3 / 0.65
+        mechanics.slow(bandit, eng.time, 2.0, 0.35, 0.35)
     began = eng.time
     while not bandit.dashing:
         assert eng.time < 5.0
         charged = eng.time
         eng.tick()
     assert charged - began == pytest.approx(seconds)
+
+
+def dash_disturbed_by(eng, cards, bandit, what):
+    if what == "stun":
+        mechanics.stun(bandit, eng.time + 1.0)
+    elif what == "slow":
+        mechanics.slow(bandit, eng.time, 2.0, 0.35, 0.35)
+    elif what == "push":
+        mechanics.push_back(eng, bandit, bandit.x, bandit.y + 1.0, 1.8, push_all=True)
+    elif what == "tornado":
+        eng.spells.append(eng.cast(Side.TOP, cards["tornado"], bandit.x + 3.0, bandit.y))
+    elif what == "hook":
+        spawn_unit(eng, cards["fisherman"], Side.TOP, bandit.x + 8.0, bandit.y).hook = (
+            Hook(bandit.id, -9.0))
+
+
+@pytest.mark.parametrize("what", ["nothing", "stun", "slow", "push", "tornado", "hook"])
+def test_nothing_stops_a_dash(cards, arena, what):
+    eng, bandit, victim = bandit_and_victim(cards, arena, 6.0)
+    while not bandit.dashing:
+        assert eng.time < 2.0
+        eng.tick()
+    dash_disturbed_by(eng, cards, bandit, what)
+    assert seconds_to_a_hit(eng, victim) == pytest.approx(0.5)
+    assert bandit.x == 9.0 and victim.stats.hp - victim.hp == bandit.stats.dash_damage
 
 
 @pytest.mark.parametrize("side", list(Side))
@@ -217,6 +297,17 @@ def test_a_bandit_dashes_over_the_river(cards, arena, side):
     victim = spawn_unit(eng, dummy_stats(), side.other, 9.0, theirs)
     assert seconds_to_a_hit(eng, victim) == pytest.approx(1.2)
     assert bandit.x == 9.0
+
+
+def test_a_bandit_goes_ashore_before_she_charges(cards, arena):
+    """She is in the water when the target of her dash has fallen."""
+    eng = kings_only(make_engine(cards, arena))
+    bandit = spawn_unit(eng, cards["bandit"], Side.BOTTOM, 9.0, 16.0)
+    spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 22.5)
+    while bandit.dash_aim_id is None:
+        assert eng.time < 3.0
+        eng.tick()
+    assert not in_the_river(bandit.x, bandit.y, arena)
 
 
 def test_a_dash_ends_with_its_target(cards, arena):
@@ -235,6 +326,30 @@ def test_a_dash_ends_with_its_target(cards, arena):
     step = dist(*before, bandit.x, bandit.y)
     pace = bandit.stats.speed * arena.walking_speed
     assert step == pytest.approx(pace * arena.dt), "at her own pace"
+
+
+def test_a_dash_is_for_its_target_alone(cards, arena):
+    """That one falls right before somebody else: she hits as usual, and can be hurt."""
+    eng = kings_only(make_engine(cards, arena))
+    bandit = spawn_unit(eng, cards["bandit"], Side.BOTTOM, 9.0, 5.0)
+    target = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 11.0)
+    while not bandit.dashing:
+        assert eng.time < 3.0
+        eng.tick()
+    target.hp = 0.0
+    other = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, bandit.y + 1.2)
+    eng.tick()
+    damage_unit(bandit, 10.0, [])
+    assert bandit.hp == bandit.stats.hp - 10.0
+    seconds_to_a_hit(eng, other)
+    assert other.stats.hp - other.hp == bandit.stats.damage
+
+
+def test_a_dash_grows_with_the_level_like_every_hit(cards):
+    grown, first = scaled_tables(11)[0]["bandit"], cards["bandit"]
+    assert grown.damage > first.damage
+    assert grown.dash_damage / first.dash_damage == pytest.approx(
+        grown.damage / first.damage, rel=0.01)
 
 
 # ----------------------------------------------------------------- digging
@@ -326,6 +441,24 @@ def test_a_shield_takes_the_whole_hit_that_breaks_it(cards, arena, name):
     assert (unit.shield_hp, unit.hp, events) == (0.0, cards[name].hp, [])
     damage_unit(unit, 5_000.0, events)
     assert [e["type"] for e in events] == ["death"]
+
+
+def test_the_shield_of_an_ability_lets_the_rest_of_a_hit_through(cards, arena):
+    eng = make_engine(cards, arena)
+    unit = spawn_unit(eng, cards["knight"], Side.BOTTOM, 9.0, 8.0)
+    unit.shield_hp = 100.0
+    damage_unit(unit, 130.0, [])
+    assert (unit.shield_hp, unit.hp) == (0.0, unit.stats.hp - 30.0)
+
+
+def test_a_clone_keeps_a_shield_of_one(cards, arena):
+    eng = make_engine(cards, arena)
+    eng.spawn_units(cards["dark_prince"], Side.BOTTOM, 9.0, 8.0)
+    apply_clone(eng.cast(Side.BOTTOM, cards["clone"], 9.0, 8.0), eng, eng.units)
+    clone = eng.units[-1]
+    assert (clone.hp, clone.shield_hp) == (1.0, 1.0)
+    damage_unit(clone, 5_000.0, [])
+    assert (clone.hp, clone.shield_hp) == (1.0, 0.0)
 
 
 # -------------------------------------------------------------------- bombs

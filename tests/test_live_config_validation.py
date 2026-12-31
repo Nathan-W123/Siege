@@ -96,6 +96,11 @@ def test_the_example_config_waits_as_long_for_a_new_match_as_the_default():
     assert example.match_end_seconds == LiveConfig.match_end_seconds == 10.0
 
 
+@pytest.mark.parametrize("line,wanted", [("", True), ("  look_ahead: false\n", False)])
+def test_trying_moves_out_can_be_switched_off(tmp_path, line, wanted):
+    assert load_live_config(_write(tmp_path, BASE + line)).look_ahead is wanted
+
+
 def test_lists_left_empty_count_as_not_given(tmp_path):
     """`deck:` with nothing after it is read as None."""
     config = load_live_config(_write(tmp_path, BASE + "  deck:\n  placements:\n  priority:\n"))

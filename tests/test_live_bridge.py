@@ -15,6 +15,7 @@ import pytest
 import torch
 
 from src.agent import masking, obs_layout
+from src.agent.lookahead import Lookahead
 from src.agent.network import make_network
 from src.live.bridge import (
     LiveObservation,
@@ -390,9 +391,39 @@ def test_a_fresh_clone_has_a_policy_that_can_play_live():
     driver = _build_driver(config, lambda line: None)
     deck = config.eight_cards()
     action = driver.decide(_obs(hand=deck[:4], next_card=deck[4], own_elixir=10.0))
+    assert driver.lookahead is not None
+    assert _build_driver(replace(config, look_ahead=False), lambda line: None).lookahead is None
     assert action is not None and action.card == deck[action.slot]
     assert driver.last_engine.legal_deploy(
         Side.BOTTOM, driver.last_engine.cards[action.card], *action.tile)
+
+
+def test_a_move_that_comes_out_better_replaces_the_policys(cards, arena):
+    """The policy here always waits, also while a Hog Rider comes over the bridge."""
+    torch.manual_seed(6)
+    net = make_network(len(cards), SMALL)
+    net.card_head.bias.data[0] = 100.0
+    seen = _obs(hand=["cannon", "knight", "goblins", "giant"], own_elixir=6.0, units=[
+        PerceivedUnit(card="hog_rider", tile_x=3.5, tile_y=17.5, hostile=True)])
+    assert PolicyDriver(net, list(cards), cards, arena, DECK).decide(seen) is None
+    driver = PolicyDriver(net, list(cards), cards, arena, DECK, lookahead=Lookahead())
+    assert driver.decide(seen) is not None
+    seen.playable = (False,) * HAND_SIZE
+    assert driver.decide(seen) is None
+
+
+def test_only_moves_that_the_game_takes_are_tried_out(cards, arena):
+    seen = _obs(hand=["knight", "archers", "cannon", "fireball"], units=[CANNON],
+                playable=(True, False, True, False), refused=[("goblins", (3.0, 9.0))])
+    driver = _always_plays(cards, arena, 0, _obs())
+    driver.lookahead, tried = Lookahead(most=100), []
+    driver.lookahead._try = lambda engine, side, action: tried.append(action) or 0.0
+    assert driver.decide(seen) is None, "nothing came out better than waiting"
+    assert {a.slot for a in tried if a} == {0, 2}
+    engine = driver.last_engine
+    assert engine.players[Side.TOP].elixir == 5.0, "a guess: nobody sees it"
+    assert all(_allowed(driver, seen, (a.x, a.y)) for a in tried if a)
+    assert tried[1].slot == 0, "the policy's own move is among them"
 
 
 def test_driver_is_deterministic_by_default(cards, arena):

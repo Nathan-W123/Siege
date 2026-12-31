@@ -305,6 +305,7 @@ def test_a_battle_healer_heals_all_around_her_with_each_hit(cards, arena, side):
     scratched = patient(engine, side, 9.0, 7.0, missing=10.0)
     building = patient(engine, side, 7.0, 7.0, type=CardType.BUILDING, lifetime=1e9)
     strike(engine, healer)
+    engine.tick()
     amount = cards["battle_healer"].heal_hit
     assert healer.hp == 400.0 and lost(foe) == cards["battle_healer"].damage
     assert [lost(u) for u in (near, far, flyer, scratched, building)] == pytest.approx(
@@ -319,6 +320,7 @@ def test_a_heal_spirit_heals_where_it_lands(cards, arena, side):
     near, far, behind = (patient(engine, side, *at)
                          for at in ((11.99, 11.0), (5.99, 11.0), (9.0, 7.5)))
     strike(engine, spirit)
+    engine.tick()
     assert spirit not in engine.units and lost(foe) == cards["heal_spirit"].damage
     assert [lost(u) for u in (near, far, behind)] == [
         300.0 - cards["heal_spirit"].heal_hit, 300.0, 300.0]
@@ -333,6 +335,24 @@ def test_a_battle_healer_heals_where_she_lands(cards, arena, side):
     run(engine, 0.5)
     assert [lost(u) for u in (near, far, foe)] == [
         300.0 - cards["battle_healer"].land_heal, 300.0, 0.0]
+
+
+def test_battle_healers_of_both_sides_gain_the_same(cards, arena):
+    """All strike in the same tick. The first in line must not heal before the one beside her
+    is hurt."""
+    engine = quiet(cards, arena)
+    four = [spawn_unit(engine, cards["battle_healer"], side, x, y)
+            for side, y in ((Side.BOTTOM, 9.0), (Side.TOP, 11.0)) for x in (8.0, 10.0)]
+    run(engine, 3.0)
+    assert len({u.hp for u in four}) == 1 and four[0].hp < four[0].stats.hp
+
+
+def test_how_much_is_healed():
+    """At level 11, where most players know the cards."""
+    eleven, _ = scaled_tables(11)
+    healer, spirit = eleven["battle_healer"], eleven["heal_spirit"]
+    assert (healer.heal_hit, healer.land_heal) == (101.0, 201.0)
+    assert spirit.heal_hit == 400.0
 
 
 def test_nobody_heals_a_clone(cards, arena):
@@ -750,16 +770,28 @@ def test_the_rider_throws_at_troops_while_her_ram_runs_on(cards, arena):
     assert cannon.hp == cannon.stats.hp
 
 
-def test_a_stun_makes_the_rider_load_again(cards, arena):
+def test_a_stun_makes_the_rider_aim_again(cards, arena):
     engine, bola = quiet(cards, arena), cards["ram_rider"].rider_damage
     ram = spawn_unit(engine, cards["ram_rider"], Side.BOTTOM, 9.0, 8.0)
     victim = bag(engine, Side.BOTTOM, 12.0, 9.0)
     run(engine, 1.0)
     mechanics.stun(ram, engine.time + 0.5)      # a moment before the second throw
-    run(engine, 1.4)
+    run(engine, 0.8)
     assert lost(victim) == bola
-    run(engine, 0.3)
+    run(engine, 0.2)
     assert lost(victim) == 2 * bola
+
+
+def test_the_rider_aims_at_who_comes_near_before_she_throws(cards, arena):
+    engine = quiet(cards, arena)
+    ram, = engine.spawn_units(cards["ram_rider"], Side.BOTTOM, 9.0, 8.0)
+    victim = bag(engine, Side.BOTTOM, 12.0, 9.0)
+    assert until(engine, lambda: lost(victim) > 0, 3.0) == pytest.approx(
+        ram.stats.deploy_time + 0.4, abs=0.11)
+    victim.hp = 0.0
+    run(engine, 2.0)
+    victim = bag(engine, Side.BOTTOM, 12.0, ram.y)
+    assert until(engine, lambda: lost(victim) > 0, 3.0) == pytest.approx(0.4, abs=0.11)
 
 
 def test_a_firecracker_showers_what_stands_behind_her_target(cards, arena):

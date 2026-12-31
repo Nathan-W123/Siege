@@ -342,6 +342,7 @@ cards:
     load_time: {table: 1.2, today: 1.1, changed: [2026-01]}
     charge_distance: {table: 3.0, today: 2.5, changed: [2024-06, 2024-07, 2025-10]}
     rider_hit_speed: {table: 1.1, today: 1.0, changed: [2026-12]}
+    rider_load_time: {table: 0.7, today: 0.6, changed: [2026-12]}
   lava_hound:
     hp: {table: 3150, today: 2961, changed: [2023-10], note: the page has only -6%}
     damage: {table: 45, today: 59, level_11: 71, changed: [2026-10]}

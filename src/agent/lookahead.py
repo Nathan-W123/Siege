@@ -3,12 +3,14 @@
 For every card that it can pay for and a handful of useful places it plays a copy of the match
 on for some seconds, with a scripted bot for both sides, and takes what leaves it best off. It
 needs no trained policy, and it wins nearly every match against the bot that it plays on with.
-One decision takes about a tenth of a second, so it is a source of examples (`learn.py`) and
-no player for live use. `search.py` is its counterpart for a policy that exists: that one tries
-out only what the policy would think of.
+One decision takes about a tenth of a second.
 
-Simulator only. The teacher sees the exact board and the enemy's elixir. The order of the
-enemy's cards is shuffled in every copy, so that no decision rests on a hand nobody can know.
+`learn.py` takes its examples from it. There it sees the exact board and the enemy's elixir.
+Live play tries the policy's move out with it (`look_ahead` in configs/live_play.yaml), on what
+the screen shows and with a guess for that elixir. The order of the enemy's cards is shuffled in
+every copy, so that no decision rests on a hand nobody can know. `search.py` is its counterpart
+for the simulator only: that one tries out what a policy finds likeliest, and lets policies
+play on.
 """
 from __future__ import annotations
 

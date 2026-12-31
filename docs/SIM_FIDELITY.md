@@ -199,15 +199,16 @@ charge; being body-blocked, pushed or stunned resets it. Without it the "cheap b
 defence is worth nothing, and a Prince is just an expensive troop.
 
 **Dash — Bandit.** She had a run-up like a Prince. Now she dashes at a target that is 3.5 to 6
-tiles away, over the river as well, and nothing hurts her meanwhile. Before that she stands and
-charges for 0.8 s (`dash_wait`), and that is when she can be hit. A stun or another target starts
-it again.
+tiles away, over the river as well. Nothing stops or moves her meanwhile, and nothing hurts her
+until 0.1 s after. Before that she stands and charges for 0.8 s (`dash_wait`), and that is when
+she can be hit. A stun or another target starts it again.
 
-**Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost who has had nobody in reach for
-1.8 s; circles and spells still hit him. He used to have a charge, which he does not have in the
-game. A Tesla goes under the ground after 0.8 s. There only Earthquake, Freeze and the damage of
-Rage reach it (`reaches_hidden`), and the slow of an Ice Golem's end. It needs 0.8 s to come up
-(`up_time`) before the 0.4 s of its strike begin, and a frozen one stays where it is.
+**Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost from the moment he is played
+until he has somebody in reach, and again 1.8 s after the last one; circles and spells still hit
+him. He used to have a charge, which he does not have in the game. A Tesla goes under the ground
+after 0.8 s. There only Earthquake, Freeze and the damage of Rage reach it (`reaches_hidden`), and
+the slow of an Ice Golem's end. It needs 0.8 s to come up (`up_time`) before the 0.4 s of its
+strike begin, and a frozen one stays where it is.
 
 **Digging — Miner, Goblin Drill.** `deploy_anywhere` lets them past the placement rules. They
 used to stand there at once; now they dig from their king tower, 2.2 s for a Miner and 4.7 s for
@@ -242,7 +243,7 @@ Amounts are those of the card's first level.
 | Valkyrie | circle around her target | around herself |
 | Mortar | shot at everything | not at what is nearer than 3.5 tiles (`min_range`) |
 | Fisherman | only his slap | a hook for targets on the ground 3.5 to 7 tiles away: it pulls a troop to him and him to a building (`hook_*`) |
-| Ram Rider | only the ram | her bola: 86 every 1.1 s to a troop within 5.5 tiles, and 70% off its walk for 2 s (`rider_*`) |
+| Ram Rider | only the ram | her bola: 86 every 1.1 s to a troop within 5.5 tiles, the first after 0.4 s, and 70% off its walk for 2 s (`rider_*`) |
 | Firecracker | 90 in a circle of 1.5 | five sparks of 25 that fly on from her target (`sparks`); each shot throws her 1.5 tiles back |
 | Sparky | stood still | thrown 0.75 tiles back |
 | Electro Giant | only hit buildings | also strikes back at every unit and tower that hits him from less than 2 tiles away: 120, to towers 80, and a stun of 0.5 s (`reflect_*`). Spells, blasts and landings are no attacks |
@@ -448,9 +449,10 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - Shots of units and towers hit at once; only thrown spells and the Executioner's axe take time.
   A boulder rolls 2.8 tiles a second in the game, and one can step aside.
 - A pushed or hooked troop is moved in one step and then stands still, instead of sliding. For
-  that time it counts as frozen, also in what the networks see. Units do not push each other aside
-  by their mass: tanks walk through lighter ones, and the last of a big swarm may wait behind the
-  others at a tower.
+  that time it counts as frozen, also in what the networks see.
+- Units do not push each other aside by their mass. Whoever goes only for buildings walks through
+  enemy troops, a Hog Rider as well as a Golem, so that a body in the way no longer ends a ram's
+  charge. The last of a big swarm may wait behind the others at a tower.
 - Who walks into a Poison, an Earthquake or a Rage notices it up to half a second later. A unit
   has one slow at a time, the strongest.
 - The Goblin Giant's throwers fight only after his fall. The units of a card come at once, in the
@@ -463,15 +465,18 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - At level 1, where training runs, 4% of all pairs of cards and towers need one hit fewer than at
   level 11, mostly where it takes five or more.
 - Units turn at once, and Clone's copies wait for the normal second before they act. Healing
-  comes at once, in the game over a second.
+  comes at once, in the game over a second. A Phoenix's egg can be aimed at from the first moment,
+  in the game only after 0.3 s.
 
 **Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines and Ronin are
 not in the table and keep their estimates, on the scale of a Common. So do Little Prince, Boss
 Bandit and Goblinstein. Royal Delivery and Barbarian Barrel have no share for towers there and
 keep 35%.
 
-**The bots** aim a spell at where somebody stands when they play it. Those that walk may be gone
-when it lands.
+**The bots** became better on the same day. They had never played Balloon, Golem, Lava Hound, Ram
+Rider, Royal Giant or Royal Hogs, and had thrown their cheapest spell at empty ground to get at the
+next card. With equal decks the new ones win 53 of 70 matches against the old. They still aim a
+spell at where somebody stands when they play it; those that walk may be gone when it lands.
 
 ---
 

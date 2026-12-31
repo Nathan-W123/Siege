@@ -259,14 +259,17 @@ class BattleEngine:
                 x=ux,
                 y=uy,
                 hp=hp_override if hp_override is not None else card.hp,
-                shield_hp=card.shield if hp_override is None else 0.0,
+                shield_hp=card.shield if hp_override is None else min(card.shield, hp_override),
                 cooldown=(card.hit_speed if card.loads_first or card.load_time is None
                           else card.strike),
                 elixir_value=card.cost / max(card.count, 1),
                 elixir_paid=paid,
                 expires_at=self.time + card.lifetime if card.lifetime else 0.0,
                 deployed_at=ready - card.deploy_time,
-                hides_at=ready + card.hides_after,
+                # A Royal Ghost comes out of sight, a Tesla goes under the ground.
+                hides_at=(ready + card.hides_after if card.type == CardType.BUILDING
+                          else self.time - self.arena.dt),
+                rider_cooldown=card.rider_strike,
             )
             if hp_override is not None:
                 u.max_hp = hp_override

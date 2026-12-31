@@ -33,8 +33,8 @@ LOW_BUILDING, LOW_SHARE = 54.0, 0.55
 # bottom edge. Most flyers share one height; those listed fly lower or higher.
 FLYER_LIFT = 70.0
 LIFT = {"minions": 30.0, "minion_horde": 30.0, "bats": 30.0, "mega_minion": 30.0,
-        "phoenix": 40.0, "skeleton_dragons": 50.0, "lava_pup": 50.0,
-        "inferno_dragon": 80.0}
+        "phoenix": 40.0, "phoenix_hatched": 40.0, "skeleton_dragons": 50.0,
+        "lava_pup": 50.0, "inferno_dragon": 80.0}
 
 # The balloon is measured from the top edge of its box instead, because the box
 # often leaves out the basket.

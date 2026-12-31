@@ -61,6 +61,8 @@ class LiveConfig:
     # would be asked to choose from cards it cannot pay for.
     elixir_bar: Rect | None = None
     checkpoint: str | None = None
+    # Try the policy's move and others out in the simulator, and play the best.
+    look_ahead: bool = True
     deck: tuple[str, ...] = ()
     # The models that read the arena, and the pictures of your eight cards that
     # `--enroll-hand` takes. Paths relative to where the runner is started.
@@ -278,7 +280,7 @@ _StrictLoader.add_constructor(
 
 # Settings whose default lives in `LiveConfig`.
 _OPTIONAL = {"unit_weights": str, "card_weights": str, "hand_pictures": str,
-             "match_end_seconds": float}
+             "match_end_seconds": float, "look_ahead": bool}
 
 
 def load_live_config(path: Path | str, setting_up: bool = False,

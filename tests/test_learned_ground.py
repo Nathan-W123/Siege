@@ -51,7 +51,7 @@ def test_an_unknown_card_is_taken_for_a_ground_troop(cards, card):
 # Measured on match footage, good to about 5 pixels.
 @pytest.mark.parametrize("card, below", [
     ("baby_dragon", 70), ("flying_machine", 70), ("lava_hound", 70), ("inferno_dragon", 80),
-    ("skeleton_dragons", 50), ("lava_pup", 50), ("phoenix", 40), ("minions", 30),
+    ("skeleton_dragons", 50), ("lava_pup", 50), ("phoenix", 40), ("phoenix_hatched", 40), ("minions", 30),
     ("minion_horde", 30), ("bats", 30), ("mega_minion", 30)])
 def test_a_flying_unit_stands_this_far_below_the_middle_of_its_box(cards, card, below):
     box = _box((9.0, 16.0), 60, below=0)
