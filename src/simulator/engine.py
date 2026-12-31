@@ -159,13 +159,13 @@ class BattleEngine:
         own_half = y < a.river_y_min if side == Side.BOTTOM else y > a.river_y_max
         if own_half:
             return True
-        if card.type == CardType.BUILDING:
-            return False
-        # Troop in enemy territory: only in an unlocked pocket.
+        # Enemy territory: only in an unlocked pocket.
         lane = "left" if x < a.width / 2 else "right"
         if self.lanes == "right" and lane == "left":
             return False
-        if not self.pocket_unlocked(side, lane):
+        # Royal Recruits stand in a row right across the board and need both.
+        needed = ("left", "right") if card.summon_width > a.width / 2 else (lane,)
+        if not all(self.pocket_unlocked(side, open_lane) for open_lane in needed):
             return False
         behind_river = y - a.river_y_max if side == Side.BOTTOM else a.river_y_min - y
         return behind_river < POCKET_DEPTH

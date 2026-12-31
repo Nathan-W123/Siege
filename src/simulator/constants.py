@@ -50,7 +50,7 @@ TIME_EPS = 1e-9
 PLACE_COLS = 9   # 18 / 2
 PLACE_ROWS = 16  # 32 / 2
 
-# How many tiles behind the river a fallen princess tower opens for troops, on
+# How many tiles behind the river a fallen princess tower opens for troops and buildings, on
 # its own half of the width. Measured on recordings of the game: the forbidden
 # red ground starts there again, well in front of the tower's old place.
 POCKET_DEPTH = 4.0

@@ -306,6 +306,17 @@ def _allowed(driver, observation, at):
     return bool(place[0][masking.cell_index(int(at[0] // 2), int(at[1] // 2))])
 
 
+def test_a_building_beyond_the_river_fits_into_the_half_that_is_open(cards, arena):
+    """At x = 9 a troop stands right of the middle. A building would reach across it."""
+    fallen = {(True, "princess_right"): (False, 0.0)}
+    for card, at_the_middle in (("knight", True), ("cannon", False)):
+        observation = _obs(hand=[card, "archers", "goblins", "giant"], towers=fallen)
+        driver = _always_plays(cards, arena, 0, observation)
+        assert _allowed(driver, observation, (9.0, 19.0)) == at_the_middle
+        assert _allowed(driver, observation, (11.0, 19.0))
+        assert not _allowed(driver, observation, (7.0, 19.0))
+
+
 def test_a_building_that_is_missed_for_a_moment_still_stands(cards, arena):
     driver = _always_plays(cards, arena, 0, _obs())
     assert _allowed(driver, _obs(match_time=8.0), (9.5, 10.5))

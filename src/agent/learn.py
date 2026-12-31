@@ -99,7 +99,8 @@ class BotTeacher:
         want = self.bot.decide(engine, side)
         if want is None:
             return Lesson([WAIT], [0.0], 1.0, 0.0) if self.rng.random() < WAITS_KEPT else None
-        choice = (want.slot + 1, cell_at(engine, side, want.x, want.y))
+        card = engine.players[side].hand[want.slot]
+        choice = (want.slot + 1, cell_at(engine, side, card, want.x, want.y))
         return Lesson([choice], [0.0], WAITS_KEPT, 1.0)
 
 

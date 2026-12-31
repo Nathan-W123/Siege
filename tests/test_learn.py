@@ -67,7 +67,8 @@ def test_a_mirrored_example_is_what_the_mirrored_match_gives(cards, arena, net, 
     examples = []
     for match, x in ((engine, 3.0), (turned(engine, arena), arena.width - 3.0)):
         obs, masks = seat("policy", side, net, cards).look(match)
-        lesson = learn.Lesson([WAIT, (1, cell_at(match, side, x, 9.0))], [0.0, 0.02], 1.0, 1.0)
+        cell = cell_at(match, side, cards["knight"], x, 9.0)
+        lesson = learn.Lesson([WAIT, (1, cell)], [0.0, 0.02], 1.0, 1.0)
         example = learn.pack(net, obs, masks, lesson, 0)
         del example["step"]
         examples.append(example | {"value": np.float32(0.5)})

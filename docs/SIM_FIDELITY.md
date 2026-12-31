@@ -399,7 +399,10 @@ off the board. The heaviest (Giant, P.E.K.K.A, Golem, Prince and 11 others) do n
 for The Log.
 
 **Where one may play.** The ground behind a fallen princess tower is open for four tiles behind
-the river (`constants.POCKET_DEPTH`), as on recordings, not up to the tower's own row.
+the river (`constants.POCKET_DEPTH`), as on recordings, not up to the tower's own row. Buildings
+may go there too, and Royal Recruits only when both princess towers have fallen: so say the
+Clash Royale Wiki's pages on the Goblin Cage and on Royal Recruits. Before, no building could
+cross the river, and Royal Recruits could once one tower was down.
 
 **Formations.** Swarms fell in a random clump half a tile wide. They stand in a ring as
 wide as their card says, Royal Hogs and Royal Recruits in a line of 3.5 and 14 tiles:
@@ -505,8 +508,6 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   that the reader learned from, so it may take him for anyone.
 - **Tower troops.** Both side towers are always Tower Princesses: no Cannoneer, no Dagger Duchess,
   no Royal Chef.
-- **Buildings beyond the river.** When a princess tower has fallen, only troops may go up to four tiles
-  into that half. The game may allow buildings there too: no source for it was found.
 - **What Supercell has rebuilt since the table** is here only in part. The Furnace walks and shoots,
   but no page says when its first shot comes or how wide it is. The Goblin Hut stays shut until an
   enemy troop is near; that near means 6 tiles is only from a search result (Fandom and RoyaleAPI

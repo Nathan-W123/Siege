@@ -95,7 +95,7 @@ def test_it_does_not_spend_the_elixir_of_a_spell_that_takes_a_tower(cards, arena
     tower = next(t for t in engine.towers_of(side.other) if t.kind == "princess_left")
     tower.hp = 40.0
     scores = Lookahead(horizon=6.0, most=40).scores(engine, side)   # in 12 s it can do both
-    finish = (1, cell_at(engine, side, tower.x, tower.y))
+    finish = (1, cell_at(engine, side, engine.players[side].hand[0], tower.x, tower.y))
     # Waiting is as good: a moment later it can still do it.
     assert scores[finish] == pytest.approx(max(scores.values()), abs=0.1)
     others = [value for choice, value in scores.items() if choice[0] > 1]
@@ -146,7 +146,8 @@ def test_what_it_tries_is_legal_and_changes_nothing(cards, arena):
         action = action_of(engine, Side.TOP, choice)
         if action is not None:
             assert place[action.slot, choice[1]]
-            assert cell_at(engine, Side.TOP, action.x, action.y) == choice[1]
+            card = engine.players[Side.TOP].hand[action.slot]
+            assert cell_at(engine, Side.TOP, card, action.x, action.y) == choice[1]
 
 
 def test_the_places_of_both_sides_are_mirror_images(cards, arena):
@@ -162,6 +163,43 @@ def test_the_places_of_both_sides_are_mirror_images(cards, arena):
             spots[side] = places(engine, side, cards[name])
         turned = [(x, arena.height - y) for x, y in spots[Side.TOP]]
         assert np.allclose(spots[Side.BOTTOM], turned), name
+
+
+@pytest.mark.parametrize("side", list(Side))
+def test_it_tries_the_last_tiles_before_the_river(cards, arena, side):
+    """Their cell reaches into the river, where no card may go. The Log rolls furthest from
+    there, and a troop meets who comes over the bridge."""
+    def own(y):
+        return y if side == Side.BOTTOM else arena.height - y
+
+    engine = make_engine(cards, arena)
+    engine.players[side].elixir = 10.0
+    engine.players[side].hand[:] = [cards[n] for n in ("log", "knight", "cannon", "zap")]
+    engine.spawn_units(cards["goblins"], side.other, 3.5, own(17.6))
+    place = build_action_masks(engine, side)["place"]
+    edge = {(slot, x) for slot, cell in Lookahead(most=99).options(engine, side, place)
+            for action in [action_of(engine, side, (slot, cell))]
+            if action is not None and own(action.y) == 13.0
+            for x in [action.x]}
+    assert {(1, 3.0), (1, 15.0), (2, 3.0)} <= edge      # the Goblins, a tower, the Goblins
+
+
+def test_it_tries_a_miner_beside_the_towers(cards, arena):
+    """The game takes nobody on top of a tower."""
+    engine = make_engine(cards, arena)
+    towers = engine.towers_of(Side.TOP)
+    spots = places(engine, Side.BOTTOM, cards["miner"])
+    for tower in (t for t in towers if not t.is_king):
+        assert min(abs(x - tower.x) for x, y in spots if y == tower.y) == 3.0
+    assert (towers[1].x, towers[1].y) in places(engine, Side.BOTTOM, cards["fireball"])
+
+
+@pytest.mark.parametrize("name", ["knight", "cannon"])
+def test_it_tries_the_half_of_a_fallen_tower(cards, arena, name):
+    engine = make_engine(cards, arena)
+    assert max(y for _, y in places(engine, Side.BOTTOM, cards[name])) < 15
+    next(t for t in engine.towers_of(Side.TOP) if t.kind == "princess_left").hp = 0.0
+    assert (3.5, 19.0) in places(engine, Side.BOTTOM, cards[name])
 
 
 def test_it_does_not_know_the_enemys_hand(cards, arena):

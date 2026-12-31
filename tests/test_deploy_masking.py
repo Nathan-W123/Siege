@@ -49,24 +49,31 @@ def test_spell_mask_full_grid(cards, arena):
     assert masks["place"][2].all()
 
 
-def test_building_mask_own_half_even_with_pocket(cards, arena):
+def beyond_the_river(mask):
+    """(row, column) of the cells in the enemy's half."""
+    return {divmod(int(c), PLACE_COLS) for c in np.flatnonzero(mask) if c // PLACE_COLS > 7}
+
+
+@pytest.mark.parametrize("fallen", [["princess_left"], ["princess_left", "princess_right"]])
+def test_troops_and_buildings_go_beyond_the_river_where_a_tower_has_fallen(cards, arena, fallen):
     env = make_env(cards, arena)
     env.reset(seed=0)
     for t in env.engine.towers:
-        if t.side == Side.TOP and t.kind == "princess_left":
+        if t.side == Side.TOP and t.kind in fallen:
             t.hp = 0.0
     force_hand(env.engine.players[Side.BOTTOM], cards,
-               ["knight", "cannon", "fireball", "giant"])
+               ["knight", "cannon", "fireball", "royal_recruits"])
     env.engine.players[Side.BOTTOM].elixir = 10.0
-    masks = env.build_masks(Side.BOTTOM)
-    b_slot, t_slot = 1, 0
-    assert rows_of(masks["place"][b_slot]) == set(range(7))
-    troop_rows = rows_of(masks["place"][t_slot])
-    assert troop_rows > set(range(7))  # pocket rows unlocked for troops
+    place = env.build_masks(Side.BOTTOM)["place"]
     # The four tiles behind the river, y = 17 to 21: of the cells' middles only y = 19, row 9.
-    pocket_cells = np.flatnonzero(masks["place"][t_slot])
-    pocket = {(c // PLACE_COLS, c % PLACE_COLS) for c in pocket_cells if c // PLACE_COLS > 7}
-    assert pocket == {(9, col) for col in range(4)}  # the fallen tower's half only
+    # The column in the middle, x = 9, belongs to the right half.
+    pocket = {(9, col) for col in (range(4) if len(fallen) == 1 else range(PLACE_COLS))}
+    for slot in (0, 1):
+        assert rows_of(place[slot]) == {*range(7), 9}
+        assert beyond_the_river(place[slot]) == pocket
+    # Their row is as wide as the arena, so they need both halves.
+    assert beyond_the_river(place[3]) == (set() if len(fallen) == 1 else pocket)
+    assert rows_of(place[3]) >= set(range(7))
 
 
 def test_perspective_flip_mask_for_top(cards, arena):

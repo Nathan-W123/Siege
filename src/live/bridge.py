@@ -256,9 +256,11 @@ def _free_tiles(card: CardStats, x: float, y: float, engine: BattleEngine,
                 standing: list[tuple[float, float, float]]) -> list[tuple[float, float]]:
     """Those of the four tiles around (x, y) that take a troop or building."""
     own, arena = _BUILDING if card.type == CardType.BUILDING else 0.5, engine.arena
+    corners = {own - 0.5, 0.5 - own}        # from its middle to the outermost tiles it covers
     return [(tx, ty) for ty in (y - 0.5, y + 0.5) for tx in (x - 0.5, x + 0.5)
             if own <= tx <= arena.width - own and own <= ty <= arena.height - own
-            and engine.legal_deploy(Side.BOTTOM, card, tx, ty)
+            and all(engine.legal_deploy(Side.BOTTOM, card, tx + dx, ty + dy)
+                    for dx in corners for dy in corners)
             and all(abs(tx - bx) >= half + own or abs(ty - by) >= half + own
                     for bx, by, half in standing)]
 

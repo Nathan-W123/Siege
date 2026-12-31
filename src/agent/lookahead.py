@@ -73,30 +73,41 @@ def places(engine: BattleEngine, side: Side, card: CardStats) -> list[tuple[floa
                 wait = engine.cast(side, card, unit.x, unit.y).resolve_at - engine.time
                 way = unit.stats.speed * engine.arena.walking_speed * wait
                 spots.append((unit.x, unit.y + (way if unit.side == Side.BOTTOM else -way)))
-        spots += [(t.x, t.y) for t in princesses or towers]
+        # Who digs comes up beside a tower: the game takes nobody on top of it.
+        beside = 3.0 if card.deploy_anywhere else 0.0
+        middle = engine.arena.width / 2
+        spots += [(t.x + math.copysign(beside, middle - t.x), t.y) for t in princesses or towers]
         if card.type == CardType.SPELL and card.spell_damage <= 5 and not card.spawn:
             # Rage, Clone and the like are for one's own.
             friends = sorted(engine.units_of(side), key=lambda u: -u.elixir_value)
             spots += [(u.x, u.y) for u in friends[:3]]
         return spots
+    pocket = [own(x, 19.0) for lane, x in (("left", 3.5), ("right", 14.5))
+              if engine.pocket_unlocked(side, lane)]
     if card.type == CardType.BUILDING:
-        return [own(x, y) for x, y in ((9, 10.5), (6.5, 10.5), (11.5, 10.5), (4, 9.5), (14, 9.5),
-                                       (3.5, 13.5), (14.5, 13.5), (9, 6))]
-    spots = [own(x, y) for x in (3.5, 14.5) for y in (3.0, 9.0, 13.8)]
+        return pocket + [own(x, y) for x, y in (
+            (9, 10.5), (6.5, 10.5), (11.5, 10.5), (4, 9.5), (14, 9.5), (3.5, 13.5), (14.5, 13.5),
+            (9, 6))]
+    spots = pocket + [own(x, y) for x in (3.5, 14.5) for y in (3.0, 9.0, 13.8)]
     spots += [own(9, 8.5), own(7, 2), own(11, 2)]
     for unit in foes[:3]:
         y = masking.frame_y(side, unit.y, height)
         if y < 19:              # on top of who attacks, and a little behind
             spots += [own(unit.x, min(max(y - back, 0.7), 14.3)) for back in (0.0, 3.0)]
-    spots += [own(x, 19.0) for lane, x in (("left", 3.5), ("right", 14.5))
-              if engine.pocket_unlocked(side, lane)]
     return spots
 
 
-def cell_at(engine: BattleEngine, side: Side, x: float, y: float) -> int:
-    """The policy's name for the place `x`, `y`."""
+def cell_at(engine: BattleEngine, side: Side, card: CardStats, x: float, y: float) -> int:
+    """The policy's name for the place `x`, `y` of `card`.
+
+    The cells at the river reach into it, so that their middle is no place for a troop. For
+    a card that may not go there the next row counts."""
+    height = engine.arena.height
     col = min(max(int(x // 2), 0), PLACE_COLS - 1)
-    row = min(max(int(masking.frame_y(side, y, engine.arena.height) // 2), 0), PLACE_ROWS - 1)
+    row = min(max(int(masking.frame_y(side, y, height) // 2), 0), PLACE_ROWS - 1)
+    for near in (row, row - 1, row + 1):
+        if engine.legal_deploy(side, card, *masking.cell_to_xy(side, col, near, height)):
+            return masking.cell_index(col, near)
     return masking.cell_index(col, row)
 
 
@@ -140,14 +151,15 @@ class Lookahead:
                 also: tuple[Choice, ...] = ()) -> list[Choice]:
         """What to try: waiting, what the bot would do, `also`, and as many of the useful
         places as `most` leaves room for. `place`: the policy's mask of legal places."""
+        player = engine.players[side]
+
         def legal(slot: int, x: float, y: float) -> list[Choice]:
-            cell = cell_at(engine, side, x, y)
+            cell = cell_at(engine, side, player.hand[slot], x, y)
             return [(slot + 1, cell)] if place[slot, cell] else []
 
         hint = self.bot.decide(engine, side)
         first = [WAIT, *also, *(legal(hint.slot, hint.x, hint.y) if hint else [])]
         first = list(dict.fromkeys(first))
-        player = engine.players[side]
         more = [choice for slot in range(HAND_SIZE) if player.can_afford(slot)
                 for spot in places(engine, side, player.hand[slot])
                 for choice in legal(slot, *spot)]
