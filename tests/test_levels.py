@@ -131,6 +131,13 @@ def test_death_damage_scales_with_the_attack_ladder(cards, reference):
     assert scaled["balloon"].death_damage > cards["balloon"].death_damage
 
 
+def test_a_shield_scales_with_the_health_ladder(cards, reference):
+    scaled = scale_cards(cards, CardLevels(default=11), reference)
+    grown = {n: scaled["dark_prince"].__dict__[n] / cards["dark_prince"].__dict__[n]
+             for n in ("hp", "shield")}
+    assert grown["shield"] == pytest.approx(grown["hp"], rel=0.01) and grown["hp"] > 1.0
+
+
 def test_cards_without_a_ladder_still_scale(cards, reference):
     """Death-spawn products and heroes have no upstream ladder; they fall
     back to compounding growth rather than being left at level 1 while

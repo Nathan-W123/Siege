@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 from src.simulator import mechanics
+from src.simulator.combat import damage_unit
 from src.simulator.constants import Side
 from src.simulator.targeting import dist
 from tests.conftest import dummy_stats, make_engine, spawn_unit
@@ -154,6 +155,22 @@ def test_a_damaged_building_is_gone_before_its_time(cards, arena):
         events += eng.tick()
     assert eng.time == pytest.approx(cards["tombstone"].lifetime / 2, abs=0.2)
     assert [e["type"] for e in events if e["type"] in ("death", "death_spawn")] == ["death_spawn"]
+
+
+# ------------------------------------------------------------------ shields
+
+
+@pytest.mark.parametrize("name", ["dark_prince", "guards", "royal_recruits", "royal_recruits_evo"])
+def test_a_shield_takes_the_whole_hit_that_breaks_it(cards, arena, name):
+    eng = make_engine(cards, arena)
+    unit = eng.spawn_units(cards[name], Side.BOTTOM, 9.0, 8.0, 1)[0]
+    assert unit.shield_hp == cards[name].shield > 0
+    events = []
+    damage_unit(unit, unit.shield_hp - 1.0, events)
+    damage_unit(unit, 5_000.0, events)
+    assert (unit.shield_hp, unit.hp, events) == (0.0, cards[name].hp, [])
+    damage_unit(unit, 5_000.0, events)
+    assert [e["type"] for e in events] == ["death"]
 
 
 # -------------------------------------------------------------------- bombs

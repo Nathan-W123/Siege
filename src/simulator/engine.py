@@ -223,6 +223,7 @@ class BattleEngine:
                 x=ux,
                 y=uy,
                 hp=hp_override if hp_override is not None else card.hp,
+                shield_hp=card.shield if hp_override is None else 0.0,
                 cooldown=(card.hit_speed if card.loads_first or card.load_time is None
                           else mechanics.strike_time(card)),
                 elixir_value=card.cost / max(card.count, 1),

@@ -167,6 +167,8 @@ class ShadowEngine:
             x=min(max(perceived.tile_x, 0.0), engine.arena.width - 0.01),
             y=min(max(perceived.tile_y, 0.0), engine.arena.height - 0.01),
             hp=hp, cooldown=stats.hit_speed,
+            # Whoever lost some of its own health has lost its shield before.
+            shield_hp=stats.shield if perceived.hp_fraction >= 1.0 else 0.0,
             elixir_value=stats.cost / max(stats.count, 1),
             deployed_at=_LONG_AGO,
         )

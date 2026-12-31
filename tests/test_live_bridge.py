@@ -87,6 +87,14 @@ def test_hp_fraction_becomes_unit_hp(shadow, cards):
     assert engine.units[0].hp == pytest.approx(cards["giant"].hp * 0.5)
 
 
+@pytest.mark.parametrize("health,shield", [(1.0, True), (0.9, False)])
+def test_only_a_unit_at_full_health_still_has_its_shield(shadow, cards, health, shield):
+    engine = shadow.build(_obs(units=[
+        PerceivedUnit(card="dark_prince", tile_x=9.0, tile_y=20.0, hostile=True,
+                      hp_fraction=health, hp_confident=True)]))
+    assert engine.units[0].shield_hp == (cards["dark_prince"].shield if shield else 0.0)
+
+
 def test_unidentified_detections_still_appear(shadow):
     """An abstaining classifier must not make a unit vanish — position and
     team alone recover most of the observation."""

@@ -20,7 +20,7 @@ CARD_ALIASES: dict[str, str] = {
 UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
 # Fields that hold an amount of health or damage: they grow with a card's level.
-HEALTH_FIELDS = ("hp",)
+HEALTH_FIELDS = ("hp", "shield")
 DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage")
 
 
@@ -67,6 +67,8 @@ class CardStats:
     #                 Skeleton death damage. A building also leaves them
     #                 when its time is up (Tombstone, Goblin Cage). The damage
     #                 comes `death_delay` seconds later.
+    #   shield        Dark Prince, Guards and Royal Recruits: health in front
+    #                 of their own. The hit that breaks it goes no further.
     #   deploy_anywhere  Miner/Goblin Drill tunnel past placement rules.
     #   jumps_river   Hog Rider, Royal Hogs, Ram Rider and both Princes need
     #                 no bridge.
@@ -83,6 +85,7 @@ class CardStats:
     death_damage: float = 0.0
     death_damage_radius: float = 0.0
     death_delay: float = 0.0
+    shield: float = 0.0
     deploy_anywhere: bool = False
     jumps_river: bool = False
     one_shot: bool = False

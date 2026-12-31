@@ -28,7 +28,7 @@ class Unit:
     ability_charge: float = 0.0   # 0–1 progress toward next hero ability
     damage_multiplier: float = 1.0
     buff_until: float = 0.0       # sim time when damage/speed buff expires
-    shield_hp: float = 0.0        # temporary HP buffer from shield ability
+    shield_hp: float = 0.0        # health in front of its own: the card's shield, or an ability's
     shield_until: float = 0.0     # sim time when shield expires
     speed_multiplier: float = 1.0
     frozen_until: float = 0.0     # sim time when a freeze/stun effect expires

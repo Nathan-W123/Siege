@@ -857,6 +857,7 @@ dark_prince:
   charge_speed_multiplier: 1.7
   load_time: 0.9
   jumps_river: true
+  shield: 150
 
 golem:
   type: troop
@@ -1192,6 +1193,7 @@ royal_recruits:
   count: 6
   splash_radius: 0.0
   load_time: 0.8
+  shield: 94
 
 skeleton_barrel:
   type: troop
@@ -1278,6 +1280,7 @@ guards:
   count: 3
   splash_radius: 0.0
   load_time: 0.6
+  shield: 150
 
 rascals:
   type: troop
