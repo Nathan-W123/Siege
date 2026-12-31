@@ -269,10 +269,9 @@ def formation(card: CardStats, count: int, side: Side) -> list[tuple[float, floa
 def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[dict]) -> None:
     """Let out the next wave of a standing card when it is due.
 
-    Called only while the card can act, so a freeze delays the wave, as a slow
-    does and a Rage hastens it. A whole
-    wave comes out at once; the half seconds between its units are part of
-    `spawn_interval`.
+    Called only while the card can act, so a freeze delays the wave. A slow does
+    so too, and a Rage hastens it. A whole wave comes out at once; the half
+    seconds between its units are part of `spawn_interval`.
     """
     stats = unit.stats
     if stats.spawn_interval <= 0:

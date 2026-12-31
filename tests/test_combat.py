@@ -64,8 +64,7 @@ def test_spell_kills_units_full_damage(cards, arena):
     events = []
     spell = PendingSpell(side=Side.BOTTOM, x=9.0, y=20.0, radius=2.5, damage=325.0,
                          tower_multiplier=0.35, resolve_at=0.0, card_name="fireball")
-    assert spell.hits(gob)
-    combat.resolve_spell(spell, [gob], events)
+    combat.resolve_spell(spell, eng.units_of(Side.TOP), eng.towers_of(Side.TOP), events)
     assert gob.hp <= 0
     deaths = [e for e in events if e["type"] == "death"]
     assert len(deaths) == 1
