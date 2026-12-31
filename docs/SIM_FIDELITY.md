@@ -434,7 +434,8 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - At level 1, where training runs, 4% of all pairs of cards and towers need one hit fewer than at
   level 11, mostly where it takes five or more.
 - Units turn at once, and Clone's copies wait for the normal second before they act. Healing
-  comes at once, in the game over a second.
+  comes at once, in the game over a second. A Phoenix's egg can be aimed at from the first moment,
+  in the game only after 0.3 s.
 
 **Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines, Void and
 Ronin are not in the table and keep their estimates, on the scale of a Common. So do Little
