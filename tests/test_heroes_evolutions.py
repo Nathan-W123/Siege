@@ -26,8 +26,18 @@ def test_champions_have_the_numbers_of_the_table(name):
     """They begin at level 11, so that is the level at which the table has them."""
     table = json.loads((CONFIG_DIR / "reference_card_stats.json").read_text())["cards"][name]
     champion = scaled_tables(level=11)[0][name]
-    for field in ("hp", "damage", "hit_speed", "range", "speed", "splash_radius"):
+    for field in ("hp", "damage", "hit_speed", "range", "sight_range", "speed", "splash_radius"):
         assert getattr(champion, field) == pytest.approx(table[field]), field
+    assert champion.deploy_time == 1.0
+
+
+def test_dash_and_bomb_have_the_damage_of_the_table():
+    """Two more of its numbers that the reference does not hold: the Golden Knight's
+    `dash_damage` and the `MightyMinerBomb`."""
+    champions = scaled_tables(level=11)[0]
+    miner = champions["mighty_miner"]
+    assert champions["golden_knight"].ability_damage == 310
+    assert (miner.ability_damage, miner.ability_radius) == (334, 3.0)
 
 
 def test_a_hero_troop_is_its_card_with_an_ability(cards):

@@ -17,6 +17,7 @@ from src.simulator.cards import (
     load_arena,
     load_cards,
     read_cards,
+    times,
 )
 from src.simulator.constants import Side
 from src.simulator.levels import (
@@ -103,9 +104,8 @@ def test_all_cards_follow_one_ladder_from_their_first_level_on(table):
         first = FIRST_LEVEL[row["rarity"]]
         for amounts in (v for k, v in row.items() if k.endswith("_per_level")):
             for level in range(first, len(GROWTH) + 1):
-                expected = amounts[0] * GROWTH[level - 1] / GROWTH[first - 1]
-                assert amounts[level - first] == pytest.approx(expected, rel=0.006, abs=1.1), \
-                    f"{name}, level {level}"
+                expected = times(amounts[0], GROWTH[level - first], whole=True)
+                assert amounts[level - first] == expected, f"{name}, level {level}"
                 checked += 1
     assert checked > 1_000
 
@@ -114,14 +114,15 @@ def test_all_cards_follow_one_ladder_from_their_first_level_on(table):
 def test_cards_of_one_level_have_the_numbers_of_the_game(table, level):
     """A Rare begins at level 3, an Epic at 6, a Legendary at 9: read side by side, their
     first numbers made them 1.2, 1.6 and 2.1 times as strong as a Common."""
-    cards, _ = scaled_tables(level)
-    for name in ("knight", "skeletons", "musketeer", "hog_rider", "pekka", "golem",
-                 "miner", "mega_knight", "lava_hound"):
-        row = table[name]
-        at = level - FIRST_LEVEL[row["rarity"]]
-        for ours, theirs in ((cards[name].hp, row["hp_per_level"]),
-                             (cards[name].damage, row["damage_per_level"])):
-            assert ours == pytest.approx(theirs[at], rel=0.006, abs=1.1), name
+    raw, (cards, _), checked = read_cards(), scaled_tables(level), 0
+    for name, row in table.items():
+        for field in ("hp", "damage", "spell_damage"):
+            amounts = row.get(f"{field}_per_level")
+            if name in raw and amounts and getattr(raw[name], field) == amounts[0]:
+                theirs = amounts[level - FIRST_LEVEL[row["rarity"]]]
+                assert getattr(cards[name], field) == theirs, (name, field)
+                checked += 1
+    assert checked > 150
 
 
 def test_commons_keep_their_first_numbers(cards):
@@ -195,8 +196,7 @@ def test_only_level_dependent_fields_move(cards):
 
 def test_spell_damage_scales(cards):
     scaled = scale_cards(cards, CardLevels(default=11))
-    assert scaled["fireball"].spell_damage == pytest.approx(cards["fireball"].spell_damage * 2.56,
-                                                            abs=0.01)
+    assert scaled["fireball"].spell_damage == 689
     assert scaled["fireball"].spell_radius == cards["fireball"].spell_radius
 
 
@@ -208,11 +208,13 @@ def test_death_damage_scales_with_the_attack(cards):
 
 
 def test_an_ability_scales_where_it_is_an_amount(cards):
-    """The dash of a Golden Knight is damage, the rage of an Archer Queen a factor."""
+    """The dash of a Golden Knight is damage and the shield of a Giant health, the rage of
+    an Archer Queen a factor."""
     scaled = scale_cards(cards, CardLevels(default=11))
     knight, queen = cards["golden_knight"], cards["archer_queen"]
     assert scaled["golden_knight"].ability_damage == pytest.approx(knight.ability_damage * 2.56,
                                                                    abs=0.01)
+    assert scaled["hero_giant"].ability_damage > 2.5 * cards["hero_giant"].ability_damage
     assert scaled["archer_queen"].ability_damage == queen.ability_damage
 
 
