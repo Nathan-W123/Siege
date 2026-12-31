@@ -233,6 +233,8 @@ class CardStats:
     #   spawn_radius  how far around it they appear. 0: in front of a building,
     #                 else on the spot.
     #   spawn_ready   seconds until what it brings can act.
+    #   spawn_once    Phoenix's egg: its first wave is all there is in it, and it
+    #                 is gone with it.
     #   death_spawn_* the same two for what it leaves when it dies; None = as
     #                 for what it brings.
     #   spawn_elixir  Elixir Collector: elixir for its owner instead of units.
@@ -245,6 +247,7 @@ class CardStats:
     spawn_first: float = 0.0
     spawn_radius: float = 0.0
     spawn_ready: float = 0.0
+    spawn_once: bool = False
     death_spawn_radius: float | None = None
     death_spawn_ready: float | None = None
     spawn_elixir: float = 0.0

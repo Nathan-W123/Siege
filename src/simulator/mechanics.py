@@ -560,6 +560,8 @@ def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[d
                            count, places=places, ready_in=stats.spawn_ready)
         events.append({"type": "wave", "side": unit.side,
                        "card": stats.name, "spawned": stats.spawn})
+    if stats.spawn_once:
+        unit.hp = 0.0
 
 
 def dig(engine: "BattleEngine", side: Side, card: "CardStats", x: float,

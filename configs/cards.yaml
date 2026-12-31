@@ -729,6 +729,7 @@ phoenix:
   death_damage_radius: 2.5
   death_tower_share: 0.3
   death_push: 2.0
+  death_spawn: phoenix_egg
   load_time: 0.5
 
 bats:
@@ -1997,4 +1998,40 @@ elixir_blob:
   death_elixir: -0.5
   load_time: 0.3
   radius: 0.4
+  no_card: true
+
+# What it hatches into comes 4.3 s later, if nobody has broken it by then.
+phoenix_egg:
+  type: troop
+  cost: 1
+  rarity: legendary
+  hp: 198
+  damage: 1   # in the game none
+  hit_speed: 1.0
+  range: 0.0
+  sight_range: 0.0
+  count: 1
+  spawn: phoenix_hatched
+  spawn_first: 4.3
+  spawn_interval: 4.3
+  spawn_ready: 0.733
+  spawn_once: true
+  radius: 0.6
+  no_card: true
+
+phoenix_hatched:
+  type: troop
+  cost: 3
+  rarity: legendary
+  hp: 696
+  damage: 144
+  hit_speed: 1.0
+  range: 1.6
+  sight_range: 5.5
+  speed: 1.0
+  targets: both
+  flying: true
+  count: 1
+  splash_radius: 0.0
+  load_time: 0.5
   no_card: true

@@ -317,6 +317,30 @@ def test_skeleton_barrel_that_is_shot_down_drops_them_there(quiet, cards):
     assert max(abs(u.y - 10.0) for _, u in came) < 1.5
 
 
+@BOTH_SIDES
+@pytest.mark.parametrize("broken", [False, True], ids=["let", "broken"])
+def test_a_phoenix_hatches_from_her_egg_unless_somebody_breaks_it(quiet, cards, side, broken):
+    """A smaller one, who leaves no other egg."""
+    spawn_unit(quiet, cards["phoenix"], side, 9.0, 10.0).hp = 0.0
+    quiet.tick()
+    egg, = quiet.units
+    assert (egg.stats.name, egg.side, egg.x, egg.y) == ("phoenix_egg", side, 9.0, 10.0)
+    if broken:
+        egg.hp = 0.0
+    hatched = arrivals(quiet, 9.0)
+    assert not quiet.units
+    if broken:
+        assert not hatched
+        return
+    (when, bird), = hatched
+    assert (bird.stats.name, bird.side, bird.x, bird.y) == ("phoenix_hatched", side, 9.0, 10.0)
+    assert when == pytest.approx(4.3, abs=0.11) and bird.flying
+    assert bird.deployed_at + bird.stats.deploy_time == pytest.approx(when + 0.733)
+    spawn_unit(quiet, bird.stats, side, 9.0, 10.0).hp = 0.0
+    quiet.tick()
+    assert not quiet.units
+
+
 def test_battle_ram_breaks_with_its_first_hit(cards, arena):
     engine = make_engine(cards, arena)
     tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")

@@ -268,8 +268,8 @@ Wizard, Electro Dragon and Zappies (`hit_stun`). Towers can be stunned like unit
 
 ### What is left when a card falls
 
-Golem and Lava Hound leave Golemites and Pups, a Lumberjack a Rage. Death damage hits only enemies
-of the fallen unit, on the ground and in the air:
+Golem and Lava Hound leave Golemites and Pups, a Phoenix her egg, a Lumberjack a Rage. Death
+damage hits only enemies of the fallen unit, on the ground and in the air:
 
 | Card | Damage within | Throws troops back | Besides |
 |---|---|---|---|
@@ -363,6 +363,7 @@ they are played for:
 | Battle Ram, Goblin Giant | 2 Barbarians, 2 Spear Goblins when they fall |
 | Goblin Gang | 3 Spear Goblins behind its 3 Goblins |
 | Elixir Golem | 2 halves, then 4 small ones; the enemy gets 1, 1 and 2 elixir for them |
+| Phoenix | an egg with 198 health where she falls. After 4.3 s she hatches from it with 696 health and 144 damage, and acts 0.73 s later (`spawn_once`). If the egg is broken before, nothing comes |
 | Elixir Collector | 8 elixir in 65 s |
 
 A building leaves its last units also when its time is up, not only when it is
@@ -404,11 +405,11 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 
 **Not in the simulator**
 
-- The Phoenix leaves no egg and the Cannon Cart no cannon. Mother Witch and Goblin Curse turn
-  nobody into a pig or a goblin. The Skeleton King collects no souls. The Suspicious Bush hides
-  nobody. The Mega Knight does not jump. The Monk's third blow is like his others: in the game it
-  does 420 instead of 140 and throws whom it hits 1.8 tiles back, heavy ones too. The Electro
-  Dragon has a circle instead of a chain. Rascals are three equal units.
+- The Cannon Cart leaves no cannon. Mother Witch and Goblin Curse turn nobody into a pig or a
+  goblin. The Skeleton King collects no souls. The Suspicious Bush hides nobody. The Mega Knight
+  does not jump. The Monk's third blow is like his others: in the game it does 420 instead of 140
+  and throws whom it hits 1.8 tiles back, heavy ones too. The Electro Dragon has a circle instead
+  of a chain. Rascals are three equal units.
 - An evolution differs from its card only in numbers: no Knight's shield, no Hunter's net, no
   Skeletons that multiply. Abilities of champions and heroes are estimates.
 - Which copy of a card is the evolved one (every third or so) is not counted: a deck holds
