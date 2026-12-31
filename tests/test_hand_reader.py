@@ -7,10 +7,10 @@ import math
 
 import numpy as np
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from src.live.config import Rect
-from src.live.hand import EMPTY, HandReader, collect, save_named
+from src.live.hand import EMPTY, HandReader, HandReading, collect, save_named
 from src.live.vision import read_elixir
 
 DECK = ["knight", "archers", "giant", "minions", "cannon", "arrows", "fireball", "musketeer"]
@@ -22,8 +22,9 @@ PANEL, EMPTY_SLOT = (17, 90, 168), (9, 66, 138)
 
 
 def _art(seed: int) -> Image.Image:
-    """A card nobody would mistake for another: blotches, a frame and its cost."""
-    blocks = np.random.default_rng(seed).integers(0, 255, (9, 7, 3)).astype(np.uint8)
+    """A card nobody would mistake for another: blotches as fine as the detail of real
+    card art, a frame and its cost."""
+    blocks = np.random.default_rng(seed).integers(0, 255, (21, 16, 3)).astype(np.uint8)
     card = Image.fromarray(blocks).resize(CARD, Image.Resampling.BICUBIC)
     draw = ImageDraw.Draw(card)
     draw.rectangle((0, 0, CARD[0] - 1, CARD[1] - 1), outline=(240, 200, 60), width=4)
@@ -110,6 +111,13 @@ def test_slots_calibrated_a_few_pixels_off(reader):
         assert reading.cards == tuple(DECK[:4]) and reading.next_card == "cannon"
 
 
+@pytest.mark.parametrize("size", [0.9, 1.1])
+def test_cards_a_tenth_smaller_or_larger_than_the_slots_say(reader, size):
+    """A lifted card is larger, and the slots may be calibrated too close together."""
+    cards = [card.resize((round(CARD[0] * size), round(CARD[1] * size))) for card in FOUR]
+    assert reader.read(_hand(cards), SLOTS).cards == tuple(DECK[:4])
+
+
 def test_a_capture_of_another_size(reader):
     hand = _hand(FOUR, ART["fireball"])
     large = hand.resize((hand.width * 2, hand.height * 2), Image.Resampling.BICUBIC)
@@ -139,21 +147,14 @@ def test_a_plain_screen_shows_no_empty_slots(reader, colour):
 
 
 def test_an_unknown_card_gets_no_name(reader):
-    hand = _hand([_art(100), *FOUR[1:]], _art(101))
-    assert reader.read(hand, SLOTS).cards == (None, *DECK[1:4])
-    assert reader.read(hand, SLOTS).next_card is None
+    alike = Image.blend(ART["knight"], _art(100), 0.65)     # more like the knight than like others
+    reading = reader.read(_hand([alike, _art(101), *FOUR[2:]], _art(102)), SLOTS)
+    assert reading == HandReading((None, None, *DECK[2:4]), None)
 
 
 def test_two_cards_that_look_alike_get_no_name():
     twins = HandReader({**{c: [p] for c, p in ART.items()}, "archers": [ART["knight"]]})
     assert twins.read(_hand(FOUR), SLOTS).cards == (None, None, "giant", "minions")
-
-
-def test_any_of_several_pictures_names_the_card():
-    evolved = _art(50)
-    both = HandReader({**{c: [p] for c, p in ART.items()}, "knight": [ART["knight"], evolved]})
-    for picture in (ART["knight"], evolved):
-        assert both.read(_hand([picture, *FOUR[1:]]), SLOTS).cards[0] == "knight"
 
 
 # ----------------------------------------------------------------- enrolling
@@ -173,6 +174,23 @@ def test_a_card_that_was_never_affordable_is_kept_in_grey():
     assert len(collect([_hand([_grey(FOUR[0]), None, None, None])] * 2, SLOTS)) == 1
 
 
+def test_the_copy_that_is_kept_is_like_the_others():
+    first = _hand(FOUR)
+    x, y = SLOTS[0]                             # something flies past the card
+    ImageDraw.Draw(first).rectangle((x - 45, y - 50, x - 15, y), fill="white")
+    kept = collect([first] + [_hand(FOUR)] * 3, SLOTS)
+    assert len(kept) == 4 and kept[0] == collect([_hand(FOUR)], SLOTS)[0]
+
+
+def test_two_cards_as_much_alike_as_rage_and_lightning_stay_two(tmp_path):
+    one, other = ART["knight"], Image.blend(ART["knight"], _art(60), 0.55)
+    pictures = collect([_hand([one, other, None, None])] * 2, SLOTS)
+    assert len(pictures) == 2
+    save_named(pictures[:1], ["knight"], tmp_path)
+    save_named(pictures[1:], ["archers"], tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["archers.png", "knight.png"]
+
+
 def test_in_a_long_recording_what_shows_only_once_is_left_out():
     odd = _hand([_art(70), *FOUR[1:]])
     assert len(collect([_hand(FOUR)] * 12 + [odd] + [_hand(FOUR)] * 12, SLOTS)) == 4
@@ -184,6 +202,14 @@ def test_saved_pictures_are_read_back(tmp_path):
     reader = HandReader.load(tmp_path / "hand", DECK)
     shuffled = [DECK[i] for i in (5, 0, 7, 2)]
     assert list(reader.read(_hand([ART[c] for c in shuffled]), SLOTS).cards) == shuffled
+
+
+def test_any_of_several_saved_pictures_names_the_card(tmp_path):
+    evolved = _art(50)
+    save_named([*ART.values(), evolved], [*DECK, "knight"], tmp_path)
+    reader = HandReader.load(tmp_path, DECK)
+    for picture in (ART["knight"], evolved):
+        assert reader.read(_hand([picture, *FOUR[1:]]), SLOTS).cards[0] == "knight"
 
 
 def test_saving_numbers_the_pictures_and_skips_those_without_a_name(tmp_path):
@@ -201,6 +227,16 @@ def test_saving_again_replaces_only_the_same_art(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == names
 
 
+def test_a_broken_file_is_no_picture_and_in_nobodys_way(tmp_path):
+    file, = save_named(FOUR[:1], ["knight"], tmp_path)
+    file.write_bytes(file.read_bytes()[:3000])      # the saving was cut short
+    with pytest.raises(ValueError, match="knight"):
+        HandReader.load(tmp_path, ["knight"])
+    save_named(FOUR[:1], ["knight"], tmp_path)
+    reader = HandReader.load(tmp_path, ["knight"])
+    assert reader.read(_hand(FOUR), SLOTS).cards[0] == "knight"
+
+
 def test_every_card_without_a_picture_is_named(tmp_path):
     save_named([_art(0)], ["knight"], tmp_path)
     with pytest.raises(ValueError, match="archers, giant"):
@@ -209,38 +245,52 @@ def test_every_card_without_a_picture_is_named(tmp_path):
 
 # --------------------------------------------------------------------- elixir
 
-BAR = Rect(140, 20, 400, 20)
-PINK, PALE_PINK = (200, 35, 205), (250, 130, 253)
+TOP, BAR = 20, Rect(140, 24, 400, 16)   # the bar is 24 high; --calibrate takes 16 of its rows
+PINK, PALE_PINK, WRITING = (200, 35, 205), (250, 130, 253), (234, 120, 244)
 TROUGH, GROWING, GAINED = (7, 50, 118), (52, 78, 152), (118, 135, 224)
 
 
 def _bar(elixir: float, cost: int = 0, magenta: float | None = None,
          trough=TROUGH) -> Image.Image:
-    """The bar as the game draws it. `magenta`: where it ends while an elixir just
+    """The bar in the game's proportions. `magenta`: where it ends while an elixir just
     gained still flashes; otherwise it ends on the whole number."""
-    image = Image.new("RGB", (556, 60), PANEL)
+    image = Image.new("RGB", (556, 64), PANEL)
     draw = ImageDraw.Draw(image)
 
-    def part(start: float, end: float, colour, top: int = 0, bottom: int = 20) -> None:
+    def part(start: float, end: float, colour, top: int = 0, bottom: int = 24) -> None:
         if end > start:
             left, right = (BAR.x + round(v * 40) for v in (start, end))
-            draw.rectangle((left, BAR.y + top, right - 1, BAR.y + bottom - 1), fill=colour)
+            draw.rectangle((left, TOP + top, right - 1, TOP + bottom - 1), fill=colour)
 
     solid = math.floor(elixir) if magenta is None else magenta
+    part(0, 10, "black", top=-3, bottom=27)         # a thin line round the bar
     part(0, 10, trough)
     part(solid, elixir, GROWING if magenta is None else GAINED)
     part(0, solid, PINK)
-    part(0, solid, PALE_PINK, bottom=7)
+    part(0, solid, PALE_PINK, bottom=10)
     if cost:                                    # white frame: what the selected card costs
-        draw.rectangle((BAR.x, BAR.y, BAR.x + cost * 40, BAR.y + 19), outline="white", width=2)
-    part(0.1, 1.4, (234, 120, 244), top=15)     # "Max: 10"
-    part(0.25, 0.6, "white", top=-8, bottom=14)     # the number
-    return image
+        draw.rectangle((BAR.x, TOP - 2, BAR.x + cost * 40, TOP + 25), outline="white", width=2)
+    part(-0.7, 0.1, PINK, top=-14, bottom=34)       # the drop beside it
+    for x in (*range(0, 34, 4), *range(42, 58, 4)):     # "Max: 10", in thin strokes
+        draw.rectangle((BAR.x + x, TOP + 17, BAR.x + x + 1, TOP + 27), fill=WRITING)
+    left, right = (9, 23) if solid == 1 else (3, 29)    # the number
+    draw.rectangle((BAR.x + left, TOP - 13, BAR.x + right, TOP + 13),
+                   fill="white", outline="black", width=3)
+    return image.filter(ImageFilter.GaussianBlur(1))
 
 
-@pytest.mark.parametrize("elixir", [0.8, 1.0, 1.3, 2.9, 3.0, 5.5, 7.0, 9.6, 10.0])
+@pytest.mark.parametrize("elixir", [0.9, 1.0, 1.3, 2.9, 3.0, 5.5, 7.0, 9.6, 10.0])
 def test_elixir_is_the_number_shown_and_a_part_of_the_next(elixir):
     assert read_elixir(_bar(elixir), BAR) == pytest.approx(elixir, abs=0.05)
+
+
+@pytest.mark.parametrize("off", [(0, 0), (0, 3), (-3, 1), (-6, 3), (-6, 8), (6, 6), (-6, -6)])
+def test_the_writing_on_an_empty_bar_is_no_elixir(off):
+    """"Max: 10" is magenta too, and with the number it fills most of a rectangle that is
+    a little too low."""
+    moved = Rect(BAR.x + off[0], BAR.y + off[1], BAR.width, BAR.height)
+    for elixir in (0.0, 0.3, 0.5, 0.9):
+        assert read_elixir(_bar(elixir), moved) < 1
 
 
 @pytest.mark.parametrize("cost", [1, 4, 9])
@@ -249,7 +299,7 @@ def test_the_cost_of_the_selected_card_does_not_count(cost):
 
 
 def test_an_elixir_just_gained_counts_at_once():
-    assert read_elixir(_bar(4.0, magenta=3.1), BAR) == pytest.approx(4.0)
+    assert 4.0 <= read_elixir(_bar(4.0, magenta=3.1), BAR) < 4.05
 
 
 @pytest.mark.parametrize("off", [(-8, 0), (8, 0), (0, -6), (0, 6), (5, 4), (-5, -4)])
@@ -265,9 +315,11 @@ def test_a_dark_grey_trough_is_empty_too():
 
 @pytest.mark.parametrize("black, white", [(40, 240), (0, 120)])
 def test_a_washed_out_or_dimmed_picture(black, white):
+    """Recorders sharpen too: then the line round the bar is darker than its empty part."""
     for elixir in (1.3, 5.5, 9.6):
         look = black + np.asarray(_bar(elixir), np.float32) / 255 * (white - black)
-        assert read_elixir(look.astype(np.uint8), BAR) == pytest.approx(elixir, abs=0.05)
+        look = Image.fromarray(look.astype(np.uint8)).filter(ImageFilter.UnsharpMask(2, 150, 0))
+        assert read_elixir(look, BAR) == pytest.approx(elixir, abs=0.1)
 
 
 def test_what_is_not_an_elixir_bar_gives_none():

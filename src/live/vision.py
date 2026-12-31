@@ -66,10 +66,15 @@ def mean_luma(image: Image.Image, rect: Rect) -> float:
 # over its left end; then blue where the next elixir is filling up, or a paler blue
 # where one was just gained and the magenta is still catching up; then the empty
 # rest, dark blue. Red tells these blues apart: hardly any in the empty rest (up to
-# 0.05 on real bars), some where an elixir is filling up (0.13 to 0.24), more where
-# one was just gained (from 0.34). It is counted from the darkest to the brightest
-# red in the bar, because recordings differ in how dark their black is.
+# 0.07 on real bars), some where an elixir is filling up (0.12 to 0.22), more where
+# one was just gained (from 0.4). It is counted from the darkest columns to the
+# brightest red in the bar, because recordings differ in how dark their black is.
+#
+# "Max: 10" is written across the bar's lower edge, in magenta too, and must not
+# count as elixir. So the rows looked at reach a little beyond the bar: then the
+# writing fills less than half of them, even when they are taken too low.
 ELIXIR_MAX = 10.0
+ELIXIR_ROWS = 0.08              # height looked at, in lengths of the bar, which is 0.06 high
 ELIXIR_EMPTY_BELOW = 0.09
 ELIXIR_GAINED_ABOVE = 0.29
 ELIXIR_MIN_SATURATION = 0.25    # of the magenta; it has 0.5 to 0.8, pink floors 0.1 to 0.3
@@ -85,7 +90,7 @@ def read_elixir(
     Returns a *continuous* value: the whole number that the game shows, plus
     how far the next elixir has filled up. The magenta always ends on a whole
     number, so a `rect` that is a few pixels off does not change which cards
-    count as affordable.
+    count as affordable. Its height does not matter, only its middle.
 
     None is a meaningful answer, not an error — it means the HUD is not
     visible (between matches, or the window is occluded), and the caller
@@ -94,19 +99,28 @@ def read_elixir(
     array = np.asarray(image)
     if array.ndim != 3 or array.shape[2] < 3:
         return None
-    crop = array[rect.y:rect.y + rect.height, rect.x:rect.x + rect.width, :3]
+    middle, reach = rect.y + rect.height / 2, ELIXIR_ROWS / 2 * rect.width
+    rows = slice(max(0, round(middle - reach)), round(middle + reach))
+    crop = array[rows, rect.x:rect.x + rect.width, :3].astype(np.float32)
     if crop.size == 0:
         return None
 
-    # One colour per column. The median leaves out the white frame that marks
-    # the cost of the selected card, and most of the writing.
-    red, green, blue = np.median(crop.astype(np.float32), axis=0).T
-    dark, bright = np.percentile(crop[:, :, 0], (2, 98))
+    # One colour per column. The median leaves out the white frame that marks the
+    # cost of the selected card, and most of the writing. Where pink writing and a
+    # white digit share a column it can be a magenta that no pixel there has, so
+    # more than half of the pixels must be reddish as well.
+    red, green, blue = np.median(crop, axis=0).T
+    reddish = (crop[:, :, 0] > 1.3 * crop[:, :, 1]).mean(axis=0) > 0.5
+    magenta = reddish & (
+        np.minimum(red, blue) - green > ELIXIR_MIN_SATURATION * np.maximum(red, blue))
+    # Dark is the empty rest, not the black line round the bar. Bright is the very
+    # brightest, because on an empty bar little more than the number is bright.
+    dark, bright = np.percentile(red, 2), np.percentile(crop[:, :, 0], 99.5)
     redness = (red - dark) / max(bright - dark, 50.0)
-    magenta = np.minimum(red, blue) - green > ELIXIR_MIN_SATURATION * np.maximum(red, blue)
     empty = ~magenta & (redness < ELIXIR_EMPTY_BELOW) & (blue >= red)
     growing = ~magenta & ~empty & (np.maximum(red, green) < 0.8 * blue)
-    gained = growing & (redness > ELIXIR_GAINED_ABOVE)
+    # The blurred edges of the writing are as red, but redder than green. The bar's blues are not.
+    gained = growing & (redness > ELIXIR_GAINED_ABOVE) & (red <= green)
 
     # Even an empty bar has its number at the left end, so a place that is dark
     # all over is not the bar. Neither is one with a lot of blue that is not dark.
@@ -117,9 +131,10 @@ def read_elixir(
         return None
 
     elixir = end / one
-    shown = _elixir_end(magenta | gained, empty | growing & ~gained) / one
+    solid = magenta | gained
+    shown = _elixir_end(solid, ~solid) / one
     number = round(shown)
-    if abs(shown - number) < 0.3:       # else less than one: only the writing is magenta
+    if abs(shown - number) < 0.35:      # else `rect` is off sideways and this would only guess
         elixir = min(max(elixir, number), number + 0.99)
     return float(min(elixir, max_elixir))
 

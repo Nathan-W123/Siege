@@ -50,6 +50,9 @@ SIZES = (0.94, 1.0, 1.06)
 # below 0.6.
 GOOD_FIT = 0.62
 CLEAR_LEAD = 0.08
+# While enrolling there is no other card to lead over, so two pictures need more to
+# count as the same art. The most similar cards seen, rage and lightning, reach 0.64.
+SAME_ART = 0.7
 
 # `collect`, in grey levels: a slot with less contrast than this is empty or
 # dimmed, and a card whose strongest and weakest colour differ by more than this
@@ -109,12 +112,13 @@ class HandReader:
 
     @classmethod
     def load(cls, folder: Path, deck: Sequence[str]) -> "HandReader":
-        """Reads <card>.png, <card>-2.png, ... for every card of the deck."""
-        files = {card: _picture_files(Path(folder), card) for card in deck}
-        missing = [card for card in deck if not files[card]]
+        """Reads <card>.png, <card>-2.png, ... for every card of the deck. A broken file
+        counts as missing."""
+        pictures = {card: _saved(Path(folder), card) for card in deck}
+        missing = [card for card in deck if not pictures[card]]
         if missing:
-            raise ValueError(f"no picture in {folder} of: {', '.join(missing)}")
-        return cls({card: [_open(file) for file in files[card]] for card in deck})
+            raise ValueError(f"no readable picture in {folder} of: {', '.join(missing)}")
+        return cls(pictures)
 
     def read(self, image: Image.Image,
              card_slots: Sequence[tuple[float, float]]) -> HandReading:
@@ -197,7 +201,7 @@ def collect(frames: Iterable[Image.Image],
                 continue
             views = _views(image, slot, distance, SLOT)
             fits = [float((views @ np.stack(seen.art).T).max()) for seen in found]
-            if fits and max(fits) >= GOOD_FIT:
+            if fits and max(fits) >= SAME_ART:
                 seen = found[int(np.argmax(fits))]
             else:
                 seen = _Seen()
@@ -220,7 +224,7 @@ def save_named(pictures: Sequence[Image.Image], names: Sequence[str], folder: Pa
              for picture, card in zip(pictures, names, strict=True) if card]
     for file in folder.glob("[!_]*.png"):
         old = _open(file)
-        if any(_same_art(old, picture) for picture, _ in named):
+        if old and any(_same_art(old, picture) for picture, _ in named):
             file.unlink()
     written = []
     for picture, card in named:
@@ -233,14 +237,18 @@ def save_named(pictures: Sequence[Image.Image], names: Sequence[str], folder: Pa
     return written
 
 
-def _picture_files(folder: Path, card: str) -> list[Path]:
-    first = folder / f"{card}.png"
-    return [first] * first.is_file() + sorted(folder.glob(f"{card}-[0-9]*.png"))
+def _saved(folder: Path, card: str) -> list[Image.Image]:
+    files = [folder / f"{card}.png", *sorted(folder.glob(f"{card}-[0-9]*.png"))]
+    return [picture for picture in map(_open, files) if picture]
 
 
-def _open(file: Path) -> Image.Image:
-    with Image.open(file) as picture:
-        return picture.convert("RGB")
+def _open(file: Path) -> Image.Image | None:
+    """None when there is no picture to be had: no such file, or one that was cut short."""
+    try:
+        with Image.open(file) as picture:
+            return picture.convert("RGB")
+    except (OSError, SyntaxError):      # Pillow raises the second for some broken files
+        return None
 
 
 def _card_picture(image: Image.Image, slot: tuple[float, float], distance: float) -> Image.Image:
@@ -257,7 +265,7 @@ def _placed(picture: Image.Image) -> tuple[tuple[float, float], float]:
 
 def _same_art(one: Image.Image, other: Image.Image) -> bool:
     views, art = _views(one, *_placed(one), SLOT), _art(other, *_placed(other), SLOT)
-    return float((views @ art).max()) >= GOOD_FIT
+    return float((views @ art).max()) >= SAME_ART
 
 
 def _looks(picture: Image.Image) -> tuple[float, float]:
