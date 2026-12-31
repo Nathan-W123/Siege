@@ -21,7 +21,7 @@ import torch
 
 from src.agent.league import CheckpointPool
 from src.agent.network import make_network, masks_to_tensors, obs_to_tensors
-from src.agent.rewards import RewardShaper
+from src.agent.rewards import RewardShaper, parse_reward_config
 from src.agent.selfplay import PolicyBot
 from src.agent.train import ShapedRewardFn, make_setup_fn
 from src.decks.catalog import DeckCatalog
@@ -48,7 +48,7 @@ def build_env_fn(config_path: str, stage_name: str = "full_pool"):
     stage = next(s for s in load_curriculum() if s.name == stage_name)
     names = list(cards.keys())
     net = make_network(len(names), cfg.raw.get("network"))
-    reward_fn = ShapedRewardFn(RewardShaper())
+    reward_fn = ShapedRewardFn(RewardShaper(parse_reward_config(cfg.raw)))
     pool = CheckpointPool(_TMP_POOL)
     live_bot = PolicyBot(net, names, name="latest", deterministic=False)
     setup_fn = make_setup_fn(stage, catalog, cfg, pool, live_bot)

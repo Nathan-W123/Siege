@@ -23,7 +23,8 @@ The potential used here is the normalized tower-HP differential: a state is
 winning yields positive shaping automatically, without ever paying the agent
 for an action that does not actually improve its position.
 
-Pure functions — no torch dependency. Weights load from ``configs/training.yaml``.
+Pure functions — no torch dependency. Weights come from the ``reward:`` block of
+a training yaml: ``configs/training.yaml`` unless the caller names another.
 """
 from __future__ import annotations
 
@@ -69,10 +70,13 @@ class RewardConfig:
         return self.mode == MODE_POTENTIAL
 
 
-def load_reward_config(path: Path | None = None) -> RewardConfig:
-    path = path or CONFIG_DIR / "training.yaml"
-    doc = yaml.safe_load(path.read_text())
-    raw = doc.get("reward", {})
+def parse_reward_config(doc: dict[str, Any]) -> RewardConfig:
+    """The ``reward:`` block of a training yaml that is already loaded.
+
+    Takes the whole document rather than just that block, because the
+    shaping discount can come from the ``ppo:`` block.
+    """
+    raw = doc.get("reward") or {}
     # Default the shaping discount to the PPO discount in the same file:
     # potential-based invariance only holds when the two agree, and silently
     # defaulting to a different value would break the guarantee invisibly.
@@ -94,6 +98,11 @@ def load_reward_config(path: Path | None = None) -> RewardConfig:
         potential_scale=float(raw.get("potential_scale", 0.5)),
         gamma=float(raw.get("gamma", ppo_gamma)),
     )
+
+
+def load_reward_config(path: Path | None = None) -> RewardConfig:
+    path = path or CONFIG_DIR / "training.yaml"
+    return parse_reward_config(yaml.safe_load(path.read_text()))
 
 
 def anneal_factor(global_step: int, config: RewardConfig) -> float:

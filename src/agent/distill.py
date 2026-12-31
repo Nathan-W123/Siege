@@ -270,7 +270,7 @@ def distill_stage(
 ) -> int:
     """One curriculum stage of student-collected, teacher-supervised PPO."""
     from src.agent.obs_noise import ObservationNoise, ObsNoiseConfig
-    from src.agent.rewards import RewardShaper
+    from src.agent.rewards import RewardShaper, parse_reward_config
     from src.agent.selfplay import PolicyBot
     from src.agent.train import ShapedRewardFn, make_setup_fn
     from src.simulator.env import CRBattleEnv
@@ -280,7 +280,8 @@ def distill_stage(
     check_compatible(teacher, student)
     teacher.eval()
 
-    shaper = RewardShaper()
+    shaper = RewardShaper(parse_reward_config(training_cfg.raw))
+    print(f"[distill/{stage.name}] reward mode: {shaper.config.mode}")
     reward_fn = ShapedRewardFn(shaper)
     latest_bot = PolicyBot(student, card_names, name="latest", deterministic=False)
     pool = CheckpointPool(Path("checkpoints") / run_dir.name)
