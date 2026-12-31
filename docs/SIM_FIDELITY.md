@@ -488,14 +488,28 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 
 **Not in the simulator**
 
+- **Eight cards:** Barbarian King, Berserker, Electro Spirit, Goblin Demolisher, Minion Giant,
+  Mirror, Rune Giant and Spirit Empress. Nor the evolutions of Archer Queen, Electro Giant, Elite
+  Barbarians, Giant, Mirror and Princess, nor the heroes Berserker, Bowler, Dark Prince, Electro
+  Wizard, Ice Wizard and Valkyrie. A deck with one of them is refused. When the opponent plays one,
+  live play counts it as the card most like it (`src/live/learned/names.py`): the Berserker as a
+  Bandit, the Electro Spirit as an Ice Spirit, the Goblin Demolisher as an Executioner, the Minion
+  Giant as a Balloon, the Rune Giant as a Goblin Giant, the Spirit Empress as a Baby Dragon, and an
+  evolution or hero as its plain card. The Barbarian King came in December 2026, after the pictures
+  that the reader learned from, so it may take him for anyone.
+- **Tower troops.** Both side towers are always Tower Princesses: no Cannoneer, no Dagger Duchess,
+  no Royal Chef.
+- **The Wild Slot.** A deck holds one evolution and one hero or champion at most. The game has a third
+  slot, for one more of either.
 - **What Supercell has rebuilt since the table** is here only in part. The Furnace walks and shoots,
   but no page says when its first shot comes or how wide it is. The Goblin Hut stays shut until an
   enemy troop is near; that near means 6 tiles is only from a search result (Fandom and RoyaleAPI
   refuse to be read by programs), and that the first Spear Goblin then comes at once is assumed. The
   Three Musketeers have their new numbers, but not their second weapon.
-- Abilities work once, Boss Bandit's twice, as in the game since August 2026, and go off by
-  themselves after a time. What they do is mostly an estimate: the Little Prince calls a Knight
-  instead of his Guardienne, the Goblinstein four Goblins instead of his lightning.
+- Abilities work once, Boss Bandit's twice, as in the game since August 2026, but go off by
+  themselves after a time and cost no elixir. What they do is mostly an estimate: the Little Prince
+  calls a Knight instead of his Guardienne, the Goblinstein four Goblins instead of his lightning,
+  and the Hero Tombstone two Skeletons instead of the Tomb Queen.
 - Vines bring no flyer down. Mother Witch and Goblin Curse turn nobody into a pig or a goblin. The
   Goblin Machine fires no rocket, and the Ronin parries nothing. The Skeleton King collects no
   souls. The Suspicious Bush hides nobody. The Mega Knight does not jump. The Monk's third blow is

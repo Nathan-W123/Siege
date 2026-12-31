@@ -420,7 +420,7 @@ The simulator supports CR-style **heroes** and **evolutions** via config:
 
 **Hero abilities** (simplified): `dash` (leap + burst damage), `spawn` (summon troops), `damage_buff` (temporary attack boost).
 
-**Evolution examples:** `knight_evo`, `hog_rider_evo`, `skeletons_evo`, `fireball_evo`, etc.
+**Evolution examples:** `knight_evo`, `musketeer_evo`, `skeletons_evo`, `zap_evo`, etc.
 
 Deck validation enforces: no duplicate base+evo pair, one hero, one evolution. Archetype decks (`rusher`, `control`, etc.) already include a hero and evolution each.
 

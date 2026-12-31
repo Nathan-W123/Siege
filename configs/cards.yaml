@@ -1,4 +1,5 @@
-# Full roster as of 2026-07-09 — 108 cards (plus heroes.yaml + evolutions).
+# 108 cards. Champions and heroes are in heroes.yaml, evolutions in evolutions.yaml. What the
+#   game has and these files lack: docs/SIM_FIDELITY.md, "Not in the simulator".
 # All card stats. Single source of truth for balance — tune here, not in code.
 # Scale: every card has the health and damage of its own first level, as the public
 #   table does. These numbers do not belong side by side: a Common begins at level 1,
