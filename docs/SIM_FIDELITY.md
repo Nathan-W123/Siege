@@ -184,6 +184,12 @@ out of reach (`targeting.unit_acquire`, `unit_keeps_lock`). The recordings say t
 A card is a target from the moment it is placed. The recordings do not show whether a troop
 stays with a target that it can hit when another comes nearer; here it does.
 
+With nobody in sight a troop walks to the princess tower of its lane, and to the king once that
+has fallen. Nobody changes lanes any more: so it is
+[since March 2026](https://supercell.com/en/games/clashroyale/blog/release-notes/march-update-2026/).
+Until 31 December 2026 whoever flies or jumps over the river went for the other princess tower
+here, because from his own half it is nearer than the king.
+
 Hog Rider, Balloon, Giant and other hunters of buildings see 7 to 9.5 tiles, most others 5.5.
 Their table rows also cut the circle straight ahead and to the sides (`sight_ahead`,
 `sight_aside`); no recording shows that part clearly.
@@ -500,7 +506,8 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   Goblin Machine fires no rocket, and the Ronin parries nothing. The Skeleton King collects no
   souls. The Suspicious Bush hides nobody. The Mega Knight does not jump. The Monk's third blow is
   like his others: in the game it does 420 instead of 140 and throws whom it hits 1.8 tiles back,
-  heavy ones too. The Electro Dragon has a circle instead of a chain.
+  heavy ones too. The Electro Dragon has a circle instead of a chain. The Little Prince does not
+  shoot faster the longer he shoots.
 - An evolution differs from its card only in numbers: no Knight's shield, no Hunter's net, no
   Skeletons that multiply.
 - Which copy of a card is the evolved one (every third or so) is not counted: a deck holds
