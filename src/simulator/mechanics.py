@@ -38,7 +38,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from src.simulator import combat
+from src.simulator import combat, movement
 from src.simulator.constants import TIME_EPS, Side
 from src.simulator.entities import Tower, Unit
 from src.simulator.targeting import dist
@@ -47,6 +47,9 @@ if TYPE_CHECKING:
     from src.simulator.engine import BattleEngine
     from src.simulator.entities import PendingSpell
 
+# Seconds that a push of one tile takes. It gets slower all the time, so that four
+# times the way takes only twice as long.
+PUSH_TIME = 0.45
 # In a Rage everything goes at 135%: walking, hitting and calling others.
 RAGE_PACE = 1.35
 # How far in front of a building's middle its units come out: a building is
@@ -162,6 +165,30 @@ def apply_stun(engine: "BattleEngine", bodies: list[Unit | Tower], x: float, y: 
 def stun(body: Unit | Tower, until: float) -> None:
     body.frozen_until = max(body.frozen_until, until)
     on_stun(body)
+
+
+# ---------------------------------------------------------------- push-back
+
+
+def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
+              tiles: float, push_all: bool = False) -> None:
+    """Throw a troop `tiles` back, away from (x, y).
+
+    Buildings stay where they are, and so do the `steady` troops unless it is
+    `push_all`. In the game it slides there, and can neither walk nor hit until it
+    has come to rest. Here it is there at once and stands still for that time. It
+    then goes on with its hit where it was, but a charge is lost.
+    """
+    if (not isinstance(body, Unit) or body.is_building or body.hp <= 0
+            or (body.stats.steady and not push_all)):
+        return
+    dx, dy = body.x - x, body.y - y
+    d = math.hypot(dx, dy)
+    if d < 1e-6:                        # right on top of it: back to where it came from
+        dx, dy, d = 0.0, -_ahead(body.side), 1.0
+    movement.put(body, body.x + dx / d * tiles, body.y + dy / d * tiles, engine.arena)
+    break_charge(body)
+    body.frozen_until = max(body.frozen_until, engine.time + PUSH_TIME * math.sqrt(tiles))
 
 
 # ----------------------------------------------------------- slow and Rage

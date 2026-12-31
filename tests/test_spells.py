@@ -3,6 +3,8 @@
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from src.agent.obs_layout import SPELL_CHANNELS, encode_spatial
@@ -261,6 +263,59 @@ def test_who_walks_is_not_dragged_into_the_water(quiet, arena, x, flying, dry):
         quiet.tick()
         assert not movement._in_the_water(victim, victim.x, victim.y, arena)
     assert (victim.y > 17.0) == dry
+
+
+# ------------------------------------------------------------------- push-back
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("name, tiles", [("fireball", 1.0), ("rocket", 1.8), ("giant_snowball", 1.8),
+                                         ("zap", 0.0), ("arrows", 0.0)])
+def test_who_is_thrown_back_by_a_spell(quiet, cards, side, name, tiles):
+    """Troops, away from its middle; no buildings, and not the heaviest of them."""
+    def at(x, y, stats):
+        return spawn_unit(quiet, stats, side.other, x, seen_from(side, y))
+
+    light = at(9.0, 21.0, dummy_stats())
+    beside = at(9.6, 20.8, dummy_stats(flying=True))
+    heavy, building = at(8.0, 20.0, dummy_stats(steady=True)), at(10.0, 20.0, cards["cannon"])
+    cast(quiet, name, 9.0, 20.0, side)
+    run(quiet, 4.5)
+    assert (light.x, seen_from(side, light.y)) == pytest.approx((9.0, 21.0 + tiles))
+    assert (beside.x, seen_from(side, beside.y)) == pytest.approx(
+        (9.6 + 0.6 * tiles, 20.8 + 0.8 * tiles))
+    assert (heavy.x, building.x) == (8.0, 10.0)
+
+
+def test_the_log_moves_even_the_heavy(quiet, cards):
+    assert cards["pekka"].steady and not cards["knight"].steady
+    for steady in (False, True):
+        victim = standing(quiet, 9.0, 12.0, steady=steady)
+        cast(quiet, "log", 9.0, 10.0)
+        run(quiet, 4.0)
+        assert victim.y == pytest.approx(12.7)
+        victim.hp = 0.0
+
+
+@pytest.mark.parametrize("x, y, from_y, ends", [
+    (9.0, 17.2, 18.0, 17.1),            # not into the river
+    (3.5, 17.2, 18.0, 16.2),            # but onto a bridge
+    (9.0, 31.5, 31.0, 32.0)])           # nor off the board
+def test_a_push_ends_at_the_water_and_at_the_edge(quiet, x, y, from_y, ends):
+    victim = standing(quiet, x, y)
+    mechanics.push_back(quiet, victim, x, from_y, 1.0)
+    assert (victim.x, victim.y) == pytest.approx((x, ends), abs=0.011)
+
+
+def test_who_is_pushed_goes_on_with_its_hit_after_it(quiet, cards):
+    prince = spawn_unit(quiet, replace(cards["prince"], steady=False), Side.TOP, 9.0, 10.0)
+    victim = standing(quiet, 9.0, 8.9, Side.BOTTOM)
+    prince.charged, prince.cooldown = True, 0.25
+    mechanics.push_back(quiet, prince, 9.0, 9.0, 0.7)
+    assert not prince.charged
+    # 0.4 s until it has come to rest, and then the rest of the hit.
+    (when, lost), = losses(quiet, victim, 1.0)
+    assert when == pytest.approx(0.6, abs=0.11) and lost == cards["prince"].damage
 
 
 # ------------------------------------------------------------------- the bots

@@ -68,6 +68,9 @@ class CardStats:
     #   slow_*        Poison, Earthquake, Snowball: the shares of walking and
     #                 hitting that their slow takes. `hit_slow` is the seconds it
     #                 lasts after a hit.
+    #   push_back     Fireball, Rocket, Snowball, The Log, Bowler: tiles that a hit
+    #                 throws troops back. Not those that are `steady` (Giant,
+    #                 P.E.K.K.A, Golem), but `push_all`, The Log, moves them too.
     #   death_spell   Lumberjack: the spell that is cast where he falls.
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
@@ -84,6 +87,9 @@ class CardStats:
     slow_walk: float = 0.0
     slow_hits: float = 0.0
     hit_slow: float = 0.0
+    push_back: float = 0.0
+    push_all: bool = False
+    steady: bool = False
     death_spell: str = ""
     # Cards that bring other units. Names are keys of cards.yaml.
     #   spawn         the unit. A troop or building lets `spawn_count` of them

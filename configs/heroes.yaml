@@ -53,6 +53,7 @@ skeleton_king:
   ability_charge: 20.0
   ability_spawn: skeletons
   ability_spawn_count: 3
+  steady: true
 
 archer_queen:
   type: troop
@@ -91,6 +92,7 @@ mighty_miner:
   ability_charge: 18.0
   ability_damage: 180
   ability_radius: 1.5
+  steady: true
 
 monk:
   type: troop

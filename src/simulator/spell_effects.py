@@ -7,8 +7,8 @@ Tornado's pull, Clone's copies, Lightning's choice of three. `resolve` is what
 
 Spells that work for a while come due several times; ``PERSISTENT_TICKS`` is the
 single table of how often, how far apart, and which of those times also do damage.
-What a hit of a spell does besides its damage (stun, slow) stands with the card in
-``configs/cards.yaml``.
+What a hit of a spell does besides its damage (stun, slow, push-back) stands with the
+card in ``configs/cards.yaml``.
 
 Remaining simplifications, noted because they trade fidelity for scope:
   - Who walks into a Poison, an Earthquake or a Rage notices it at the spell's next
@@ -148,6 +148,8 @@ def affect(hit: list["Unit | Tower"], spell: "PendingSpell", engine: "BattleEngi
             mechanics.stun(b, engine.time + card.stun_duration)
         if card.hit_slow > 0:
             mechanics.slow(b, engine.time, card.hit_slow, card.slow_walk, card.slow_hits)
+        if card.push_back > 0:
+            mechanics.push_back(engine, b, spell.x, spell.y, card.push_back, card.push_all)
 
 
 def reschedule(spell: "PendingSpell", engine: "BattleEngine") -> None:
