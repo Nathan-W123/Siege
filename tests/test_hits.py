@@ -321,6 +321,11 @@ def test_the_end_of_an_ice_golem_slows_those_around_it(cards, arena):
     assert near.slowed_until == pytest.approx(1.5)
     assert paces(engine, far) == (1.0, 1.0)
 
+    king = next(t for t in engine.towers if t.side == Side.TOP)
+    spawn_unit(engine, cards["ice_golem"], Side.BOTTOM, king.x, king.y - 2.9).hp = 0.0
+    engine.tick()
+    assert paces(engine, king)[1] == 0.65
+
 
 def test_a_shorter_slow_does_not_end_a_longer_one(cards, arena):
     victim = bag(quiet(cards, arena), Side.BOTTOM, 9.0, 10.0)
@@ -346,8 +351,8 @@ def test_a_hunter_hits_with_all_his_pellets_only_close_up(cards, arena, distance
 def test_each_pellet_ends_at_the_first_body(cards, arena):
     engine = quiet(cards, arena)
     hunter = spawn_unit(engine, cards["hunter"], Side.BOTTOM, 9.0, 8.0)
-    front = bag(engine, Side.BOTTOM, 9.0, 9.5)
     behind = bag(engine, Side.BOTTOM, 9.0, 10.6)
+    front = bag(engine, Side.BOTTOM, 9.0, 9.5)
     pellet = cards["hunter"].damage
     strike(engine, hunter)
     assert (lost(front), lost(behind)) == (10 * pellet, 0.0)
@@ -359,11 +364,16 @@ def test_each_pellet_ends_at_the_first_body(cards, arena):
     assert lost(behind) == 5 * pellet
 
 
-def test_a_hunters_fan_catches_a_crowd(cards, arena):
+@BOTH_SIDES
+def test_a_hunters_fan_catches_a_crowd(cards, arena, side):
+    """The tenth pellet, the outermost, flies to the same side of the board for both."""
     engine = quiet(cards, arena)
-    crowd = [bag(engine, Side.BOTTOM, 9.0 + dx, 11.0) for dx in (-1.2, 0.0, 1.2)]
-    strike(engine, spawn_unit(engine, cards["hunter"], Side.BOTTOM, 9.0, 8.0))
-    assert all(lost(b) >= cards["hunter"].damage for b in crowd)
+    crowd = [bag(engine, side, *spot(engine, side, 9.0 + dx, 12.0 - abs(dx) / 3))
+             for dx in (-1.8, 0.0, 1.8)]
+    hunter = spawn_unit(engine, cards["hunter"], side, *spot(engine, side, 9.0, 8.0))
+    hunter.target_id = crowd[1].id
+    strike(engine, hunter)
+    assert [lost(b) / cards["hunter"].damage for b in crowd] == [3, 3, 2]
 
 
 @BOTH_SIDES
@@ -498,6 +508,7 @@ def test_a_hooked_prince_loses_his_charge(cards, arena):
     assert prince.charged
     until(engine, lambda: fisherman.hook.caught, 2.0)
     assert not prince.charged
+    assert engine._is_frozen(prince), "on the hook he can do nothing"
     where = prince.y
     engine.tick()
     assert prince.y < where - 0.5, "at 8.5 tiles a second, not at his own pace"
@@ -581,6 +592,18 @@ def test_the_rider_throws_at_troops_while_her_ram_runs_on(cards, arena):
     assert lost(near) == lost(flyer) == cards["ram_rider"].rider_damage
     assert ram.y > 9.0
     assert cannon.hp == cannon.stats.hp
+
+
+def test_a_stun_makes_the_rider_load_again(cards, arena):
+    engine, bola = quiet(cards, arena), cards["ram_rider"].rider_damage
+    ram = spawn_unit(engine, cards["ram_rider"], Side.BOTTOM, 9.0, 8.0)
+    victim = bag(engine, Side.BOTTOM, 12.0, 9.0)
+    run(engine, 1.0)
+    mechanics.stun(ram, engine.time + 0.5)      # a moment before the second throw
+    run(engine, 1.4)
+    assert lost(victim) == bola
+    run(engine, 0.3)
+    assert lost(victim) == 2 * bola
 
 
 def test_a_firecracker_showers_what_stands_behind_her_target(cards, arena):
