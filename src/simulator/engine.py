@@ -354,9 +354,7 @@ class BattleEngine:
                                           towers=self.towers)
                 mechanics.on_attack(u)
                 u.cooldown = u.stats.hit_speed
-                if u.stats.hit_stun > 0:
-                    for v in hit:
-                        mechanics.stun(v, self.time + u.stats.hit_stun)
+                mechanics.on_hit(u, hit, self.time)
                 if u.stats.one_shot:
                     combat.damage_unit(u, u.hp + u.shield_hp, events)
 

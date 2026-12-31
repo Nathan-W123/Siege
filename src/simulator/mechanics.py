@@ -127,6 +127,17 @@ def attack_scale(unit: "Unit") -> float:
     return scale
 
 
+def on_hit(unit: "Unit", hit: list[Unit | Tower], now: float) -> None:
+    """What a hit does to everything it touched, besides its damage."""
+    stats = unit.stats
+    if stats.hit_stun > 0:
+        for body in hit:
+            stun(body, now + stats.hit_stun)
+    if stats.hit_slow > 0:
+        for body in hit:
+            slow(body, now, stats.hit_slow, stats.slow_walk, stats.slow_hits)
+
+
 def on_attack(unit: "Unit") -> None:
     """A charge is spent by connecting; the ramp is not."""
     if unit.charged:
@@ -147,6 +158,8 @@ def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
                 combat.deal(body, stats.land_damage, events, stats.land_tower_multiplier)
                 if stats.land_stun > 0:
                     stun(body, engine.time + stats.land_stun)
+                if stats.land_slow > 0:
+                    slow(body, engine.time, stats.land_slow, stats.slow_walk, stats.slow_hits)
 
 
 # ----------------------------------------------------------------- stun
@@ -187,9 +200,11 @@ def stun(body: Unit | Tower, until: float) -> None:
 def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: float) -> None:
     """Take a share off how fast `body` walks and hits (Ice Wizard: 0.35 of both).
 
-    Of two slows only the stronger one works, as long as it lasts.
+    Of two slows only the stronger one works, as long as it lasts, and of two equal
+    ones the longer.
     """
-    if now < body.slowed_until - TIME_EPS and body.slow_walk + body.slow_hits > walk + hits:
+    if now < body.slowed_until - TIME_EPS and (
+            (body.slow_walk + body.slow_hits, body.slowed_until) > (walk + hits, now + seconds)):
         return
     body.slow_walk, body.slow_hits = walk, hits
     body.slowed_until = now + seconds
@@ -310,3 +325,8 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
                 combat.damage_tower(t, stats.death_damage, events)
         events.append({"type": "death_damage", "side": unit.side,
                        "card": stats.name, "amount": stats.death_damage})
+
+    if stats.death_slow > 0:
+        for body in engine.units_of(unit.side.other) + engine.towers_of(unit.side.other):
+            if dist(unit.x, unit.y, body.x, body.y) <= stats.death_damage_radius + body.radius:
+                slow(body, engine.time, stats.death_slow, stats.slow_walk, stats.slow_hits)

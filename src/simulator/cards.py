@@ -64,6 +64,7 @@ class CardStats:
     land_radius: float = 0.0
     land_delay: float = 0.0
     land_stun: float = 0.0
+    land_slow: float = 0.0
     land_tower_multiplier: float = 1.0
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
@@ -81,6 +82,9 @@ class CardStats:
     #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
     #                 first hit.
     #   hit_stun      Ice Spirit: seconds that the units it hits stand still.
+    #   slow_*        Ice Wizard: the shares of walking and hitting that his slow
+    #                 takes. `hit_slow`, `land_slow` and `death_slow` are the
+    #                 seconds it lasts after a hit, his landing or his end.
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 1.6
@@ -92,6 +96,10 @@ class CardStats:
     deploy_anywhere: bool = False
     one_shot: bool = False
     hit_stun: float = 0.0
+    slow_walk: float = 0.0
+    slow_hits: float = 0.0
+    hit_slow: float = 0.0
+    death_slow: float = 0.0
     # Cards that bring other units. Names are keys of cards.yaml.
     #   spawn         the unit. A troop or building lets `spawn_count` of them
     #                 out every `spawn_interval` seconds, for the first time

@@ -240,3 +240,65 @@ def test_an_inferno_tower_melts_a_golem_in_seven_seconds(cards, arena):
         assert engine.time < 8.0
         engine.tick()
     assert engine.time > 5.0
+
+
+# ------------------------------------------------------------------- slows
+
+
+def paces(engine, body):
+    return mechanics.walk_pace(body, engine.time), mechanics.hit_pace(body, engine.time)
+
+
+def test_the_ice_wizard_slows_all_that_he_hits(cards, arena):
+    """35% off for 2.5 s, in his whole splash and on a tower as well."""
+    engine = make_engine(cards, arena)
+    tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
+    defender = bag(engine, Side.BOTTOM, tower.x, tower.y - 1.5)
+    beyond = bag(engine, Side.BOTTOM, tower.x + 3.0, tower.y - 1.5)
+    strike(engine, spawn_unit(engine, cards["ice_wizard"], Side.BOTTOM, tower.x, tower.y - 6.0))
+    hit_at = engine.time - arena.dt
+    assert paces(engine, defender) == paces(engine, tower) == (0.65, 0.65)
+    assert paces(engine, beyond) == (1.0, 1.0)
+    assert defender.slowed_until == pytest.approx(hit_at + 2.5)
+
+
+def test_a_giant_under_the_ice_wizards_fire_needs_half_as_long_again(cards, arena):
+    def way(name):
+        engine = quiet(cards, arena)
+        giant = spawn_unit(engine, cards["giant"], Side.TOP, 9.0, 14.0)
+        shooter = spawn_unit(engine, cards[name], Side.BOTTOM, 9.0, 8.0)
+        strike(engine, shooter)
+        start = giant.y
+        run(engine, 4.0)
+        return start - giant.y
+
+    assert way("ice_wizard") == pytest.approx(0.65 * way("musketeer"), rel=0.05)
+
+
+def test_the_ice_wizard_slows_for_a_second_where_he_lands(cards, arena):
+    engine = quiet(cards, arena)
+    knight = spawn_unit(engine, cards["knight"], Side.TOP, 9.0, 10.0)
+    play(engine, cards, Side.BOTTOM, "ice_wizard", 9.0, 8.0)
+    engine.tick()
+    assert paces(engine, knight) == (0.65, 0.65)
+    assert knight.slowed_until == pytest.approx(1.0)
+
+
+def test_the_end_of_an_ice_golem_slows_those_around_it(cards, arena):
+    engine = quiet(cards, arena)
+    golem = spawn_unit(engine, cards["ice_golem"], Side.BOTTOM, 9.0, 10.0)
+    near = bag(engine, Side.BOTTOM, 11.49, 10.0)
+    flyer = bag(engine, Side.BOTTOM, 9.0, 12.0, flying=True)
+    far = bag(engine, Side.BOTTOM, 6.49, 10.0)
+    golem.hp = 0.0
+    engine.tick()
+    assert paces(engine, near) == paces(engine, flyer) == (0.65, 0.65)
+    assert near.slowed_until == pytest.approx(1.5)
+    assert paces(engine, far) == (1.0, 1.0)
+
+
+def test_a_shorter_slow_does_not_end_a_longer_one(cards, arena):
+    victim = bag(quiet(cards, arena), Side.BOTTOM, 9.0, 10.0)
+    mechanics.slow(victim, 0.0, 2.5, 0.35, 0.35)
+    mechanics.slow(victim, 0.5, 1.0, 0.35, 0.35)
+    assert victim.slowed_until == 2.5
