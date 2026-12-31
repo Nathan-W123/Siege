@@ -654,6 +654,12 @@ fisherman:
   flying: false
   count: 1
   splash_radius: 0.0
+  hook_range: 7.0
+  hook_min_range: 3.5
+  hook_load: 1.3
+  hook_slow: 2.5
+  slow_walk: 0.35
+  slow_hits: 0.35
 
 hunter:
   type: troop
@@ -689,6 +695,11 @@ ram_rider:
   charge_distance: 3.0
   charge_damage_multiplier: 2.0
   charge_speed_multiplier: 1.7
+  rider_damage: 86
+  rider_range: 5.5
+  rider_hit_speed: 1.1
+  rider_slow: 2.0
+  slow_walk: 0.7
 
 zappies:
   type: troop
@@ -709,7 +720,7 @@ firecracker:
   type: troop
   cost: 3
   hp: 150
-  damage: 90
+  damage: 25   # a spark; the rocket itself does none
   hit_speed: 2.5
   range: 6.0
   sight_range: 8.5
@@ -717,7 +728,11 @@ firecracker:
   targets: both
   flying: false
   count: 1
-  splash_radius: 1.5
+  splash_radius: 0.4
+  lane: 5.0
+  sparks: 5
+  fan: 16.0
+  recoil: 1.5
 
 mega_minion:
   type: troop
@@ -1537,6 +1552,7 @@ sparky:
   count: 1
   splash_radius: 1.8
   deploy_time: 1.0
+  recoil: 0.75
 
 mother_witch:
   type: troop

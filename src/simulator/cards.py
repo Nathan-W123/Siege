@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 import yaml
@@ -21,7 +21,8 @@ UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
 # Fields that hold an amount of health or damage: they grow with a card's level.
 HEALTH_FIELDS = ("hp",)
-DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "land_damage")
+DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "land_damage",
+                 "rider_damage")
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,10 @@ class CardStats:
     #                 more on its way, and he stands and waits for it.
     #   shots, fan    Hunter: this many shots in one attack, `fan` degrees apart. Each
     #                 of several ends at the first body that it meets.
+    #   sparks        Firecracker: her rocket does nothing by itself. It bursts at her
+    #                 target into this many sparks, `fan` degrees apart, and each
+    #                 flies on down a `lane` of its own.
+    #   recoil        Firecracker, Sparky: tiles that each shot throws the card back.
     #   min_range     Mortar: it does not see what stands nearer than this.
     tower_multiplier: float = 1.0
     targets_at_once: int = 1
@@ -72,6 +77,8 @@ class CardStats:
     lane_return: float = 0.0
     shots: int = 1
     fan: float = 0.0
+    sparks: int = 0
+    recoil: float = 0.0
     min_range: float = 0.0
     # What a card does to the enemies around where it is played, `land_delay` seconds
     # after that: long before it can act itself. It reaches whom the card may attack.
@@ -111,10 +118,24 @@ class CardStats:
     deploy_anywhere: bool = False
     one_shot: bool = False
     hit_stun: float = 0.0
+    #   hook_*        Fisherman: a target `hook_min_range` to `hook_range` tiles away
+    #                 gets his hook, for which he stands still for `hook_load`
+    #                 seconds. It pulls a troop to him, and him to a building,
+    #                 and slows either for `hook_slow` seconds.
+    #   rider_*       Ram Rider: on her ram she throws at troops of her own accord,
+    #                 and who is hit walks slower for `rider_slow` seconds.
     slow_walk: float = 0.0
     slow_hits: float = 0.0
     hit_slow: float = 0.0
     death_slow: float = 0.0
+    hook_range: float = 0.0
+    hook_min_range: float = 0.0
+    hook_load: float = 0.0
+    hook_slow: float = 0.0
+    rider_damage: float = 0.0
+    rider_range: float = 0.0
+    rider_hit_speed: float = 0.0
+    rider_slow: float = 0.0
     # Cards that bring other units. Names are keys of cards.yaml.
     #   spawn         the unit. A troop or building lets `spawn_count` of them
     #                 out every `spawn_interval` seconds, for the first time
@@ -159,6 +180,11 @@ class CardStats:
     ability_duration: float = 0.0
     ability_spawn: str = ""       # base card name for spawn ability
     ability_spawn_count: int = 0
+
+    @cached_property
+    def between_hits(self) -> bool:
+        """Whether a beam, a rider or a hook needs a look at this card in every tick."""
+        return bool(self.ramp_stages or self.rider_damage or self.hook_range)
 
     def __post_init__(self) -> None:
         if self.cost < 1:

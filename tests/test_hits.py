@@ -5,6 +5,8 @@ test is about the play that depends on them.
 """
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from src.simulator import mechanics
@@ -428,3 +430,152 @@ def test_a_mortar_does_not_see_what_stands_right_beside_it(cards, arena, side):
     run(engine, 1.0)
     assert (lost(near), lost(far)) == (0.0, cards["mortar"].damage)
     assert mortar.target_id not in (near.id, far.id)
+
+
+# ------------------------------------------------- hook, bola and sparks
+
+
+def until(engine, done, seconds):
+    """Let the match run until `done()`, and say how long that took."""
+    start = engine.time
+    while not done():
+        assert engine.time - start < seconds, f"nothing within {seconds} s"
+        engine.tick()
+    return engine.time - start
+
+
+@BOTH_SIDES
+def test_a_fisherman_pulls_a_troop_to_him(cards, arena, side):
+    engine = quiet(cards, arena)
+    fisherman = spawn_unit(engine, cards["fisherman"], side, *spot(engine, side, 9.0, 6.0))
+    victim = bag(engine, side, *spot(engine, side, 9.0, 12.4))
+    engine.tick()
+    where = fisherman.x, fisherman.y
+    took = until(engine, lambda: victim.slowed_until, 4.0)
+    assert (fisherman.x, fisherman.y) == where, "he stands and aims"
+    assert took == pytest.approx(1.3 + 5.3 / (800 / 60), abs=0.11)
+
+    until(engine, lambda: fisherman.hook is None, 2.0)
+    assert abs(victim.y - fisherman.y) - victim.radius - fisherman.radius == pytest.approx(0.2)
+    assert lost(victim) == 0.0, "the hook itself does no damage"
+    assert paces(engine, victim) == (0.65, 0.65)
+    until(engine, lambda: lost(victim), 1.6)
+    assert lost(victim) == cards["fisherman"].damage
+
+
+def test_a_hooked_prince_loses_his_charge(cards, arena):
+    engine = quiet(cards, arena)
+    fisherman = spawn_unit(engine, cards["fisherman"], Side.BOTTOM, 9.0, 4.0)
+    prince = spawn_unit(engine, cards["prince"], Side.TOP, 9.0, 14.0)
+    mechanics.advance_charge(prince, cards["prince"].charge_distance)
+    until(engine, lambda: fisherman.hook, 5.0)
+    assert prince.charged
+    until(engine, lambda: fisherman.hook.caught, 2.0)
+    assert not prince.charged
+    where = prince.y
+    engine.tick()
+    assert prince.y < where - 0.5, "at 8.5 tiles a second, not at his own pace"
+
+
+@pytest.mark.parametrize("what", ["tower", "building"])
+def test_a_fisherman_pulls_himself_to_a_building(cards, arena, what):
+    engine = make_engine(cards, arena)
+    tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
+    engine.towers = [t for t in engine.towers if t.is_king or t is tower]
+    if what == "building":
+        tower.hp = 0.0
+        target = spawn_unit(engine, cards["cannon"], Side.TOP, tower.x, tower.y)
+    else:
+        target = tower
+    fisherman = spawn_unit(engine, cards["fisherman"], Side.BOTTOM, tower.x, tower.y - 7.5)
+    fisherman.stats = dataclasses.replace(fisherman.stats, hp=1e6)
+    fisherman.hp = 1e6
+    until(engine, lambda: fisherman.hook and fisherman.hook.caught, 4.0)
+    assert (target.x, target.y) == (tower.x, tower.y)
+    took = until(engine, lambda: fisherman.hook is None, 2.0)
+    assert took < 1.0
+    assert abs(target.y - fisherman.y) == pytest.approx(target.radius + fisherman.radius)
+    until(engine, lambda: target.hp <= target.stats.hp - cards["fisherman"].damage, 1.6)
+
+
+def test_the_hook_is_not_for_those_near_or_far(cards, arena):
+    for distance in (3.8, 7.7):
+        engine = quiet(cards, arena)
+        fisherman = spawn_unit(engine, cards["fisherman"], Side.BOTTOM, 9.0, 4.0)
+        bag(engine, Side.BOTTOM, 9.0, 4.0 + distance)
+        engine.tick()
+        assert fisherman.hook is None
+        assert fisherman.y > 4.0, "he walks on"
+
+
+def test_a_stun_and_his_death_let_go_of_the_hooked(cards, arena):
+    for stop in (lambda e, f: mechanics.stun(f, e.time + 0.5), lambda e, f: setattr(f, "hp", 0.0)):
+        engine = quiet(cards, arena)
+        fisherman = spawn_unit(engine, cards["fisherman"], Side.BOTTOM, 9.0, 4.0)
+        giant = spawn_unit(engine, cards["giant"], Side.TOP, 9.0, 10.8)
+        until(engine, lambda: fisherman.hook and fisherman.hook.caught, 4.0)
+        stop(engine, fisherman)
+        run(engine, 0.2)
+        where = giant.y
+        run(engine, 1.0)
+        assert 0.0 < where - giant.y < 1.0, "he walks again, by himself"
+
+
+def test_nobody_is_left_in_the_river_by_a_hook(cards, arena):
+    engine = quiet(cards, arena)
+    fisherman = spawn_unit(engine, cards["fisherman"], Side.BOTTOM, 9.0, 14.6)
+    giant = bag(engine, Side.BOTTOM, 9.0, 20.0)
+    until(engine, lambda: fisherman.hook and fisherman.hook.caught, 3.0)
+    until(engine, lambda: fisherman.hook is None, 2.0)
+    assert giant.y < arena.river_y_min
+
+
+def test_the_rider_throws_at_troops_while_her_ram_runs_on(cards, arena):
+    engine = quiet(cards, arena)
+    ram = spawn_unit(engine, cards["ram_rider"], Side.BOTTOM, 9.0, 8.0)
+    cannon = spawn_unit(engine, cards["cannon"], Side.TOP, 9.0, 13.0)
+    near = bag(engine, Side.BOTTOM, 12.0, 9.0)
+    flyer = bag(engine, Side.BOTTOM, 13.5, 9.0, flying=True)
+    engine.tick()
+    assert (lost(near), lost(flyer)) == (cards["ram_rider"].rider_damage, 0.0)
+    assert paces(engine, near) == (pytest.approx(0.3), 1.0), "it hits as fast as before"
+    run(engine, 1.1)
+    # Whoever is not slowed yet comes first.
+    assert lost(near) == lost(flyer) == cards["ram_rider"].rider_damage
+    assert ram.y > 9.0
+    assert cannon.hp == cannon.stats.hp
+
+
+def test_a_firecracker_showers_what_stands_behind_her_target(cards, arena):
+    """The rocket bursts at the target: all five sparks go through him, and behind him
+    they fan out over five tiles."""
+    engine = quiet(cards, arena)
+    spark = cards["firecracker"].damage
+    target = bag(engine, Side.BOTTOM, 9.0, 11.0)
+    behind, aside = bag(engine, Side.BOTTOM, 9.0, 14.0), bag(engine, Side.BOTTOM, 11.0, 14.5)
+    before = bag(engine, Side.BOTTOM, 7.0, 10.7)
+    too_far = bag(engine, Side.BOTTOM, 9.0, 17.2)
+    strike(engine, spawn_unit(engine, cards["firecracker"], Side.BOTTOM, 9.0, 5.0))
+    assert lost(target) == 5 * spark
+    assert lost(behind) == 3 * spark
+    assert lost(aside) == spark
+    assert lost(before) == lost(too_far) == 0.0
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("name, back", [("firecracker", 1.5), ("sparky", 0.75)])
+def test_a_shot_throws_its_shooter_back(cards, arena, side, name, back):
+    engine = quiet(cards, arena)
+    shooter = spawn_unit(engine, cards[name], side, *spot(engine, side, 9.0, 8.0))
+    bag(engine, side, *spot(engine, side, 9.0, 12.5))
+    strike(engine, shooter)
+    assert (shooter.x, shooter.y) == pytest.approx(spot(engine, side, 9.0, 8.0 - back))
+
+
+def test_a_shot_throws_nobody_into_the_water_or_off_the_board(cards, arena):
+    for y, target_y in ((18.2, 22.0), (0.5, 4.5)):
+        engine = quiet(cards, arena)
+        shooter = spawn_unit(engine, cards["firecracker"], Side.BOTTOM, 9.0, y)
+        bag(engine, Side.BOTTOM, 9.0, target_y)
+        strike(engine, shooter)
+        assert 0.0 <= shooter.y < 0.5 or shooter.y > arena.river_y_max

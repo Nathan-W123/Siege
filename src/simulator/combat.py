@@ -86,7 +86,7 @@ def _fan(stats: CardStats, way: tuple[float, float], side: Side) -> list[tuple[f
     """The directions of the shots of one attack: the first one straight, the others in
     turn to its two sides. For the two players they are mirror images."""
     ways = []
-    for k in range(stats.shots):
+    for k in range(stats.sparks or stats.shots):
         angle = math.radians((k + 1) // 2 * stats.fan * (1 if k % 2 else -1))
         c, s = math.cos(angle), math.sin(angle) * (1 if side == Side.BOTTOM else -1)
         ways.append((way[0] * c - way[1] * s, way[0] * s + way[1] * c))
@@ -146,7 +146,8 @@ def apply_attack(
     hit: list[Unit | Tower] = [target]
     if stats.lane > 0:
         way, enemies = way_to(attacker, target), exposed(attacker, units, towers)
-        x, y = attacker.x + stats.lane_start * way[0], attacker.y + stats.lane_start * way[1]
+        start = target if stats.sparks else attacker
+        x, y = start.x + stats.lane_start * way[0], start.y + stats.lane_start * way[1]
         return [b for shot in _fan(stats, way, attacker.side)
                 for b in fly(stats, x, y, shot, damage, enemies, events, stats.shots > 1)]
     if stats.splash_radius > 0:

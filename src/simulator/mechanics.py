@@ -41,8 +41,8 @@ from typing import TYPE_CHECKING
 
 from src.simulator import combat
 from src.simulator.constants import TIME_EPS, Side
-from src.simulator.entities import Blow, Tower, Unit
-from src.simulator.targeting import dist
+from src.simulator.entities import Blow, Hook, Tower, Unit
+from src.simulator.targeting import dist, edge_dist, unit_keeps_lock
 
 if TYPE_CHECKING:
     from src.simulator.engine import BattleEngine
@@ -51,6 +51,10 @@ if TYPE_CHECKING:
 # How far in front of a building's middle its units come out: a building is
 # three tiles deep, and a unit half a tile in radius.
 DOOR = 1.5
+# The Fisherman's hook, in tiles per second: thrown, dragging him to a building, and
+# with a troop on it for every tile per second that this one walks, 0.5 at least.
+HOOK_FLIES, HOOK_DRAGS, HOOK_PULLS = 800 / 60, 450 / 60, 8.5
+HOOK_GAP = 0.2                    # that it leaves between him and the troop
 
 
 # --------------------------------------------------------------- charge
@@ -145,12 +149,105 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
             at=unit.rooted_until, unit=unit, x=unit.x + stats.lane_start * way[0],
             y=unit.y + stats.lane_start * way[1], way=way,
             damage=stats.damage * unit.damage_multiplier))
+    if stats.recoil > 0:
+        way = combat.way_to(unit, target)
+        _put(unit, unit.x - way[0] * stats.recoil, unit.y - way[1] * stats.recoil, engine)
+
+
+def _put(unit: "Unit", x: float, y: float, engine: "BattleEngine") -> None:
+    """Move `unit` to (x, y), or to where it can stand there."""
+    unit.x = min(max(x, 0.0), engine.arena.width - 0.01)
+    unit.y = min(max(y, 0.0), engine.arena.height - 0.01)
+    if not unit.flying:
+        unit.y = engine._ashore(unit.x, unit.y)
 
 
 def on_attack(unit: "Unit") -> None:
     """A charge is spent by connecting; the ramp is not."""
     if unit.charged:
         break_charge(unit)
+
+
+# -------------------------------------------------------- between two hits
+
+
+def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine",
+                 events: list[dict]) -> bool:
+    """What a beam, a rider and a hook do in every tick, for the cards that have one
+    (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
+    stats, dt = unit.stats, engine.arena.dt
+    if stats.ramp_stages:
+        advance_ramp(unit, unit.target_id if unit_keeps_lock(unit, target) else None, dt)
+    if stats.rider_damage > 0:
+        _tick_rider(unit, engine, dt, events)
+    return stats.hook_range > 0 and _tick_hook(unit, target, engine, dt)
+
+
+def _tick_rider(unit: "Unit", engine: "BattleEngine", dt: float, events: list[dict]) -> None:
+    """The Ram Rider's bola: for the nearest enemy troop, and before it for one that
+    she has not slowed yet."""
+    stats, now = unit.stats, engine.time
+    unit.rider_cooldown = max(0.0, unit.rider_cooldown - dt * hit_pace(unit, now))
+    if unit.rider_cooldown > TIME_EPS:
+        return
+    near = [(walk_pace(e, now) <= 1.0 - stats.slow_walk, d, e.id, e)
+            for e in engine.units if e.side != unit.side and e.hp > 0 and not e.is_building
+            and (d := edge_dist(unit, e)) <= stats.rider_range]
+    if not near:
+        return
+    body = min(near)[-1]
+    combat.deal(body, stats.rider_damage * unit.damage_multiplier, events)
+    slow(body, now, stats.rider_slow, stats.slow_walk, stats.slow_hits)
+    unit.rider_cooldown = stats.rider_hit_speed
+
+
+def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine",
+               dt: float) -> bool:
+    """Take aim, throw the hook and haul in. True for as long as this takes: he stands
+    there and does not hit."""
+    stats, now = unit.stats, engine.time
+
+    def away(body: Unit | Tower) -> float:
+        return dist(unit.x, unit.y, body.x, body.y) - body.radius
+
+    if unit.hook is None:
+        if target is None or not stats.hook_min_range <= away(target) <= stats.hook_range:
+            return False
+        unit.hook = Hook(target.id, stats.hook_load)
+    hook = unit.hook
+    body = engine._by_id.get(hook.target_id)
+    if body is None or body.hp <= 0 or (hook.left > 0 and away(body) > stats.hook_range):
+        unit.hook = None
+        return False
+    unit.rooted_until = now + 1.5 * dt          # so for the next tick too
+    if not hook.caught:
+        hook.left -= dt * hit_pace(unit, now)
+        if -hook.left * HOOK_FLIES < away(body) - unit.radius:
+            return True
+        hook.caught = True
+        slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
+    if _haul_in(unit, body, now, dt):
+        slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
+        for mover in (unit, body):
+            if isinstance(mover, Unit) and not mover.is_building:
+                _put(mover, mover.x, mover.y, engine)
+        unit.hook, unit.cooldown = None, stats.hit_speed
+    return True
+
+
+def _haul_in(unit: "Unit", body: Unit | Tower, now: float, dt: float) -> bool:
+    """Pull a troop to the Fisherman, or him to a building. True when it is done."""
+    if isinstance(body, Tower) or body.is_building:
+        mover, to, gap, pace = unit, body, 0.0, HOOK_DRAGS
+    else:
+        mover, to, gap, pace = body, unit, HOOK_GAP, HOOK_PULLS * max(body.stats.speed, 0.5)
+        break_charge(body)
+        body.frozen_until = max(body.frozen_until, now + 1.5 * dt)
+    way = combat.way_to(mover, to)
+    left = edge_dist(mover, to) - gap
+    step = max(min(pace * dt, left), 0.0)
+    mover.x, mover.y = mover.x + way[0] * step, mover.y + way[1] * step
+    return left <= pace * dt
 
 
 # ------------------------------------------------------- blows that fall later
@@ -184,11 +281,13 @@ def on_stun(body: Unit | Tower) -> None:
 
     The attack cooldown goes back to full, which is why a 0.5s Zap costs a
     Sparky its entire 4-second wind-up rather than half a second. The target is
-    let go: an X-Bow that was hitting a tower then takes whatever is nearest.
+    let go, also from a hook: an X-Bow that was hitting a tower then takes whatever is nearest.
     """
     if isinstance(body, Unit):
         break_charge(body)
         break_ramp(body)
+        body.hook = None
+        body.rider_cooldown = body.stats.rider_hit_speed
     body.cooldown = max(body.cooldown, body.stats.hit_speed)   # more: his axe is still out
     body.target_id = None
 
