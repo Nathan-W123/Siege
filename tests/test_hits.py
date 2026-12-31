@@ -11,6 +11,7 @@ import pytest
 
 from src.simulator import mechanics
 from src.simulator.constants import Side
+from src.simulator.targeting import dist
 from tests.conftest import dummy_stats, force_hand, make_engine, spawn_unit
 
 BOTH_SIDES = pytest.mark.parametrize("side", [Side.BOTTOM, Side.TOP], ids=["bottom", "top"])
@@ -544,6 +545,17 @@ def test_a_stun_and_his_death_let_go_of_the_hooked(cards, arena):
         where = giant.y
         run(engine, 1.0)
         assert 0.0 < where - giant.y < 1.0, "he walks again, by himself"
+
+
+def test_a_troop_between_two_hooks_follows_the_last_one(cards, arena):
+    engine = quiet(cards, arena)
+    first = spawn_unit(engine, cards["fisherman"], Side.BOTTOM, 5.0, 7.0)
+    victim = bag(engine, Side.BOTTOM, 9.0, 11.0)
+    until(engine, lambda: first.hook and first.hook.caught, 3.0)
+    last = spawn_unit(engine, cards["fisherman"], Side.BOTTOM, 13.0, 7.0)
+    last.hook = mechanics.Hook(victim.id, 0.0)
+    until(engine, lambda: last.hook is None, 3.0)
+    assert dist(last.x, last.y, victim.x, victim.y) == pytest.approx(1.2)
 
 
 def test_nobody_is_left_in_the_river_by_a_hook(cards, arena):

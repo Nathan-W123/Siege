@@ -227,18 +227,27 @@ def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine"
             return True
         hook.caught = True
         slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
+        for other in engine.units if _walks(body) else ():
+            # It follows the last hook. Between two that pull it would hang for good.
+            if other is not unit and other.hook and other.hook.caught and (
+                    other.hook.target_id == body.id):
+                other.hook = None
     if _haul_in(unit, body, now, dt):
         slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
         for mover in (unit, body):
-            if isinstance(mover, Unit) and not mover.is_building:
+            if _walks(mover):
                 _put(mover, mover.x, mover.y, engine)
         unit.hook, unit.cooldown = None, stats.hit_speed
     return True
 
 
+def _walks(body: Unit | Tower) -> bool:
+    return isinstance(body, Unit) and not body.is_building
+
+
 def _haul_in(unit: "Unit", body: Unit | Tower, now: float, dt: float) -> bool:
     """Pull a troop to the Fisherman, or him to a building. True when it is done."""
-    if isinstance(body, Tower) or body.is_building:
+    if not _walks(body):
         mover, to, gap, pace = unit, body, 0.0, HOOK_DRAGS
     else:
         mover, to, gap, pace = body, unit, HOOK_GAP, HOOK_PULLS * max(body.stats.speed, 0.5)
