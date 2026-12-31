@@ -7,12 +7,14 @@ One decision takes about a tenth of a second.
 
 `learn.py` takes its examples from it. There it sees the exact board and the enemy's elixir.
 Live play tries the policy's move out with it (`look_ahead` in configs/live_play.yaml), on what
-the screen shows and with a guess for that elixir. The order of the enemy's cards is shuffled in
-every copy, so that no decision rests on a hand nobody can know. `search.py` is its counterpart
-for the simulator only: that one tries out what a policy finds likeliest, and lets policies
-play on.
+the screen shows and with a guess for that elixir. The enemy's cards are always shuffled first,
+so that no decision rests on a hand nobody can know. `search.py` is its counterpart for the
+simulator only: that one tries out what a policy finds likeliest, and lets policies play on.
 """
 from __future__ import annotations
+
+import math
+import time
 
 import numpy as np
 
@@ -119,16 +121,19 @@ def play(engine: BattleEngine, side: Side, action: Action | None) -> None:
 
 
 class Lookahead:
-    """`horizon`: seconds that every option is played on. `most`: options per decision.
+    """`horizon`: seconds that every option is played on. With 6 it chose clearly worse moves,
+    judged by how well they had come out after 15; with 15 no better. `most`: options per decision.
     `pause`: seconds that waiting means. Were it only until the next decision, waiting would
     look good before every good move, for the bot would make it a moment later. `guesses`:
-    orders of the enemy's cards that all options are tried against; their average counts."""
+    orders of the enemy's cards that all options are tried against; their average counts.
+    `seconds`: no further guess is begun that would take a decision longer than this."""
     name = "lookahead"
 
-    def __init__(self, horizon: float = 6.0, most: int = 16,
+    def __init__(self, horizon: float = 12.0, most: int = 16,
                  rng: np.random.Generator | None = None, plays_on: str = "generic",
-                 pause: float = 1.0, guesses: int = 1):
-        self.horizon, self.most, self.pause, self.guesses = horizon, most, pause, guesses
+                 pause: float = 1.0, guesses: int = 1, seconds: float = math.inf):
+        self.horizon, self.most, self.pause = horizon, most, pause
+        self.guesses, self.seconds = guesses, seconds
         self.rng = rng if rng is not None else np.random.default_rng(0)
         self.bot = get_bot(plays_on)
 
@@ -161,8 +166,8 @@ class Lookahead:
         options = self.options(engine, side, place, also)
         if len(options) == 1:
             return {WAIT: 0.0}
-        total = dict.fromkeys(options, 0.0)
-        for _ in range(self.guesses):
+        began, total = time.perf_counter(), dict.fromkeys(options, 0.0)
+        for tried in range(1, self.guesses + 1):
             start = engine.copy()
             enemy = start.players[side.other]
             cards = [*enemy.hand, *enemy._queue]
@@ -170,7 +175,9 @@ class Lookahead:
             enemy.hand[:], enemy._queue[:] = cards[:HAND_SIZE], cards[HAND_SIZE:]
             for choice in options:
                 total[choice] += self._try(start.copy(), side, action_of(engine, side, choice))
-        return {choice: value / self.guesses for choice, value in total.items()}
+            if (time.perf_counter() - began) * (tried + 1) / tried > self.seconds:
+                break
+        return {choice: value / tried for choice, value in total.items()}
 
     def _try(self, engine: BattleEngine, side: Side, action: Action | None) -> float:
         play(engine, side, action)

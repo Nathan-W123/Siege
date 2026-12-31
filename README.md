@@ -17,14 +17,15 @@ A reinforcement learning agent that learns to play Clash Royale entirely inside 
 | Heroes & evolutions | ✅ | Config-driven; abilities + deck rules |
 | PPO agent | ✅ | Masked factored policy + league self-play (`src/agent/`) |
 | Observation tiers | ✅ | `full` / `human` / `restricted` (`src/agent/obs_layout.py`) |
-| Domain randomization | ✅ | Degraded enemy detections for training (`src/agent/obs_noise.py`) |
+| Domain randomization | ✅ | Detection errors in training, for either side's units (`src/agent/obs_noise.py`) |
 | Teacher→student distillation | ✅ | Privileged teacher, live-legal student (`src/agent/distill.py`) |
+| Learning by example | ✅ | From a teacher that tries every move out on a copy of the match (`src/agent/learn.py`) |
 | Opponent tracker | ✅ | Derives opponent elixir + cycle from observed play (`src/agent/opponent_tracker.py`) |
-| Arena perception | ✅ | Homography + team-tinted blob detection (`src/live/`) |
+| Screen reading | ✅ | Units, cards, sides, health, towers and the hand from captures (`docs/VISION.md`) |
 | Inference-time search | ✅ | Sim-only rollout search (`src/agent/search.py`) |
 | Population-based training | ✅ | Hyperparameter search on the frozen benchmark (`src/agent/pbt.py`) |
 | 3D network viewer | ✅ | Live WebGL view of the policy while it trains or plays (`src/viz/`) |
-| Card levels | ✅ | Train at your real in-game levels (`configs/card_levels.yaml`) |
+| Card levels | ✅ | Train with the level differences between your own cards (`configs/card_levels.yaml`) |
 | **Policy-driven live play** | ✅ | A trained checkpoint drives the bridge (`src/live/bridge.py`) |
 
 ---
@@ -38,41 +39,39 @@ A reinforcement learning agent that learns to play Clash Royale entirely inside 
 
 ### Live Windows desktop bridge
 
-`src.live` can watch an already-running Clash Royale match on this Windows
-desktop and play a calibrated preset deck. It does not start matchmaking. The
-live bridge is separate from training because it only sees screen pixels, not
-simulator state. Keep the game window visible and unobscured.
+`src.live` watches a Clash Royale match that is already running on this Windows
+desktop and plays in it. It does not start matchmaking, and it sees only screen
+pixels, not simulator state. Keep the game window visible and unobscured.
+[`docs/LIVE_WORKFLOW.md`](docs/LIVE_WORKFLOW.md) goes through the setup step by step.
 
-Create `configs/live_play.yaml` from
-[`configs/live_play.example.yaml`](configs/live_play.example.yaml), then set
-the coordinates, `reference_size` used when recording them, preset deck,
-opening hand, and draw order. The example uses `desktop_capture: window`,
-which finds the visible window whose title contains `window_title` and scales
-coordinates to that window's current client size. This means you do not need
-to know or preserve its desktop position or size. If your launcher title does
-not include `Clash Royale`, change `window_title` to a distinctive part of its
-title. First verify recognition with:
+Copy [`configs/live_play.example.yaml`](configs/live_play.example.yaml) to
+`configs/live_play.yaml` and set `decision_mode` there:
 
-```bash
-python -m src.live --config configs/live_play.yaml
+| Mode | What it plays |
+|---|---|
+| `policy` | a trained checkpoint reads the screen and chooses card and tile ("Playing your own deck live" below) |
+| `dynamic_slots` | the first slot in `slot_priority` whose card looks bright, always at `dynamic_target`. It does not know which card that is, so choose a place that is safe for all of them. The example starts with this mode, which needs no trained weights |
+| `known_deck` | a preset deck at preset places, if the match deals the cards exactly in the configured order |
+
+The example uses `desktop_capture: window`: it finds the visible window whose title
+contains `window_title` and scales all coordinates to its size, so you can move and
+resize the window. If your title does not include `Clash Royale`, change `window_title`
+to a distinctive part of it.
+
+This only logs what it would play:
+
+```bat
+python -m src.live
 ```
 
-That command only logs proposed plays. Once match detection and coordinates
-are calibrated, pass `--armed` to permit desktop clicks:
+Once that makes sense, let it click:
 
-```bash
-python -m src.live --config configs/live_play.yaml --armed
+```bat
+python -m src.live --armed
 ```
 
 To use the prior Android bridge instead, set `transport: adb` and supply an
 `adb_path` (and optionally `device_serial`) in the same configuration.
-
-By default, `decision_mode: dynamic_slots` re-reads the four visible card
-slots on every capture rather than using a fixed deck or draw cycle. It uses
-the first affordable slot in `slot_priority` and deploys it at
-`dynamic_target`; it does not identify card artwork, so use a safe target and
-do not expect spell-aware placement. Set `decision_mode: known_deck` only for
-the legacy calibrated deck-cycle behavior.
 
 ### Install
 
@@ -172,6 +171,31 @@ python -m src.agent.bc --matches 150 --out checkpoints/bc_init.pt
 python -m src.agent.train --run my_run --stage one_lane --bc-init checkpoints/bc_init.pt
 ```
 
+### Learning by example
+
+PPO has to come upon every good move by chance and hears only at the end of a match whether it
+was one. This command teaches a policy what to do in each situation:
+
+```bash
+python -m src.agent.learn --config configs/training_human.yaml --minutes 240 --out checkpoints/mine.pt
+```
+
+It first learns from a scripted bot. Then the teacher takes over (`src/agent/lookahead.py`): it
+plays some 16 moves on for twelve seconds, each on its own copy of the match, and grades how they
+came out. The policy learns to see at a glance what the teacher finds by trying. In live play it
+gets the same help: its move is tried out against others before one is played
+(`look_ahead` in `configs/live_play.yaml`).
+
+| Option | Default | |
+|---|---|---|
+| `--minutes` | 120 | how long to learn; Ctrl+C ends it earlier and saves |
+| `--resume` | | goes on with a policy and leaves the lessons from the bot out |
+| `--deck` | | a deck from `configs/decks.yaml` that one side always has |
+| `--workers` | all cores but one | processes that play the matches; no GPU needed |
+
+Once a minute it saves the policy and prints how often it would have played the teacher's card in
+matches that it does not learn from. Then see how it plays: `python -m src.eval`.
+
 ---
 
 ## Observation tiers
@@ -201,10 +225,17 @@ checkpoints keep loading.
 `human`/`full` training observations can be degraded to resemble real
 detections — positional jitter (applied in tile space, before grid binning),
 missed detections, false positives, identity confusion, occlusion, and
-capture lag. Enemy entities only; own units, own hand/elixir, and all towers
-are read reliably and are never perturbed. Configure under `obs_noise:` (see
+capture lag. Own hand, own elixir and all towers are read reliably and are
+never perturbed. Configure under `obs_noise:` (see
 `configs/training_human.yaml`). Applied during training only, so benchmark
 numbers stay comparable.
+
+Live play finds both sides' units with the same detector, so that config also
+sets `own_units: true` (the same errors on our own units), `p_side_flip` (a unit
+reported for the wrong side), `hide_spells: true` and `hide_timers: true` (the
+detector reports neither spells nor who is still being placed or frozen).
+`python -m src.training.vision.evaluate` measures the rates from `jitter_tiles`
+to `p_side_flip` for whatever detector you have. The others are guesses.
 
 ### Teacher → student distillation
 
@@ -217,12 +248,19 @@ python -m src.agent.distill --teacher checkpoints/full_final.pt \
   --run human_distill --stage full_pool --config configs/training_human.yaml
 ```
 
-### Set-based unit encoder (ablation)
+`--from-teacher` starts the student as a copy of the teacher without the inputs
+that only the teacher may see, so it plays well from the first step and only
+has to get used to the missing input and to detection errors. The teacher is
+always asked about the undistorted arena.
+
+### Set-based unit encoder
 
 `network.use_set_encoder: true` swaps the CNN-over-grid for a
 permutation-invariant deep-sets encoder over the entity list, keeping exact
-positions and per-unit identity that the 2x2-tile grid throws away. Compare
-the two on the frozen benchmark, not on self-play win rate.
+positions and per-unit identity that the 2x2-tile grid throws away.
+`configs/training_human.yaml` uses it: with the same examples it got closer to the
+teacher than the grid did, and it takes a fifth of the computing time. Compare
+two networks on the frozen benchmark, not on self-play win rate.
 
 ### Inference-time search (simulator only)
 
@@ -345,7 +383,7 @@ src/
   bots/               # Scripted UC-tier opponents
   decks/              # Catalog, sampling, adaptive builder, deck search
   training/           # Opponent sampling, focused curriculum, sessions
-  agent/              # Gym env adapter, PPO, policy network, BC, league
+  agent/              # Policy network, learning by example, PPO, BC, league, Gym env adapter
   eval/               # Reports, benchmarks, TensorBoard
 
 tests/                # Unit + integration tests
@@ -356,8 +394,9 @@ tests/                # Unit + integration tests
 ## Training pipeline
 
 1. **Imitation bootstrap (optional)** — `python -m src.agent.bc` from scripted bot rollouts
-2. **PPO self-play** — `python -m src.agent.train`; league of past checkpoints in self-play stages
-3. **Eval discipline** — always benchmark against frozen bots in `configs/eval.yaml`
+2. **Learning by example** — `python -m src.agent.learn`; quickest way to a policy that plays sensibly
+3. **PPO self-play** — `python -m src.agent.train`; league of past checkpoints in self-play stages
+4. **Eval discipline** — always benchmark against frozen bots in `configs/eval.yaml`
 
 Opponents train at **Ultimate Champion** tier: elixir discipline, counter-play, spell value, archetype offense.
 
@@ -404,37 +443,53 @@ Key files — edit YAML, not code, for balance and training tweaks:
 
 ## Playing your own deck live
 
-`docs/LIVE_WORKFLOW.md` is the end-to-end path: pick the deck, set your real
-card levels, train it against the ladder field, calibrate the bridge, dry-run,
-then arm.
+[`docs/LIVE_WORKFLOW.md`](docs/LIVE_WORKFLOW.md) is the whole path on Windows, from a
+fresh clone to the first armed match. It has not run against the real game yet, only on
+recorded matches and made-up screens. In short:
 
-```bash
-# 1. edit configs/decks.yaml -> my_deck, and configs/card_levels.yaml
-# 2. train it against the field (your deck pinned, opponents sampled)
-python -m src.agent.train --run my_deck --stage my_deck   --config configs/training_human.yaml
-# 3. calibrate configs/live_play.yaml (decision_mode: policy)
-# 4. watch it decide without tapping, then arm
-python -m src.live --config configs/live_play.yaml
-python -m src.live --config configs/live_play.yaml --armed
-```
+1. Set `my_deck` in `configs/decks.yaml` to your eight cards. `checkpoints/human_live.pt`
+   plays as it is, and gets better at your deck by training on:
+
+   ```bat
+   python -m src.agent.learn --deck my_deck --resume checkpoints/human_live.pt --out checkpoints/my_deck.pt
+   ```
+
+2. Set `decision_mode: policy` and `deck` in `configs/live_play.yaml`. With a match open,
+   find the arena, take pictures of your cards, and check what is read:
+
+   ```bat
+   python -m src.live --calibrate
+   python -m src.live --enroll-hand
+   python -m src.live --diagnose
+   ```
+
+3. Watch it decide without tapping, then arm it. To play what you trained yourself, add
+   `--checkpoint checkpoints/my_deck.pt`.
+
+   ```bat
+   python -m src.live
+   python -m src.live --armed
+   ```
 
 The bridge reconstructs a *shadow engine* from perception
 (`src/live/bridge.py`) and reuses the simulator's own observation encoder and
 action masking, so the policy sees exactly the action space it trained on
 rather than a re-implementation that could drift. A `full`-tier checkpoint is
-refused — it reads opponent elixir, which no player can see. If perception
-drops out mid-match the runner degrades to the heuristic rather than acting
-on a fabricated board.
+refused — it reads opponent elixir, which no player can see. The hand is read
+off the screen, card by card. A card that matches no picture is worked out from the
+order in which the cards go round, and not played when that is impossible. While the
+elixir cannot be read, nothing is played: it may be another screen, where a tap could
+press anything.
 
 ### Card levels
 
-`configs/cards.yaml` holds level-1 values, and `configs/card_levels.yaml`
-scales them to the levels you actually own — using the real per-level ladders,
-not a 10%/level approximation. It matters for two reasons: **mixed levels**
-move every breakpoint in a deck, and per-card **rounding** means even a
-uniform shift is not exactly a no-op (59 distinct HP ladders across the
-roster). Levels are recorded in the checkpoint, and the live bridge reads
-them from there, so the deployed policy always plays the game it trained on.
+Training runs at level 1 unless the command has
+`--card-levels configs/card_levels.yaml`. That is fine as long as all your cards and your
+King Tower have about the same level, because only the differences between levels change
+who wins: one level is about 10% more health and damage, wherever it starts. If yours
+differ, enter them in that file counted from your lowest (it says how) and add the option.
+Levels are stored in the checkpoint; live play and `--resume` read them from there. The
+numbers come from the real per-level tables, not from a flat 10%.
 
 ---
 
@@ -445,31 +500,33 @@ display, so a vision system that reads them replicates ordinary perception.
 Memory reading and packet inspection remain out of scope — see "Live-play
 scope" below and CLAUDE.md.
 
-- **`src/live/homography.py`** — pixel↔tile mapping. The arena is drawn in
-  perspective, so an affine scale is wrong; calibrate a full homography from
-  the six tower centres plus the two bridge ends via `homography_anchors:` in
-  `configs/live_play.yaml`. Provides both directions: pixel→tile for
-  perception, tile→pixel so a trained policy can deploy anywhere instead of
-  at one fixed configured point. Degenerate or inconsistent anchors are
-  rejected at config load, not mid-session.
-- **`src/live/vision.py`** — team-tinted health-bar segmentation, connected
-  components, and HP from bar fill. *Known fidelity loss:* a full bar has no
-  visible remainder, so "full HP" and "bar occluded" are the same pixels;
-  those detections are reported at full HP with `hp_confident=False`.
-- **`src/live/identify.py`** — card identity by template matching, narrowed
-  by the deck prior: a deck is 8 cards and reveals itself, so once all eight
-  are known the classifier chooses among eight, not 110. It reads the
-  revealed-card set straight off the opponent tracker rather than keeping a
-  second copy.
+- **`src/live/learned/`** — two small networks and what surrounds them. One
+  finds units, health bars and tower bars in the arena, the other names each
+  unit, says whose it is, and throws out what is no unit. What it reads, how
+  well, and how to train it: [`docs/VISION.md`](docs/VISION.md).
+- **`src/live/hand.py`** — the four cards in hand and the next one, compared
+  with pictures of your own eight cards.
+- **`src/live/homography.py`** — pixel↔tile mapping, in both directions:
+  pixel→tile for perception, tile→pixel so a trained policy can deploy anywhere
+  instead of at one fixed configured point. `python -m src.live --calibrate`
+  finds the anchors. Degenerate or inconsistent anchors are rejected at config
+  load, not mid-session.
+- **`src/live/vision.py`** — the elixir bar and the match indicator, and, for
+  running without the networks, units found by the tint of their health bars.
+  On recorded matches that finds about a third of the units and makes up many
+  more than there are.
+- **`src/live/identify.py`** — card identity by template matching, from before the
+  networks. Live play does not use it.
 - **`src/agent/opponent_tracker.py`** — opponent elixir and hand, *derived*
   from observed play (start value + known regen + observed card costs, and
   the deterministic 8-card cycle) rather than read. It consumes only what
   perception reported and never touches engine state, so it is wrong exactly
-  when perception was wrong — the same failure mode a human has.
+  when perception was wrong — the same failure mode a human has. Live play does
+  not use it yet, because the `human` tier has no input for it.
 
-Detector templates and annotated frames are not bundled: they are
-display-specific. `tests/live_frames.py` documents the fixture format and
-generates a synthetic frame; drop real annotated captures into
+The networks' weights and annotated frames are not bundled; `docs/VISION.md`
+says why and how to get them. `tests/live_frames.py` documents the format of
+frame fixtures and generates a synthetic one; drop real annotated captures into
 `tests/fixtures/live/` and the test suite picks them up automatically.
 
 ---

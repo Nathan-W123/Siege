@@ -122,8 +122,8 @@ live:
   checkpoint: checkpoints/human_live.pt
 
   # Before it plays, try the policy's move and up to 15 others out in the simulator,
-  # six seconds each, and play the one that comes out best. That takes about a tenth
-  # of a second. false: play what the policy says.
+  # twelve seconds each, and play the one that comes out best. That takes about a
+  # quarter of a second. false: play what the policy says.
   look_ahead: true
 
   # The two models that read the arena; docs/VISION.md says how to get them.

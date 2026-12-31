@@ -94,7 +94,7 @@ def test_it_does_not_spend_the_elixir_of_a_spell_that_takes_a_tower(cards, arena
     engine.players[side].hand[:] = [cards[n] for n in ("fireball", "knight", "archers", "giant")]
     tower = next(t for t in engine.towers_of(side.other) if t.kind == "princess_left")
     tower.hp = 40.0
-    scores = Lookahead(most=40).scores(engine, side)
+    scores = Lookahead(horizon=6.0, most=40).scores(engine, side)   # in 12 s it can do both
     finish = (1, cell_at(engine, side, tower.x, tower.y))
     # Waiting is as good: a moment later it can still do it.
     assert scores[finish] == pytest.approx(max(scores.values()), abs=0.1)
@@ -181,3 +181,7 @@ def test_all_options_are_tried_against_the_same_guesses_and_the_average_counts(c
     guessed = [set(hands[i:i + 5]) for i in (0, 5, 10)]
     assert all(len(hand) == 1 for hand in guessed) and len(set(hands)) == 3
     assert list(scores.values()) == [6.0, 7.0, 8.0, 9.0, 10.0]
+
+    hands.clear()
+    teacher.seconds = 0.0           # time is up at once: one guess, and no more
+    assert list(teacher.scores(engine, Side.BOTTOM).values()) == [1.0, 2.0, 3.0, 4.0, 5.0]
