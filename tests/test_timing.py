@@ -202,7 +202,8 @@ def test_a_dash_ends_with_its_target(cards, arena):
     ("miner", 2.2), ("goblin_drill", 4.8), ("goblin_drill_evo", 4.8)])
 def test_a_digger_needs_time_for_its_way(cards, arena, name, seconds, side):
     """From its king tower to the other side's princess tower."""
-    eng = make_engine(cards, arena, deck=[cards[name]] * 8)
+    card = replace(cards[name], hp=777.0)       # a card of another level
+    eng = make_engine(cards, arena, deck=[card] * 8)
     eng.players[side].elixir = 10.0
     y = 25.5 if side == Side.BOTTOM else arena.height - 25.5
     eng.play_card(side, 0, 3.5, y)
@@ -213,6 +214,7 @@ def test_a_digger_needs_time_for_its_way(cards, arena, name, seconds, side):
     assert came_up == pytest.approx(seconds)
     unit, = eng.units
     assert (unit.x, unit.y, unit.side) == (3.5, y, side) and eng._is_deploying(unit)
+    assert unit.stats is card
 
 
 @pytest.mark.parametrize("side", list(Side))

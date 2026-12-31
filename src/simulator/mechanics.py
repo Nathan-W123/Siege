@@ -44,7 +44,7 @@ from src.simulator.entities import PendingSpell, Tower, Unit
 from src.simulator.targeting import dist, edge_dist
 
 if TYPE_CHECKING:
-    from src.simulator.cards import CardStats, TowerStats
+    from src.simulator.cards import CardStats
     from src.simulator.engine import BattleEngine
 
 # How far in front of a building's middle its units come out: a building is
@@ -270,16 +270,15 @@ def dig(engine: "BattleEngine", side: Side, card: "CardStats", x: float,
     king = engine._king_of(side)
     return PendingSpell(side=side, x=x, y=y, radius=0.0, damage=0.0, tower_multiplier=0.0,
                         resolve_at=engine.time + dist(king.x, king.y, x, y) / card.dig_speed,
-                        card_name=card.name)
+                        card_name=card.name, digs=card)
 
 
 def comes_up(spell: PendingSpell, engine: "BattleEngine", events: list[dict]) -> bool:
-    """Whether `spell` is one that digs. If so, it stands on the board now."""
-    card = engine.cards.get(spell.card_name)
-    if card is None or not card.dig_speed:
+    """Whether `spell` is a card that digs. If so, it stands on the board now."""
+    if spell.digs is None:
         return False
-    for u in engine.spawn_units(card, spell.side, spell.x, spell.y):
-        events.append({"type": "spawn", "side": u.side, "card": card.name, "unit_id": u.id})
+    for u in engine.spawn_units(spell.digs, spell.side, spell.x, spell.y):
+        events.append({"type": "spawn", "side": u.side, "card": u.stats.name, "unit_id": u.id})
     return True
 
 

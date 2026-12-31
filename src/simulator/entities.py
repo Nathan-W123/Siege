@@ -114,6 +114,7 @@ class PendingSpell:
     ticks_left: int = 0           # remaining applications (0 = one-shot spell)
     zone_until: float = 0.0       # rage: sim time the buff zone ends (0 = unset)
     roll_range: float = 0.0       # tiles it rolls forward (0 = hits a circle)
+    digs: CardStats | None = None  # no spell, but this card on its way underground
 
     def hits(self, body: "Unit | Tower") -> bool:
         """Whether `body` stands in what the spell covers."""

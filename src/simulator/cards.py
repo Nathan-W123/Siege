@@ -157,6 +157,7 @@ class CardStats:
     ability_spawn: str = ""       # base card name for spawn ability
     ability_spawn_count: int = 0
 
+    # Worked out from `hit_speed` and `load_time` (`_strike`), not a number of cards.yaml.
     strike: float = field(init=False, repr=False, compare=False, default=0.0)
 
     def __post_init__(self) -> None:
