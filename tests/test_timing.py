@@ -5,13 +5,15 @@ The times are those of the public card table (docs/SIM_FIDELITY.md).
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from src.simulator import mechanics
 from src.simulator.combat import damage_unit
 from src.simulator.constants import Side
 from src.simulator.movement import in_the_river
-from src.simulator.targeting import dist
+from src.simulator.targeting import dist, edge_dist
 from tests.conftest import dummy_stats, make_engine, spawn_unit
 from tests.test_mechanics import kings_only
 
@@ -112,6 +114,22 @@ def test_a_tower_strikes_what_comes_into_its_range(cards, arena, kind, seconds):
 
 
 # ---------------------------------------------------------------- the river
+
+
+@pytest.mark.parametrize("name", ["cannon", "mortar"])
+def test_a_waiting_building_strikes_what_walks_into_its_reach(cards, arena, name):
+    """Also the Mortar, which has seen it coming for half a tile."""
+    eng = kings_only(make_engine(cards, arena))
+    building, = eng.spawn_units(cards[name], Side.BOTTOM, 3.5, 4.0)
+    for _ in range(60):
+        eng.tick()
+    reach = building.stats.range
+    victim = spawn_unit(eng, replace(dummy_stats(), speed=1.0), Side.TOP, 3.5, 7.0 + reach)
+    for _ in range(100):
+        if edge_dist(building, victim) <= reach:
+            break
+        eng.tick()
+    assert seconds_to_a_hit(eng, victim) == pytest.approx(building.stats.strike, abs=0.11)
 
 
 @pytest.mark.parametrize("name,jumps", [

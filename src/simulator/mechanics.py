@@ -60,7 +60,9 @@ def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
     to come. Only a charge or a dash hits the moment it connects. `ahead` is what
     this tick still takes off the cooldown."""
     if not unit.charged and (unit.dash_target_id is None or not unit.dashing):
-        unit.cooldown = max(unit.cooldown, unit.stats.strike + ahead)
+        strike = unit.stats.strike + ahead
+        if unit.cooldown < strike:
+            unit.cooldown = strike
 
 
 # --------------------------------------------------------------- charge
@@ -72,7 +74,7 @@ def has_charge(unit: "Unit") -> bool:
 
 def advance_charge(unit: "Unit", distance_moved: float) -> None:
     """Accumulate unimpeded travel toward the charge threshold."""
-    if not has_charge(unit) or unit.charged:
+    if unit.stats.charge_distance <= 0 or unit.charged:
         return
     unit.charge_progress += distance_moved
     if unit.charge_progress >= unit.stats.charge_distance - 1e-6:   # a sum of small steps
