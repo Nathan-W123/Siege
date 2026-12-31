@@ -50,6 +50,10 @@ class CardStats:
     # up and down the board, and across it. 0 = no limit but `sight_range`.
     sight_ahead: float = 0.0
     sight_aside: float = 0.0
+    # How a hit lands. Without these it is one blow at one target.
+    #   tower_multiplier  the share of its damage that a crown tower takes: of a
+    #                 spell, but also of the Miner's hits.
+    tower_multiplier: float = 1.0
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
     #   charge_*      Prince/Battle Ram/Dark Prince/Ram Rider, and the
@@ -109,7 +113,6 @@ class CardStats:
     own_ground: bool = False
     roll_range: float = 0.0
     spell_delay: float = 0.0
-    tower_multiplier: float = 1.0
     stun_duration: float = 0.0    # zap/lightning: brief stun that resets wind-ups
     # Hero / evolution metadata
     is_hero: bool = False

@@ -304,6 +304,7 @@ miner:
   count: 1
   splash_radius: 0.0
   deploy_anywhere: true         # tunnels: any tile on the board is legal
+  tower_multiplier: 0.25
 
 wall_breakers:
   type: troop

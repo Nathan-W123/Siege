@@ -295,7 +295,7 @@ class BattleEngine:
                 t.target_id = targeting.tower_acquire(t, self.units_of(t.side.other))
                 tgt = self._by_id.get(t.target_id) if t.target_id else None
             if tgt is not None and t.cooldown <= TIME_EPS:
-                combat.apply_attack(t, tgt, self.units_of(t.side.other), events)
+                combat.apply_attack(t, tgt, self.units, events)
                 t.cooldown = t.stats.hit_speed
 
         # 4. Unit targeting
@@ -341,8 +341,9 @@ class BattleEngine:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
             if targeting.dist(u.x, u.y, tgt.x, tgt.y) <= reach:
-                hit = combat.apply_attack(u, tgt, self.units_of(u.side.other), events,
-                                          damage_scale=mechanics.attack_scale(u))
+                hit = combat.apply_attack(u, tgt, self.units, events,
+                                          damage_scale=mechanics.attack_scale(u),
+                                          towers=self.towers)
                 mechanics.on_attack(u)
                 u.cooldown = u.stats.hit_speed
                 if u.stats.hit_stun > 0:
