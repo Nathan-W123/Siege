@@ -203,12 +203,13 @@ def apply_rage(spell: "PendingSpell", engine: "BattleEngine",
                friends: list["Unit | Tower"]) -> None:
     """Quicken own troops, buildings and towers in the zone (`mechanics.RAGE_PACE`).
 
-    Who leaves it keeps that for a while, but hardly longer than the zone lasts.
+    Who leaves it keeps that for a while, but hardly longer than the zone lasts. An own
+    Tesla that is down gets nothing: only the damage goes under the ground.
     """
     zone_ends = spell.zone_until or engine.time + RAGE_DURATION
     until = min(engine.time + RAGE_LINGERS, zone_ends + tick_interval("rage"))
     for b in friends:
-        if spell.hits(b):
+        if spell.hits(b) and not b.underground:
             b.raged_until = max(b.raged_until, until)
 
 
