@@ -46,6 +46,7 @@ pages:   # below https://supercell.com/en/games/clashroyale/blog/ if it is no wh
   2025-08: release-notes/august-balance-changes-2/
   2025-09-season: release-notes/new-season-back-to-drool/
   2025-09: release-notes/september-balance-changes/
+  2025-09-hotfix: release-notes/vines-and-goblin-giant-evolution-nerfs/
   2025-10: release-notes/october-balance-changes-2/
   2025-11: release-notes/november-balance-changes-2/
   2025-12-update: release-notes/december-update-2025/
@@ -343,10 +344,16 @@ cards:
     tower_multiplier: {today: 0.1402, changed: [2026-08], note: 97 of 696}
     crowd_stages: {today: [[2, 0.4815, 0.1525], [5, 0.2415, 0.2085]], changed: [2026-08, 2026-10, 2026-12], note: "335 on each of two to four and 168 on more; towers take 51 and 35"}
     spell_delay: {today: 0.8, changed: [2026-12]}
-  vines:   # estimates on the scale of a Common until now
-    spell_damage: {today: 119.6, level_11: 307, changed: [2025-10], note: 306 on the page}
-    tower_multiplier: {today: 0.229, changed: [2026-06], note: 70 of 306}
+  vines:
+    spell_damage: {today: 30, level_11: 76, changed: [2025-09-hotfix, 2025-10, deckai], note: "306 in two seconds; four hits, because it was 405 in five while it held for 2.5 s"}
+    tower_multiplier: {today: 0.2333, changed: [2026-06, deckai], note: 70 of 306}
     spell_delay: {today: 0.9, changed: [2026-03]}
+    spell_radius: {today: 2.5, changed: [deckai]}
+    stun_duration: {today: 0.5, changed: [2025-09-season], note: "as long as it does damage, so from each hit to the next"}
+  goblin_curse:
+    spell_damage: {today: 14, level_11: 35, changed: [2024-10, 2025-09], note: a second}
+    tower_multiplier: {today: 0.2857, changed: [2025-09], note: 10 of 35}
+    slow_walk: {today: 0.15, changed: [2026-08]}
 
   # --- Legendary ---
   log:

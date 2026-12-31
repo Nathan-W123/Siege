@@ -164,7 +164,7 @@ class PendingSpell:
     building_multiplier: float = 1.0
     ground_only: bool = False
     reaches_hidden: bool = False  # also hits a Tesla that is down
-    struck: tuple[int, ...] = ()  # ids of those that it will not hit again
+    struck: tuple[int, ...] = ()  # ids of those that it will not hit again, or that Vines hold
     crowd_stages: tuple[tuple[int, float, float], ...] = ()     # as in CardStats
     crowd: int = 1                # how many it hits at once
     digs: CardStats | None = None  # no spell, but this card on its way underground

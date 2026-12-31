@@ -1683,10 +1683,12 @@ royal_delivery:
 goblin_curse:
   type: spell
   cost: 2
-  spell_damage: 60
+  spell_damage: 14   # a second, for six seconds
   spell_radius: 3.0
   spell_delay: 0.0
-  tower_multiplier: 0.35
+  tower_multiplier: 0.2857
+  slow_walk: 0.15
+  hit_slow: 1.0
 
 # --- Epic (missing roster cards) ---
 
@@ -1820,10 +1822,11 @@ clone:
 vines:
   type: spell
   cost: 3
-  spell_damage: 119.6
-  spell_radius: 3.0
+  spell_damage: 30   # each of four hits, on the three with the most health
+  spell_radius: 2.5
   spell_delay: 0.9
-  tower_multiplier: 0.229
+  tower_multiplier: 0.2333
+  stun_duration: 0.5
 
 # --- Legendary (missing roster cards) ---
 

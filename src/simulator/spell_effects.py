@@ -57,14 +57,17 @@ class Ticks(NamedTuple):
 #   arrows     three waves. The time between them is from the release notes of the
 #              game ("3 waves, 0.4 sec total").
 #   lightning  three strikes, each on another victim.
+#   vines      hold the three with the most health for two seconds. They did 405 in
+#              five hits when they held for 2.5 s: one every half second.
 #   void       three strikes, a second apart. The more are in it, the less each of
 #              them takes (`crowd_stages`); towers count like any other.
-#   poison, earthquake  slow from the first moment on, and hurt after every full
-#              second.
-#   tornado    drags all the time and hurts once, after half a second (it was every
-#              half second until April 2025; no page says which hit is left). Units are
-#              dragged *through* the zone rather than teleported: that is what makes a
-#              tornado-into-king-tower activation a real play.
+#   poison, earthquake, goblin_curse  slow from the first moment on, and hurt after
+#              every full second.
+#   tornado    drags all the time and hurts once, after half a second. (It was every
+#              half second until April 2025. The damage a second that card pages show
+#              now is one hit in 0.55 s, and the next would come after its end.) Units
+#              are dragged *through* the zone rather than teleported: that is what makes
+#              a tornado-into-king-tower activation a real play.
 #   rage       re-applies so units entering the zone later are caught too,
 #              instead of only whoever happened to be standing there at cast.
 #              Its damage to enemies falls once, when the bottle breaks.
@@ -74,9 +77,11 @@ class Ticks(NamedTuple):
 PERSISTENT_TICKS: dict[str, Ticks] = {
     "arrows": Ticks(3, 0.2, (0, 1, 2)),
     "lightning": Ticks(3, 0.46, (0, 1, 2)),
+    "vines": Ticks(4, 0.5, (0, 1, 2, 3)),
     "void": Ticks(3, 1.0, (0, 1, 2)),
     "poison": Ticks(17, 0.5, tuple(range(2, 17, 2))),
     "earthquake": Ticks(7, 0.5, (2, 4, 6)),
+    "goblin_curse": Ticks(13, 0.5, tuple(range(2, 13, 2))),
     "tornado": Ticks(11, 0.1, (5,)),
     "rage": Ticks(15, 0.3, (0,)),
     "graveyard": Ticks(12, 0.5),
@@ -107,11 +112,11 @@ def damage_in_all(spell: "PendingSpell", body: "Unit | Tower") -> float:
 
 
 def victims(spell: "PendingSpell", bodies: list["Unit | Tower"]) -> list["Unit | Tower"]:
-    """Those of `bodies` that a spell hits which is cast now. Lightning strikes the
+    """Those of `bodies` that a spell hits which is cast now. Lightning and Vines take the
     three with the most health; towers count like any other."""
     hit = [b for b in bodies if b.hp > 0 and spell.hits(b)]
-    if spell.card_name == "lightning":
-        hit = sorted(hit, key=_health, reverse=True)[:spell.ticks_left]
+    if spell.card_name in ("lightning", "vines"):
+        hit = sorted(hit, key=_health, reverse=True)[:3]
     spell.crowd = len(hit)
     return hit
 
@@ -156,7 +161,12 @@ def resolve(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -
 def _reached(spell: "PendingSpell", enemies: list["Unit | Tower"],
              step: float) -> list["Unit | Tower"]:
     """Whom this application hits. One that rolls takes everybody once, when it comes
-    to him, and Lightning at each strike the one with the most health that is left."""
+    to him, and Lightning at each strike the one with the most health that is left. Vines
+    keep hold of those that they caught at first."""
+    if spell.card_name == "vines":
+        if spell.ticks_left == total_ticks("vines"):
+            spell.struck = tuple(b.id for b in victims(spell, enemies))
+        return [b for b in enemies if b.id in spell.struck]
     if spell.card_name != "lightning" and not step:
         return [b for b in enemies if spell.hits(b)]
     hit = [b for b in enemies if b.id not in spell.struck and spell.hits(b, step)]

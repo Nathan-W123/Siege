@@ -71,7 +71,8 @@ def tower_of(engine, side, kind="princess_left"):
 HITS = {"arrows": (3, 75 / 366), "earthquake": (3, 147 / 246), "poison": (8, 8 / 36),
         "tornado": (1, 9 / 33), "lightning": (1, 265 / 1056), "freeze": (1, 37 / 148),
         "zap": (1, 48 / 192), "giant_snowball": (1, 45 / 179), "rage": (1, 45 / 179),
-        "fireball": (1, 159 / 689), "rocket": (1, 342 / 1484), "log": (1, 35 / 268)}
+        "fireball": (1, 159 / 689), "rocket": (1, 342 / 1484), "log": (1, 35 / 268),
+        "vines": (4, 14 / 60), "goblin_curse": (6, 4 / 14)}
 
 
 @pytest.mark.parametrize("name", HITS)
@@ -112,6 +113,22 @@ def test_lightning_strikes_the_three_with_the_most_health(quiet, cards):
     # 0.46 s apart: the Giant, the one with a shield, the tower.
     assert order == [(0.5, 0), (1.0, 3), (1.4, 4)]
     assert stunned == {0, 3, 4}
+
+
+def test_vines_hold_the_three_with_the_most_health(quiet, cards):
+    """For as long as they hurt, and nobody who comes later."""
+    hit = cards["vines"].spell_damage
+    three = [standing(quiet, 9.0 + dx, 10.0, name=f"bag{dx}", hp=5_000.0) for dx in (-1, 0, 1)]
+    fourth = standing(quiet, 9.0, 11.0, hp=4_000.0)
+    cast(quiet, "vines", 9.0, 10.0).resolve_at = 0.0
+    run(quiet, 0.3)
+    late = standing(quiet, 9.0, 9.0, hp=9_000.0)
+    while quiet.time < 1.95:
+        assert all(u.frozen_until >= quiet.time - 1e-6 for u in three), "without a gap"
+        quiet.tick()
+    assert [5_000.0 - u.hp for u in three] == [4 * hit] * 3
+    assert [u.frozen_until for u in three] == [pytest.approx(2.0)] * 3
+    assert (fourth.hp, late.hp, fourth.frozen_until, late.frozen_until) == (4_000, 9_000, 0, 0)
 
 
 @pytest.mark.parametrize("name", ["earthquake", "log"])
@@ -219,6 +236,7 @@ def test_one_can_step_out_of_the_way_of_the_log(quiet):
 
 @pytest.mark.parametrize("name, seconds, walk, hits", [
     ("poison", 9.0, 0.85, 1.0),         # a second longer than it hurts
+    ("goblin_curse", 7.0, 0.85, 1.0),
     ("earthquake", 3.1, 0.5, 1.0),      # hardly longer
     ("giant_snowball", 3.0, 0.7, 0.7)])
 def test_a_spell_slows_whom_it_hits(quiet, name, seconds, walk, hits):
