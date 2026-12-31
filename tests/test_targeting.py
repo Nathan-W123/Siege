@@ -237,6 +237,13 @@ def test_few_spells_reach_a_tesla_that_is_down(cards, arena, name, reaches):
     assert (tesla.hp < tesla.stats.hp) == reaches
 
 
+def test_the_end_of_an_ice_golem_slows_a_tesla_that_is_down(cards, arena):
+    eng, tesla = _tesla_down(cards, arena)
+    spawn_unit(eng, cards["ice_golem"], Side.BOTTOM, 9.0, 18.5).hp = 0.0
+    eng.tick()
+    assert mechanics.is_slowed(tesla, eng.time) and tesla.hp == tesla.stats.hp
+
+
 def test_a_rage_does_not_quicken_a_tesla_that_is_down(cards, arena):
     eng, tesla = _tesla_down(cards, arena)
     knight = spawn_unit(eng, cards["knight"], Side.TOP, 9.0, 21.5)
