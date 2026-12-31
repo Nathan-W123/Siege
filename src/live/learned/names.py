@@ -41,16 +41,16 @@ _CARD_OF_ONE = {
     "wall-breaker": "wall_breakers", "zappy": "zappies",
 }
 
-# Units the simulator does not have. Each is played as the card with the
-# closest health that moves the same way, because health, position and side are
-# what the policy sees of a unit.
+# Units the simulator does not have. Each counts as the card that moves and
+# attacks most like it and has about its health: the policy sees which card a unit
+# is, and `look_ahead` lets it fight on like that card.
 _STAND_IN = {
     "baby-goblin": "goblins", "barbarian-launcher": "barbarian_hut",
-    "berserker": "musketeer", "electro-spirit": "ice_spirit",
-    "goblin-demolisher": "hunter", "hog": "royal_hogs",
-    "minion-giant": "inferno_dragon", "party-hut": "goblin_hut",
+    "berserker": "bandit", "electro-spirit": "ice_spirit",
+    "goblin-demolisher": "executioner", "hog": "royal_hogs",
+    "minion-giant": "balloon", "party-hut": "goblin_hut",
     "raging-prince": "prince", "rocket-silo": "bomb_tower",
-    "royal-guardian": "knight", "rune-giant": "royal_giant",
+    "royal-guardian": "knight", "rune-giant": "goblin_giant",
     "spirit-empress": "baby_dragon",
 }
 

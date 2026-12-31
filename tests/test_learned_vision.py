@@ -17,6 +17,9 @@ from src.live.learned.reader import ArenaReader, ArenaReading
 from src.live.learned.unitnet import (KIND_BAR, KIND_TOWER_BAR, KIND_UNIT, NET_H,
                                       NET_W, STRIDE, Found, UnitNet, decode,
                                       load_unitnet, save_unitnet, suppress, to_input)
+from src.simulator.cards import load_cards
+from src.simulator.constants import TargetType
+from src.simulator.levels import CardLevels, scale_cards
 
 GRID_H, GRID_W = NET_H // STRIDE, NET_W // STRIDE
 
@@ -157,6 +160,21 @@ def test_spells_effects_and_interface_are_not_units(cards):
 
 def test_an_unheard_of_unit_is_a_unit_without_a_card(cards):
     assert card_for_class("moon-walrus", cards) == ""
+
+
+@pytest.mark.parametrize("footage, health, near, flies, only_buildings", [
+    ("berserker", 896, True, False, False), ("electro-spirit", 215, False, False, False),
+    ("goblin-demolisher", 1300, False, False, False), ("minion-giant", 1817, None, True, True),
+    ("rune-giant", 2816, True, False, True), ("spirit-empress", 1121, None, True, False)])
+def test_what_the_simulator_lacks_is_played_as_a_card_much_like_it(
+        footage, health, near, flies, only_buildings):
+    """`look_ahead` lets a unit fight like the card it counts as. Health is that of level 11."""
+    cards = scale_cards(load_cards(), CardLevels(default=11))
+    played_as = cards[card_for_class(footage, cards)]
+    assert played_as.hp == pytest.approx(health, rel=0.12)
+    assert played_as.flying == flies
+    assert (played_as.targets == TargetType.BUILDINGS_ONLY) == only_buildings
+    assert near is None or (played_as.range < 2) == near
 
 
 def test_cut_adds_a_margin_and_keeps_proportions():
