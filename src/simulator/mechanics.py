@@ -87,7 +87,8 @@ def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
 
 def hide(unit: "Unit", engine: "BattleEngine") -> None:
     """A Royal Ghost and a Tesla are out of sight when they had nobody in reach for a
-    while (`CardStats.hides_after`). A Tesla that is frozen stays as it is."""
+    while (`CardStats.hides_after`), he from the moment he is played. A Tesla that is
+    frozen stays as it is."""
     if unit.is_building and engine._is_frozen(unit):
         unit.hides_at += engine.arena.dt
         return

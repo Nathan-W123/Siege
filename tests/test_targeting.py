@@ -187,21 +187,26 @@ def test_nobody_aims_at_a_royal_ghost_before_he_is_with_him(cards, arena):
     assert watcher.target_id != ghost.id
 
 
-def test_a_tower_leaves_a_royal_ghost_that_vanishes(cards, arena):
+def test_a_tower_aims_at_a_royal_ghost_only_when_he_has_struck(cards, arena):
     eng = make_engine(cards, arena)
     ghost = eng.spawn_units(cards["royal_ghost"], Side.TOP, 14.5, 12.0)[0]
     ghost.rooted_until = 100.0
     tower = next(t for t in eng.towers_of(Side.BOTTOM) if t.kind == "princess_right")
-    seen = []
-    while eng.time < 4.0:
-        eng.tick()
-        seen.append((round(eng.time, 1), tower.target_id == ghost.id))
-    assert [s for _, s in seen] == [when <= 2.9 for when, _ in seen], (
-        "one second until he stands, and 1.8 more")
-    before = ghost.hp
+
+    def aimed_at(seconds):
+        for _ in range(round(seconds / arena.dt)):
+            eng.tick()
+            yield tower.target_id == ghost.id
+
+    assert not any(aimed_at(4.0)), "he is out of sight from the start"
     eng.spells.append(eng.cast(Side.BOTTOM, cards["zap"], ghost.x, ghost.y))
-    _run(eng, 0.5)
-    assert ghost.hp == before - cards["zap"].spell_damage, "a spell still finds him"
+    assert not any(aimed_at(0.5))
+    assert ghost.hp == ghost.stats.hp - cards["zap"].spell_damage, "a spell finds him"
+    victim = spawn_unit(eng, dummy_stats(), Side.BOTTOM, 14.5, 10.5)
+    assert any(aimed_at(1.0))
+    victim.hp = 0.0
+    assert all(aimed_at(1.7)), "he is seen for 1.8 seconds more"
+    assert not list(aimed_at(0.3))[-1]
 
 
 def test_an_x_bow_cannot_shoot_a_tesla_that_is_down(cards, arena):

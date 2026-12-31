@@ -266,7 +266,9 @@ class BattleEngine:
                 elixir_paid=paid,
                 expires_at=self.time + card.lifetime if card.lifetime else 0.0,
                 deployed_at=ready - card.deploy_time,
-                hides_at=ready + card.hides_after,
+                # A Royal Ghost comes out of sight, a Tesla goes under the ground.
+                hides_at=(ready + card.hides_after if card.type == CardType.BUILDING
+                          else self.time - self.arena.dt),
                 rider_cooldown=card.rider_strike,
             )
             if hp_override is not None:

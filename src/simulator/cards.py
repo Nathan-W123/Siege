@@ -131,7 +131,8 @@ class CardStats:
     #                 `charge_distance` tiles unimpeded, then hit harder and move
     #                 faster until the charge is spent or broken.
     #   hides_after   Royal Ghost, Tesla: nobody can aim at it any more when it has
-    #                 had no target in reach for this many seconds. A building is
+    #                 had no target in reach for this many seconds, and at a troop
+    #                 not from the moment it is played either. A building is
     #                 under the ground then, where only a spell that `reaches_hidden`
     #                 hits it, and needs `up_time` seconds before its strike begins.
     #   dash_*        Bandit: a target `dash_from` to `dash_to` tiles away is

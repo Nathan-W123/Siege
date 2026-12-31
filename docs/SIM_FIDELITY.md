@@ -203,11 +203,12 @@ tiles away, over the river as well. Nothing stops or moves her meanwhile, and no
 until 0.1 s after. Before that she stands and charges for 0.8 s (`dash_wait`), and that is when
 she can be hit. A stun or another target starts it again.
 
-**Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost who has had nobody in reach for
-1.8 s; circles and spells still hit him. He used to have a charge, which he does not have in the
-game. A Tesla goes under the ground after 0.8 s. There only Earthquake, Freeze and the damage of
-Rage reach it (`reaches_hidden`), and the slow of an Ice Golem's end. It needs 0.8 s to come up
-(`up_time`) before the 0.4 s of its strike begin, and a frozen one stays where it is.
+**Hiding — Royal Ghost, Tesla.** Nobody can aim at a Royal Ghost from the moment he is played
+until he has somebody in reach, and again 1.8 s after the last one; circles and spells still hit
+him. He used to have a charge, which he does not have in the game. A Tesla goes under the ground
+after 0.8 s. There only Earthquake, Freeze and the damage of Rage reach it (`reaches_hidden`), and
+the slow of an Ice Golem's end. It needs 0.8 s to come up (`up_time`) before the 0.4 s of its
+strike begin, and a frozen one stays where it is.
 
 **Digging — Miner, Goblin Drill.** `deploy_anywhere` lets them past the placement rules. They
 used to stand there at once; now they dig from their king tower, 2.2 s for a Miner and 4.7 s for
