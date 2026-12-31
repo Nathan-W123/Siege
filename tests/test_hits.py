@@ -161,13 +161,14 @@ def test_a_lone_target_takes_both_beams(cards, arena):
 # ----------------------------------------------------------------- landing
 
 
-@pytest.mark.parametrize("name, radius, air, tower_share, delay", [
-    ("electro_wizard", 2.5, True, 0.0, 0.0),
-    ("ice_wizard", 3.0, True, 0.0, 0.0),
-    ("mega_knight", 2.2, False, 1.0, 0.3),
-    ("goblin_drill", 2.0, False, 0.3, 0.0),
+@pytest.mark.parametrize("name, radius, air, tower_share, delay, push", [
+    ("electro_wizard", 2.5, True, 0.0, 0.0, 0.0),
+    ("ice_wizard", 3.0, True, 0.0, 0.0, 0.0),
+    ("mega_knight", 2.2, False, 1.0, 0.3, 1.0),
+    ("goblin_drill", 2.0, False, 0.3, 0.0, 1.0),
 ])
-def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_share, delay):
+def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_share, delay,
+                                         push):
     engine = make_engine(cards, arena)
     tower = next(t for t in engine.towers if t.side == Side.BOTTOM and t.kind == "princess_left")
     tower.side = Side.TOP                       # so that a hostile one stands in our half
@@ -183,6 +184,8 @@ def test_what_a_card_does_where_it_lands(cards, arena, name, radius, air, tower_
     assert name == "goblin_drill" or took == pytest.approx(delay + arena.dt)
     damage = cards[name].land_damage
     assert [lost(near), lost(far), lost(flyer)] == [damage, 0.0, damage if air else 0.0]
+    assert [b.x - x for b in (near, far, flyer)] == pytest.approx(
+        [reach - 0.01 + push, -reach - 0.01, 0.0])
     assert lost(tower) == pytest.approx(damage * tower_share)
     run(engine, 0.5)
     assert lost(near) == damage, "once, and long before the card itself can act"

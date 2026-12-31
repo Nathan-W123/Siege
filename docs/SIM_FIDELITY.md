@@ -244,8 +244,8 @@ Four cards also do something where they are played, long before they can act (`l
 |---|---|---|---|
 | Electro Wizard | 2.5 tiles | 159, none to towers | stun of 0.5 s |
 | Ice Wizard | 3.0 tiles | 69, none to towers | his slow for 1 s |
-| Mega Knight | 2.2 tiles, on the ground, 0.3 s later | 355, towers too | |
-| Goblin Drill | 2.0 tiles, on the ground | 51, 30% of it to towers | |
+| Mega Knight | 2.2 tiles, on the ground, 0.3 s later | 355, towers too | 1 tile back |
+| Goblin Drill | 2.0 tiles, on the ground | 51, 30% of it to towers | 1 tile back |
 
 *Why it matters:* a Miner brought a tower down four times too fast, and an Inferno Tower needed
 12 s for a Golem instead of 6.5. Placing decides what these cards are worth: a Magic Archer in
@@ -261,10 +261,21 @@ Wizard, Electro Dragon and Zappies (`hit_stun`). Towers can be stunned like unit
 
 ### What is left when a card falls
 
-Golem and Lava Hound leave Golemites and Pups, Golem, Golemite and Ice Golem do damage at once
-(the Ice Golem also slows), and the bombs of Balloon and Giant Skeleton lie there for three
-seconds, so that one can walk away from them. Death damage hits only enemies of the fallen unit.
-A Lumberjack leaves a Rage.
+Golem and Lava Hound leave Golemites and Pups, a Lumberjack a Rage. Death damage hits only enemies
+of the fallen unit, on the ground and in the air:
+
+| Card | Damage within | Throws troops back | Besides |
+|---|---|---|---|
+| Golem | 140, 2 tiles | 1.8 tiles | |
+| Golemite | 62, 2 tiles | 0.9 | |
+| Ice Golem | 40, 2 tiles | | his slow for 1.5 s |
+| Phoenix | 135, 2.5 tiles | 2.0 | 30% of it to towers (`death_tower_share`) |
+| Skeleton Barrel | 52, 2 tiles | 1.0 | it falls for 0.6 s, then come blast and Skeletons |
+| Giant Skeleton | 334, 3 tiles | 1.8 | a bomb: after 3 s (`death_delay`); twice as much to towers |
+| Balloon | 150, 3 tiles | | a bomb: after 3 s |
+| Bomb Tower | 105, 3 tiles | | a bomb: after 3 s, also when its time is up |
+
+One can walk away from a bomb, and nobody can stop it.
 
 *Why it matters:* a card whose value is mostly posthumous is priced completely wrong without it.
 
@@ -296,7 +307,8 @@ princess tower; it used to need 1 s. Both players see it at its target until it 
 each enemy on the ground once, when they get to him. Who steps aside is not hit.
 
 **Push-back.** Rocket and Snowball throw troops 1.8 tiles away from their middle, Fireball and
-the Bowler 1, The Log 0.7. It ends a charge, an inferno's ramp and a strike under way (only
+the Bowler 1, The Log 0.7; so do some deaths (`death_push`) and landings (`land_push`), see
+above. It ends a charge, an inferno's ramp and a strike under way (only
 Sparky stays loaded), and the troop stands still for 0.4 to 0.6 s. Nobody lands in the water or
 off the board. The heaviest (Giant, P.E.K.K.A, Golem, Prince and 11 others) do not move, but
 for The Log.
@@ -339,7 +351,7 @@ they are played for:
 | Night Witch | 2 Bats every 5 s, 1 when she falls |
 | Graveyard | 15 Skeletons one by one, 3 to 4 tiles from its middle |
 | Goblin Barrel | 3 Goblins where it lands |
-| Skeleton Barrel, now a flying troop | 7 Skeletons and 52 damage where it bursts |
+| Skeleton Barrel, now a flying troop | 7 Skeletons and 52 damage where it falls, 0.6 s later |
 | Barbarian Barrel, Royal Delivery | 1 Barbarian, 1 Royal Recruit |
 | Battle Ram, Goblin Giant | 2 Barbarians, 2 Spear Goblins when they fall |
 | Goblin Gang | 3 Spear Goblins behind its 3 Goblins |
@@ -399,10 +411,8 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 - Shots of units and towers hit at once; only thrown spells and the Executioner's axe take time.
   A boulder rolls 2.8 tiles a second in the game, and one can step aside.
 - A pushed or hooked troop is moved in one step and then stands still, instead of sliding. For
-  that time it counts as frozen, also in what the networks see. Golem, Golemite, Giant Skeleton,
-  Skeleton Barrel and Mega Knight throw nobody back (1 to 2 tiles in the game, as they fall or
-  land). Units do not push each other, so the last of a big swarm may wait behind the others at a
-  tower.
+  that time it counts as frozen, also in what the networks see. Units do not push each other, so
+  the last of a big swarm may wait behind the others at a tower.
 - Who walks into a Poison, an Earthquake or a Rage notices it up to half a second later. A unit
   has one slow at a time, the strongest.
 - The Goblin Giant's throwers fight only after his fall. The units of a card come at once, in the

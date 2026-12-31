@@ -115,7 +115,10 @@ def _health(body: "Unit | Tower") -> float:
 
 
 def resolve(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -> None:
-    """One application of a spell that is due."""
+    """One application of a spell that is due, or the end of what a fallen unit left."""
+    if spell.left_by is not None:
+        mechanics.burst(spell, engine, events)
+        return
     name, own, enemy = spell.card_name, spell.side, spell.side.other
     if name == "clone":
         apply_clone(spell, engine, engine.units_of(own))

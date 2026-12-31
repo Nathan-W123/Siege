@@ -725,6 +725,10 @@ phoenix:
   flying: true
   count: 1
   splash_radius: 0.0
+  death_damage: 135   # her fireball
+  death_damage_radius: 2.5
+  death_tower_share: 0.3
+  death_push: 2.0
   load_time: 0.5
 
 bats:
@@ -1023,6 +1027,7 @@ golem:
   death_spawn_count: 2
   death_damage: 140.0
   death_damage_radius: 2.0
+  death_push: 1.8
   deploy_time: 3.0
   spawn_radius: 1.5
   load_time: 1.5
@@ -1288,6 +1293,7 @@ goblin_drill:
   death_spawn_count: 2
   land_damage: 51
   land_radius: 2.0
+  land_push: 1.0
   land_tower_multiplier: 0.3
   dig_speed: 5
   death_spawn_radius: 0.5
@@ -1351,6 +1357,7 @@ mega_knight:
   land_damage: 355
   land_radius: 2.2
   land_delay: 0.3
+  land_push: 1.0
   load_time: 1.2
   steady: true
   radius: 0.75
@@ -1408,6 +1415,8 @@ skeleton_barrel:
   one_shot: true
   death_damage: 52.0
   death_damage_radius: 2.0
+  death_push: 1.0
+  death_delay: 0.6   # it falls
   death_spawn: skeletons
   death_spawn_count: 7
   spawn_radius: 1.48
@@ -1683,6 +1692,8 @@ giant_skeleton:
   splash_radius: 0.0
   death_damage: 334   # the bomb is the card
   death_damage_radius: 3
+  death_tower_share: 2.0
+  death_push: 1.8
   load_time: 1.1
   death_delay: 3
   steady: true
@@ -1758,6 +1769,9 @@ bomb_tower:
   targets: ground
   lifetime: 30.0
   splash_radius: 1.5
+  death_damage: 105   # a bomb falls out
+  death_damage_radius: 3
+  death_delay: 3
   load_time: 1.1
   radius: 0.6
 
@@ -1910,6 +1924,7 @@ golemite:
   splash_radius: 0.0
   death_damage: 62.0
   death_damage_radius: 2.0
+  death_push: 0.9
   load_time: 1.5
   no_card: true
 

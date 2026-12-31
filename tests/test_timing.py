@@ -310,7 +310,7 @@ def test_a_shield_takes_the_whole_hit_that_breaks_it(cards, arena, name):
 # -------------------------------------------------------------------- bombs
 
 
-@pytest.mark.parametrize("name", ["balloon", "giant_skeleton"])
+@pytest.mark.parametrize("name", ["balloon", "giant_skeleton", "bomb_tower"])
 def test_a_bomb_lies_there_for_three_seconds(cards, arena, name):
     """Long enough to walk away from it, or into it."""
     eng = kings_only(make_engine(cards, arena))

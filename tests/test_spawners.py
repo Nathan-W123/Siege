@@ -301,6 +301,8 @@ def test_skeleton_barrel_flies_to_the_tower_and_bursts(cards, arena, name, count
     assert not engine.legal_deploy(Side.BOTTOM, cards[name], 3.5, 25.0), "no spell any more"
     for _ in until_gone(engine, barrel):
         before = tower.hp
+    assert before - tower.hp == cards[name].damage and not engine.units, "it falls first"
+    run(engine, 0.7)
     assert before - tower.hp == cards[name].damage + cards[name].death_damage
     assert Counter(u.stats.name for u in engine.units) == {"skeletons": count}
     assert all(targeting.dist(u.x, u.y, barrel.x, barrel.y) == pytest.approx(1.48)
@@ -310,9 +312,9 @@ def test_skeleton_barrel_flies_to_the_tower_and_bursts(cards, arena, name, count
 def test_skeleton_barrel_that_is_shot_down_drops_them_there(quiet, cards):
     barrel = spawn_unit(quiet, cards["skeleton_barrel"], Side.BOTTOM, 9.0, 10.0)
     barrel.hp = 0.0
-    quiet.tick()
-    assert Counter(u.stats.name for u in quiet.units) == {"skeletons": 7}
-    assert max(abs(u.y - 10.0) for u in quiet.units) < 1.5
+    came = arrivals(quiet, 1.0)
+    assert [(when, u.stats.name) for when, u in came] == [(0.6, "skeletons")] * 7
+    assert max(abs(u.y - 10.0) for _, u in came) < 1.5
 
 
 def test_battle_ram_breaks_with_its_first_hit(cards, arena):

@@ -115,11 +115,13 @@ class CardStats:
     min_range: float = 0.0
     # What a card does to the enemies around where it is played, `land_delay` seconds
     # after that: long before it can act itself. It reaches whom the card may attack.
+    # `land_push` is in tiles, like `push_back` below.
     land_damage: float = 0.0
     land_radius: float = 0.0
     land_delay: float = 0.0
     land_stun: float = 0.0
     land_slow: float = 0.0
+    land_push: float = 0.0
     land_tower_multiplier: float = 1.0
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
@@ -139,8 +141,10 @@ class CardStats:
     #                 It starts again on retarget or stun.
     #   death_*       Lava Hound pups, Golem golemites, Balloon/Giant
     #                 Skeleton death damage. A building also leaves them
-    #                 when its time is up (Tombstone, Goblin Cage). The damage
-    #                 comes `death_delay` seconds later.
+    #                 when its time is up (Tombstone, Goblin Cage). Both come
+    #                 `death_delay` seconds later: a bomb lies there, a Skeleton
+    #                 Barrel falls. A tower takes `death_tower_share` of the
+    #                 damage, and a troop flies `death_push` tiles back.
     #   shield        Dark Prince, Guards and Royal Recruits: health in front
     #                 of their own. The hit that breaks it goes no further.
     #   deploy_anywhere  Miner/Goblin Drill tunnel past placement rules.
@@ -172,6 +176,8 @@ class CardStats:
     death_spawn_count: int = 0
     death_damage: float = 0.0
     death_damage_radius: float = 0.0
+    death_tower_share: float = 1.0
+    death_push: float = 0.0
     death_delay: float = 0.0
     shield: float = 0.0
     deploy_anywhere: bool = False

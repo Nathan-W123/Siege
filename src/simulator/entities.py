@@ -160,6 +160,7 @@ class PendingSpell:
     ground_only: bool = False
     reaches_hidden: bool = False  # also hits a Tesla that is down
     struck: tuple[int, ...] = ()  # ids of those that it will not hit again
+    left_by: CardStats | None = None  # no spell, but what this unit left when it fell
 
     def damage_to(self, body: "Unit | Tower") -> float:
         """What one hit of it does to `body`."""

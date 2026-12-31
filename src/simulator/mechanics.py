@@ -343,6 +343,8 @@ def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
         for body in enemies:
             if dist(blow.x, blow.y, body.x, body.y) <= stats.land_radius + body.radius:
                 combat.deal(body, stats.land_damage, events, stats.land_tower_multiplier)
+                if stats.land_push > 0:
+                    push_back(engine, body, blow.x, blow.y, stats.land_push)
                 if stats.land_stun > 0:
                     stun(body, engine.time + stats.land_stun)
                 if stats.land_slow > 0:
@@ -596,44 +598,55 @@ def wears_out(building: "Unit", now: float, dt: float) -> bool:
 
 
 def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> None:
-    """Death spawns, death damage, a last spell and death elixir, also for a building
-    whose time is up.
-
-    Death damage hits *enemies of the dying unit* — a Balloon's payload and a
-    Giant Skeleton's bomb are offensive, so they must not clip the owner's own
-    push. These two lie there for a while first (`death_delay`): time to walk away.
-    """
+    """What a fallen unit leaves, a last spell and death elixir, also for a building
+    whose time is up. A bomb lies there for a while first (`death_delay`): time to
+    walk away from it."""
     stats = unit.stats
     give_elixir(engine, unit.side, stats.death_elixir, events)
-    if stats.death_spawn and stats.death_spawn in engine.cards:
-        spawn = engine.cards[stats.death_spawn]
-        count = stats.death_spawn_count or spawn.count
-        radius, ready = stats.death_spawn_radius, stats.death_spawn_ready
-        radius = stats.spawn_radius if radius is None else radius
-        engine.spawn_units(spawn, unit.side, unit.x, unit.y, count,
-                           places=_around(count, radius, unit.side) if radius > 0 else None,
-                           ready_in=stats.spawn_ready if ready is None else ready)
-        events.append({"type": "death_spawn", "side": unit.side,
-                       "card": stats.name, "spawned": stats.death_spawn})
+    if stats.death_spawn or stats.death_damage > 0:
+        remains = PendingSpell(
+            side=unit.side, x=unit.x, y=unit.y, radius=stats.death_damage_radius,
+            damage=stats.death_damage, tower_multiplier=stats.death_tower_share,
+            resolve_at=engine.time + stats.death_delay, card_name=stats.name, left_by=stats)
+        if stats.death_delay > 0:
+            engine.spells.append(remains)
+        else:
+            burst(remains, engine, events)
 
     if stats.death_spell:
         engine.spells.append(engine.cast(unit.side, engine.cards[stats.death_spell],
                                          unit.x, unit.y))
 
-    if stats.death_damage > 0 and stats.death_damage_radius > 0:
-        blast = PendingSpell(
-            side=unit.side, x=unit.x, y=unit.y, radius=stats.death_damage_radius,
-            damage=stats.death_damage, tower_multiplier=1.0,
-            resolve_at=engine.time + stats.death_delay, card_name=stats.name)
-        if stats.death_delay > 0:
-            engine.spells.append(blast)
-        else:
-            combat.resolve_spell(blast, engine.units_of(unit.side.other),
-                                 engine.towers_of(unit.side.other), events)
-        events.append({"type": "death_damage", "side": unit.side,
-                       "card": stats.name, "amount": stats.death_damage})
-
     if stats.death_slow > 0:            # this reaches a Tesla that is down, too
         for body in engine.units_of(unit.side.other) + engine.towers_of(unit.side.other):
             if dist(unit.x, unit.y, body.x, body.y) <= stats.death_damage_radius + body.radius:
                 slow(body, engine.time, stats.death_slow, stats.slow_walk, stats.slow_hits)
+
+
+def burst(remains: PendingSpell, engine: "BattleEngine", events: list[dict]) -> None:
+    """The units that come out of a fallen one, and its blast.
+
+    Death damage hits *enemies of the dying unit* — a Balloon's payload and a
+    Giant Skeleton's bomb are offensive, so they must not clip the owner's own
+    push.
+    """
+    stats, side, x, y = remains.left_by, remains.side, remains.x, remains.y
+    if stats.death_spawn in engine.cards:
+        spawn = engine.cards[stats.death_spawn]
+        count = stats.death_spawn_count or spawn.count
+        radius, ready = stats.death_spawn_radius, stats.death_spawn_ready
+        radius = stats.spawn_radius if radius is None else radius
+        engine.spawn_units(spawn, side, x, y, count,
+                           places=_around(count, radius, side) if radius > 0 else None,
+                           ready_in=stats.spawn_ready if ready is None else ready)
+        events.append({"type": "death_spawn", "side": side,
+                       "card": stats.name, "spawned": stats.death_spawn})
+
+    if stats.death_damage > 0 and stats.death_damage_radius > 0:
+        combat.resolve_spell(remains, engine.units_of(side.other),
+                             engine.towers_of(side.other), events)
+        for body in engine.units_of(side.other) if stats.death_push > 0 else ():
+            if remains.hits(body):
+                push_back(engine, body, x, y, stats.death_push)
+        events.append({"type": "death_damage", "side": side,
+                       "card": stats.name, "amount": stats.death_damage})
