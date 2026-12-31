@@ -248,6 +248,7 @@ hero_giant:
   ability_charge: 20.0
   ability_damage: 500
   ability_duration: 6.0
+  steady: true
 
 hero_mini_pekka:
   type: troop
