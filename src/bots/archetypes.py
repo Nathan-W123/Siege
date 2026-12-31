@@ -98,7 +98,7 @@ class _ArchetypeBot:
             if (card.spawn or card.dig_speed) and anywhere:
                 # Goblin Barrel, Graveyard, Goblin Drill, Miner: at the weakest tower.
                 tower = min(engine.towers_of(side.other), key=lambda t: (t.is_king, t.hp))
-                return Action(slot, tower.x, tower.y)
+                return Action(slot, *placement.at_tower(engine, card, tower))
         return None
 
     def _cycle(self, engine: BattleEngine, side: Side) -> Action | None:

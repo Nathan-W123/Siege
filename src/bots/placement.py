@@ -1,8 +1,10 @@
 """Standard deploy coordinates for scripted bots."""
 from __future__ import annotations
 
+from src.simulator.cards import CardStats
 from src.simulator.constants import Side
 from src.simulator.engine import BattleEngine
+from src.simulator.entities import Tower
 
 
 def lane_x(arena, lane: str) -> float:
@@ -35,6 +37,14 @@ def siege_spot(engine: BattleEngine, side: Side) -> tuple[float, float]:
     x = a.width / 2
     y = 10.0 if side == Side.BOTTOM else a.height - 10.0
     return x, y
+
+
+def at_tower(engine: BattleEngine, card: CardStats, tower: Tower) -> tuple[float, float]:
+    """Right on `tower`. Who digs his way there comes up beside it, towards the middle: nobody
+    is put on top of a tower."""
+    if not card.deploy_anywhere:
+        return tower.x, tower.y
+    return tower.x + (3.0 if tower.x < engine.arena.width / 2 else -3.0), tower.y
 
 
 def pocket_push(engine: BattleEngine, side: Side, lane: str) -> tuple[float, float]:

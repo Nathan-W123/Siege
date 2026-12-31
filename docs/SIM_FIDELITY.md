@@ -402,7 +402,8 @@ for The Log.
 the river (`constants.POCKET_DEPTH`), as on recordings, not up to the tower's own row. Buildings
 may go there too, and Royal Recruits only when both princess towers have fallen: so say the
 Clash Royale Wiki's pages on the Goblin Cage and on Royal Recruits. Before, no building could
-cross the river, and Royal Recruits could once one tower was down.
+cross the river, and Royal Recruits could once one tower was down. Nobody is put on top of a
+standing tower: a Miner or a Goblin Drill comes up beside it. It used to come up in its middle.
 
 **Formations.** Swarms fell in a random clump half a tile wide. They stand in a ring as
 wide as their card says, Royal Hogs and Royal Recruits in a line of 3.5 and 14 tiles:
@@ -541,8 +542,8 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   has one slow at a time, the strongest.
 - The Goblin Giant's throwers fight only after his fall. The units of a card come at once, in the
   game 0.1 to 0.2 s apart.
-- The simulator lets a card be placed on top of a tower or building. Live play does not, as the
-  real game refuses the tap.
+- The simulator lets a card be placed on top of a building. Live play does not, as the real game
+  refuses the tap.
 - A unit that a card brings has the level that its own name has in the level file
   (`configs/card_levels.yaml`), not the level of the card that brings it. A level given for a card
   counts for its evolution, not for its hero.

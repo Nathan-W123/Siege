@@ -50,7 +50,15 @@ from src.agent.lookahead import Choice, Lookahead
 from src.agent.network import PolicyNetwork, masks_to_tensors, obs_to_tensors
 from src.live.learned.ground import stands_still
 from src.simulator.cards import ArenaConfig, CardStats
-from src.simulator.constants import HAND_SIZE, PLACE_COLS, PLACE_ROWS, CardType, Side
+from src.simulator.constants import (
+    BUILDING_HALF,
+    HAND_SIZE,
+    KING_HALF,
+    PLACE_COLS,
+    PLACE_ROWS,
+    CardType,
+    Side,
+)
 from src.simulator.engine import BattleEngine
 from src.simulator.entities import Unit
 
@@ -229,7 +237,6 @@ def _near(x: float, y: float, reach: float) -> np.ndarray:
     return (np.abs(_CELL_X - x) < reach) & (np.abs(_CELL_Y - y) < reach)
 
 
-_BUILDING = 1.5     # half the width of the square a building stands on
 _REMEMBER = 3.0     # for how many seconds a building counts that is not seen
 
 
@@ -255,7 +262,7 @@ def restrict_to_the_game(place: np.ndarray, engine: BattleEngine, observation: L
 def _free_tiles(card: CardStats, x: float, y: float, engine: BattleEngine,
                 standing: list[tuple[float, float, float]]) -> list[tuple[float, float]]:
     """Those of the four tiles around (x, y) that take a troop or building."""
-    own, arena = _BUILDING if card.type == CardType.BUILDING else 0.5, engine.arena
+    own, arena = BUILDING_HALF if card.type == CardType.BUILDING else 0.5, engine.arena
     corners = {own - 0.5, 0.5 - own}        # from its middle to the outermost tiles it covers
     return [(tx, ty) for ty in (y - 0.5, y + 0.5) for tx in (x - 0.5, x + 0.5)
             if own <= tx <= arena.width - own and own <= ty <= arena.height - own
@@ -370,8 +377,9 @@ class PolicyDriver:
             _tile_of(u.x, u.y): engine.time for u in engine.units if stands_still(u.stats)})
         self._buildings = {tile: seen for tile, seen in self._buildings.items()
                            if 0.0 <= engine.time - seen <= _REMEMBER}
-        return ([(t.x, t.y, 2.0 if t.is_king else _BUILDING) for t in engine.towers if t.hp > 0]
-                + [(x, y, _BUILDING) for x, y in self._buildings])
+        return ([(t.x, t.y, KING_HALF if t.is_king else BUILDING_HALF)
+                 for t in engine.towers if t.hp > 0]
+                + [(x, y, BUILDING_HALF) for x, y in self._buildings])
 
 
 def _with_noop(card_mask, place_mask):

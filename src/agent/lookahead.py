@@ -20,6 +20,7 @@ import numpy as np
 
 from src.agent import masking
 from src.bots.base import Action, spell_tap
+from src.bots.placement import at_tower
 from src.bots.registry import get_bot
 from src.simulator.cards import CardStats
 from src.simulator.constants import HAND_SIZE, PLACE_COLS, PLACE_ROWS, CardType, MatchResult, Side
@@ -73,10 +74,7 @@ def places(engine: BattleEngine, side: Side, card: CardStats) -> list[tuple[floa
                 wait = engine.cast(side, card, unit.x, unit.y).resolve_at - engine.time
                 way = unit.stats.speed * engine.arena.walking_speed * wait
                 spots.append((unit.x, unit.y + (way if unit.side == Side.BOTTOM else -way)))
-        # Who digs comes up beside a tower: the game takes nobody on top of it.
-        beside = 3.0 if card.deploy_anywhere else 0.0
-        middle = engine.arena.width / 2
-        spots += [(t.x + math.copysign(beside, middle - t.x), t.y) for t in princesses or towers]
+        spots += [at_tower(engine, card, t) for t in princesses or towers]
         if card.type == CardType.SPELL and card.spell_damage <= 5 and not card.spawn:
             # Rage, Clone and the like are for one's own.
             friends = sorted(engine.units_of(side), key=lambda u: -u.elixir_value)

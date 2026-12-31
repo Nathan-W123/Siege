@@ -357,21 +357,21 @@ def test_a_dash_grows_with_the_level_like_every_hit(cards):
 
 @pytest.mark.parametrize("side", list(Side))
 @pytest.mark.parametrize("name,seconds", [
-    ("miner", 2.2), ("goblin_drill", 4.8), ("goblin_drill_evo", 4.8)])
+    ("miner", 2.2), ("goblin_drill", 4.7), ("goblin_drill_evo", 4.7)])
 def test_a_digger_needs_time_for_its_way(cards, arena, name, seconds, side):
-    """From its king tower to the other side's princess tower."""
+    """From its king tower to beside the other side's princess tower."""
     card = replace(cards[name], hp=777.0)       # a card of another level
     eng = make_engine(cards, arena, deck=[card] * 8)
     eng.players[side].elixir = 10.0
     y = 25.5 if side == Side.BOTTOM else arena.height - 25.5
-    eng.play_card(side, 0, 3.5, y)
+    eng.play_card(side, 0, 6.5, y)
     while not eng.units:
         assert eng.time < 10.0
         came_up = eng.time
         eng.tick()
     assert came_up == pytest.approx(seconds)
     unit, = eng.units
-    assert (unit.x, unit.y, unit.side) == (3.5, y, side) and eng._is_deploying(unit)
+    assert (unit.x, unit.y, unit.side) == (6.5, y, side) and eng._is_deploying(unit)
     assert unit.stats is card
 
 

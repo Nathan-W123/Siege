@@ -20,7 +20,15 @@ from src.simulator import (
     targeting,
 )
 from src.simulator.cards import ArenaConfig, CardStats, load_cards
-from src.simulator.constants import POCKET_DEPTH, TIME_EPS, CardType, MatchResult, Side
+from src.simulator.constants import (
+    BUILDING_HALF,
+    KING_HALF,
+    POCKET_DEPTH,
+    TIME_EPS,
+    CardType,
+    MatchResult,
+    Side,
+)
 from src.simulator.entities import Blow, PendingSpell, Tower, Unit
 from src.simulator.player import PlayerState
 
@@ -140,6 +148,16 @@ class BattleEngine:
         kind = f"princess_{lane}"
         return any(t.side == side.other and t.kind == kind and t.hp <= 0 for t in self.towers)
 
+    def _on_a_tower(self, card: CardStats, x: float, y: float) -> bool:
+        """Whether `card` would stand on a tower at (x, y)."""
+        # A building's own square has to lie beside it, as far as the tiles allow.
+        more = BUILDING_HALF - 0.5 if card.type == CardType.BUILDING else 0.0
+        for tower in self.towers:
+            reach = (KING_HALF if tower.is_king else BUILDING_HALF) + more
+            if tower.hp > 0 and abs(x - tower.x) < reach and abs(y - tower.y) < reach:
+                return True
+        return False
+
     def legal_deploy(self, side: Side, card: CardStats, x: float, y: float) -> bool:
         a = self.arena
         if not (0 <= x < a.width and 0 <= y < a.height):
@@ -148,9 +166,11 @@ class BattleEngine:
             return False  # single-lane curriculum: left half closed entirely
         if card.type == CardType.SPELL and not card.own_ground:
             return True
+        if card.type != CardType.SPELL and self._on_a_tower(card, x, y):
+            return False
         if card.deploy_anywhere:
-            # Miner/Goblin Drill tunnel: the whole board is legal, which is
-            # the entire reason those cards exist.
+            # Miner/Goblin Drill tunnel: all the rest of the board is legal, which
+            # is the entire reason those cards exist.
             return True
         # Perspective: own half for BOTTOM is below the river, for TOP above.
         # Closed band so the geometry is exactly mirror-symmetric (15 <-> 17).

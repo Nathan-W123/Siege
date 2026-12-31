@@ -3,7 +3,7 @@ import pytest
 
 from src.simulator.constants import HAND_SIZE, PLACE_COLS, CardType, Side
 from src.simulator.env import CRBattleEnv
-from tests.conftest import force_hand, slot_of
+from tests.conftest import force_hand, make_engine, slot_of
 
 
 def make_env(cards, arena, **kwargs):
@@ -76,6 +76,28 @@ def test_troops_and_buildings_go_beyond_the_river_where_a_tower_has_fallen(cards
     assert rows_of(place[3]) >= set(range(7))
 
 
+@pytest.mark.parametrize("side", list(Side))
+def test_nobody_is_put_on_top_of_a_standing_tower(cards, arena, side):
+    engine = make_engine(cards, arena)
+    for own in (True, False):
+        for tower in engine.towers_of(side if own else side.other):
+            who = "knight" if own else "miner"
+            half, over = (2.0 if tower.is_king else 1.5), (1 if tower.y < 16 else -1)
+            x, y = tower.x, tower.y
+            assert not engine.legal_deploy(side, cards[who], x, y)
+            assert not engine.legal_deploy(side, cards[who], x + half - 0.1, y)
+            assert engine.legal_deploy(side, cards[who], x + half, y), "beside it"
+            assert engine.legal_deploy(side, cards[who], x, y + over * half), "in front of it"
+            # A building is as wide itself.
+            what = "cannon" if own else "goblin_drill"
+            assert not engine.legal_deploy(side, cards[what], x + half + 0.9, y)
+            assert engine.legal_deploy(side, cards[what], x + half + 1.0, y)
+            assert engine.legal_deploy(side, cards["fireball"], x, y)
+            if not tower.is_king:
+                tower.hp = 0.0
+                assert engine.legal_deploy(side, cards[who], x, y), "gone"
+
+
 def test_perspective_flip_mask_for_top(cards, arena):
     env = make_env(cards, arena)
     env.reset(seed=0)
@@ -140,10 +162,13 @@ def test_the_log_lands_only_where_a_troop_could(cards, arena, side):
     env.engine.players[side].elixir = 10.0
     place = env.build_masks(side)["place"]
     assert place[0].all()
-    assert (place[1] == place[2]).all() and rows_of(place[1]) == set(range(7))
-    assert (place[3] == place[2]).all()
+    assert (place[1] >= place[2]).all() and rows_of(place[1]) == set(range(7))
+    more = {divmod(int(c), PLACE_COLS) for c in np.flatnonzero(place[1] & ~place[2])}
+    assert more == {(0, 4), (1, 4), (3, 1), (3, 7)}, "only on our own towers no troop could"
+    assert (place[3] == place[1]).all()
 
     fallen = next(t for t in env.engine.towers if t.side == side.other and t.kind == "princess_right")
     fallen.hp = 0.0
     place = env.build_masks(side)["place"]
-    assert (place[1] == place[2]).all() and rows_of(place[1]) == {*range(7), 9}
+    assert rows_of(place[1]) == {*range(7), 9}
+    assert beyond_the_river(place[1]) == beyond_the_river(place[2])

@@ -680,11 +680,14 @@ def test_a_bot_brings_its_units_to_the_weakest_tower(cards, arena, side, name):
     left, right, king = engine.towers_of(side.other)
     right.hp -= 100.0
     king.hp = 1.0
+    beside = 3.0 if name == "goblin_drill" else 0.0     # nobody comes up on top of a tower
     action = GenericChampionBot().decide(engine, side)
-    assert (action.slot, action.x, action.y) == (0, right.x, right.y)
+    assert (action.slot, action.x, action.y) == (0, right.x - beside, right.y)
+    assert engine.legal_deploy(side, cards[name], action.x, action.y)
     left.hp = right.hp = 0.0
     action = GenericChampionBot().decide(engine, side)
-    assert (action.x, action.y) == (king.x, king.y)
+    assert (action.x, action.y) == (king.x - beside, king.y)
+    assert engine.legal_deploy(side, cards[name], action.x, action.y)
 
 
 @BOTH_SIDES

@@ -55,6 +55,11 @@ PLACE_ROWS = 16  # 32 / 2
 # red ground starts there again, well in front of the tower's old place.
 POCKET_DEPTH = 4.0
 
+# Half the width of the square of tiles on which a building or a princess tower stands, and a
+# king. Nobody is put on top of it.
+BUILDING_HALF = 1.5
+KING_HALF = 2.0
+
 HAND_SIZE = 4
 
 # Seconds a freshly-deployed troop/building sits inert before it can target,
