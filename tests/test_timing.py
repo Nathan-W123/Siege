@@ -109,6 +109,33 @@ def test_a_tower_strikes_what_comes_into_its_range(cards, arena, kind, seconds):
     assert seconds_to_a_hit(eng, bag) == pytest.approx(tower.stats.hit_speed, abs=0.01)
 
 
+# ---------------------------------------------------------------- buildings
+
+
+@pytest.mark.parametrize("name", ["cannon", "goblin_cage", "elixir_collector"])
+def test_a_building_loses_its_health_evenly_over_its_lifetime(cards, arena, name):
+    eng = kings_only(make_engine(cards, arena))
+    building, = eng.spawn_units(cards[name], Side.BOTTOM, 9.0, 8.0)
+    events = []
+    for share in (0.25, 0.5, 0.75):
+        while eng.time < share * cards[name].lifetime - 0.01:
+            events += eng.tick()
+        assert building.hp == pytest.approx((1 - share) * cards[name].hp, rel=0.02)
+    assert not [e for e in events if "damage" in e["type"] or e["type"] == "death"]
+
+
+def test_a_damaged_building_is_gone_before_its_time(cards, arena):
+    eng = kings_only(make_engine(cards, arena))
+    tombstone, = eng.spawn_units(cards["tombstone"], Side.BOTTOM, 9.0, 8.0)
+    tombstone.hp /= 2
+    events = []
+    while tombstone in eng.units:
+        assert eng.time < 20.0
+        events += eng.tick()
+    assert eng.time == pytest.approx(cards["tombstone"].lifetime / 2, abs=0.2)
+    assert [e["type"] for e in events if e["type"] in ("death", "death_spawn")] == ["death_spawn"]
+
+
 def test_a_stunned_beam_has_to_load_again(cards, arena):
     eng = kings_only(make_engine(cards, arena))
     inferno = spawn_unit(eng, cards["inferno_tower"], Side.BOTTOM, 9.0, 5.0)

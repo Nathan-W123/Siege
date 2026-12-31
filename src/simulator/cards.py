@@ -40,7 +40,7 @@ class CardStats:
     flying: bool = False
     count: int = 1                # units spawned per deploy (swarms)
     splash_radius: float = 0.0    # 0 = single target
-    lifetime: float = 0.0         # seconds until its time is up; 0 = no limit
+    lifetime: float = 0.0         # seconds until its time, and its health, are up; 0 = no limit
     # Seconds after placement before this card can target, move, or attack.
     # ~1s covers most of the roster; siege buildings (mortar, x_bow) and a few
     # slow-winding troops take materially longer, which is a real tempo cost

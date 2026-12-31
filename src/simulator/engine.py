@@ -383,7 +383,7 @@ class BattleEngine:
             if t.is_king and t.hp < t.stats.hp:
                 t.activated = True
         gone = [u for u in self.units
-                if u.hp <= 0 or (u.expires_at and self.time + TIME_EPS >= u.expires_at)]
+                if u.hp <= 0 or (u.expires_at and mechanics.wears_out(u, self.time, dt))]
         for u in gone:
             if u.hp <= 0:
                 heroes.on_unit_death(u, self, events)

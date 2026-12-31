@@ -286,6 +286,17 @@ def give_elixir(engine: "BattleEngine", side: Side, amount: float, events: list[
 # ----------------------------------------------------------------- death
 
 
+def wears_out(building: "Unit", now: float, dt: float) -> bool:
+    """Take this tick's share of a building's health, which it loses evenly over
+    its lifetime. Whether that, or its time, is up now.
+
+    Nobody did this damage, so no event tells of it. The building still stands in
+    the tick in which its time is up: hence `+ dt`.
+    """
+    building.hp -= building.stats.hp * dt / (building.stats.lifetime + dt)
+    return building.hp <= 0 or now + TIME_EPS >= building.expires_at
+
+
 def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> None:
     """Death spawns, death damage and death elixir, also for a building whose
     time is up.
