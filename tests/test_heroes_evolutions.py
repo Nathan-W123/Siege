@@ -17,7 +17,7 @@ def test_load_cards_includes_heroes_and_evolutions():
     assert "knight_evo" in cards
     assert cards["knight_evo"].is_evolution
     assert cards["knight_evo"].evolution_of == "knight"
-    assert cards["knight_evo"].hp > cards["knight"].hp
+    assert cards["goblin_barrel_evo"].spawn_count == cards["goblin_barrel"].spawn_count + 1
 
 
 @pytest.mark.parametrize("name", ["golden_knight", "skeleton_king", "archer_queen",
@@ -39,17 +39,16 @@ def test_a_hero_troop_is_its_card_with_an_ability(cards):
         assert hero == replace(card, name=hero.name, is_hero=True, **ability)
 
 
-def test_an_evolution_has_the_numbers_of_its_card_unless_a_source_says_otherwise(cards):
+def test_an_evolution_has_the_numbers_of_its_card(cards):
     """They were not renewed with the cards: an evolved Royal Giant had 1.7 times the health
-    of a Royal Giant, evolved Wall Breakers less than Wall Breakers."""
-    assert cards["knight_evo"].hp == pytest.approx(1.1 * cards["knight"].hp)
-    assert (cards["knight_evo"].hit_speed, cards["mortar_evo"].hit_speed) == (1.1, 4.0)
+    of a Royal Giant, evolved Wall Breakers less than Wall Breakers. What Knight, Barbarians
+    and Mortar really had on top of their card at first is gone from the game."""
     evolutions = [c for c in cards.values() if c.is_evolution]
     assert len(evolutions) == 40
     for evo in evolutions:
         card = cards[evo.evolution_of]
-        assert card.hp <= evo.hp <= 1.1 * card.hp, evo.name
-        for field in ("damage", "spell_damage", "speed", "count", "splash_radius"):
+        for field in ("hp", "damage", "spell_damage", "hit_speed", "range", "speed", "count",
+                      "splash_radius"):
             assert getattr(evo, field) == getattr(card, field), (evo.name, field)
 
 
@@ -141,11 +140,11 @@ def test_deploy_evolution_uses_evo_stats(cards, arena):
     engine = make_engine(
         cards,
         arena,
-        deck=[cards["knight_evo"]] * 8,
+        deck=[cards["battle_ram_evo"]] * 8,
     )
     player = engine.players[Side.BOTTOM]
     player.elixir = 10.0
-    slot = next(i for i, c in enumerate(player.hand) if c.name == "knight_evo")
+    slot = next(i for i, c in enumerate(player.hand) if c.name == "battle_ram_evo")
     engine.play_card(Side.BOTTOM, slot, 9.0, 8.0)
-    unit = next(u for u in engine.units if u.stats.name == "knight_evo")
-    assert unit.hp == cards["knight_evo"].hp > cards["knight"].hp
+    unit = next(u for u in engine.units if u.stats.name == "battle_ram_evo")
+    assert cards["battle_ram"].one_shot and not unit.stats.one_shot

@@ -13,15 +13,15 @@
 # An entry has only what a source gives as different from the card; an empty one has the
 # numbers of its card. What an evolution can do beyond them is not simulated: the Knight's
 # shield, the Goblins of the Mortar's shells, Skeletons that multiply, ...
-# Sources: Supercell's balance changes of November 2023 (Knight, 0.1 s faster), 7 May 2024
-# (health 1.1x for Knight and Barbarians, that of the card for six others), 7 January
-# 2025 (3 Skeletons) and 24 October 2025 (no more extra health for Valkyrie and Goblin
-# Cage); guides for the Mortar, which shoots 25% more often.
+# Some had more health than their card at first, or hit faster. By Supercell's balance
+# changes that is over: 5 March 2024 (hits of the Knight), 7 May 2024 (health of six cards),
+# 16 June 2024 (health of the Knight), 24 October 2025 (health of Valkyrie and Goblin
+# Cage), 4 August 2026 (health of the Barbarians, hits of the Mortar). Skeletons are 3 like
+# the card's since 7 January 2025.
 
 archers:
 baby_dragon:
 barbarians:
-  hp: 288               # 1.1x
 bats:
 battle_ram:
   one_shot: false       # it bounces back and rams again
@@ -42,13 +42,10 @@ hunter:
 ice_spirit:
 inferno_dragon:
 knight:
-  hp: 759               # 1.1x
-  hit_speed: 1.1
 lumberjack:
 mega_knight:
 minion_horde:
 mortar:
-  hit_speed: 4.0
 musketeer:
 pekka:
 royal_ghost:
