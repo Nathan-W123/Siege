@@ -27,12 +27,14 @@ from src.simulator.entities import Tower, Unit
 from src.simulator.targeting import dist
 
 if TYPE_CHECKING:
+    from src.simulator.cards import CardStats
     from src.simulator.engine import BattleEngine
     from src.simulator.entities import PendingSpell
 
 FREEZE_DURATION = 4.0
 RAGE_DURATION = 6.0
 RAGE_LINGERS = 2.0          # seconds that it stays on one who leaves the zone
+QUAKE_LINGERS = 0.1         # seconds by which the slow of an Earthquake outlasts it
 # Tornado drags every troop with 4.32 times the speed at which it walks itself:
 # "attract_percentage" 360 of its speed in 1/1000 tile, every 0.05 s.
 TORNADO_PULL = 4.32
@@ -164,9 +166,18 @@ def affect(hit: list["Unit | Tower"], spell: "PendingSpell", engine: "BattleEngi
             # Resets charge, inferno ramp and the attack wind-up (mechanics.on_stun).
             mechanics.stun(b, engine.time + card.stun_duration)
         if card.hit_slow > 0:
-            mechanics.slow(b, engine.time, card.hit_slow, card.slow_walk, card.slow_hits)
+            mechanics.slow(b, engine.time, _slow_time(spell, card), card.slow_walk, card.slow_hits)
         if card.push_back > 0:
             mechanics.push_back(engine, b, spell.x, spell.y, card.push_back, card.push_all)
+
+
+def _slow_time(spell: "PendingSpell", card: "CardStats") -> float:
+    """Seconds that its slow stays. That of an Earthquake ends with it, that of a
+    Poison does not."""
+    if spell.card_name != "earthquake":
+        return card.hit_slow
+    left = max(spell.ticks_left - 1, 0) * tick_interval("earthquake")
+    return min(card.hit_slow, left + QUAKE_LINGERS)
 
 
 def reschedule(spell: "PendingSpell", engine: "BattleEngine") -> None:

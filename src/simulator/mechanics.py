@@ -380,7 +380,8 @@ def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
     Buildings stay where they are, and so do the `steady` troops unless it is
     `push_all`. In the game it slides there, and can neither walk nor hit until it
     has come to rest. Here it is there at once and stands still for that time. It
-    then goes on with its hit where it was, but a charge is lost.
+    then goes on with its hit where it was, but a charge and an inferno's ramp are
+    lost.
     """
     if (not isinstance(body, Unit) or body.is_building or body.hp <= 0
             or (body.stats.steady and not push_all)):
@@ -391,6 +392,7 @@ def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
         dx, dy, d = 0.0, -_ahead(body.side), 1.0
     movement.put(body, body.x + dx / d * tiles, body.y + dy / d * tiles, engine.arena)
     break_charge(body)
+    break_ramp(body)
     body.frozen_until = max(body.frozen_until, engine.time + PUSH_TIME * math.sqrt(tiles))
 
 
@@ -463,8 +465,10 @@ def ring(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
 def formation(card: CardStats, count: int, side: Side) -> list[tuple[float, float]]:
     """Where `count` units of `card` stand around the point where it is played: in a
     line across the board if it has a `summon_width`, otherwise in a ring."""
+    if count == 1:                      # Clone copies one of whatever card
+        return [(0.0, 0.0)]
     radius = card.summon_radius or card.radius
-    if card.summon_width > 0 and count > 1:
+    if card.summon_width > 0:
         step = card.summon_width / (count - 1)
         return [(k * step - card.summon_width / 2, _ahead(side) * radius * (k % 2 - 0.5))
                 for k in range(count)]

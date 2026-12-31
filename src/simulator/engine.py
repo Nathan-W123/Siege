@@ -220,7 +220,7 @@ class BattleEngine:
         elif places is None:
             places = mechanics.formation(card, count, side)
             # A line across the board is moved until all of it fits on.
-            half = card.summon_width / 2
+            half = card.summon_width / 2 if count > 1 else 0.0
             x = min(max(x, half), self.arena.width - half)
         spawned: list[Unit] = []
         for dx, dy in places:
