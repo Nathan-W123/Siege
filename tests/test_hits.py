@@ -235,6 +235,20 @@ def test_the_beam_starts_again_with_a_new_target_a_stun_and_on_the_way(cards, ar
     assert beam(engine, dragon, second, 1.5)[0][1] == cards["inferno_dragon"].damage
 
 
+def test_a_beam_does_not_grow_while_it_loads_and_grows_slower_under_a_slow(cards, arena):
+    engine = quiet(cards, arena)
+    bag(engine, Side.BOTTOM, 9.0, 11.0)
+    dragon = spawn_unit(engine, cards["inferno_dragon"], Side.BOTTOM, 9.0, 9.5)
+    dragon.cooldown = 1.2                       # its table's loading time
+    run(engine, 0.8)
+    assert dragon.ramp_time == 0.0
+    run(engine, 1.0)
+    assert dragon.ramp_time == pytest.approx(1.0)
+    mechanics.slow(dragon, engine.time, 2.0, 0.35, 0.35)
+    run(engine, 1.0)
+    assert dragon.ramp_time == pytest.approx(1.65)
+
+
 def test_an_inferno_tower_melts_a_golem_in_seven_seconds(cards, arena):
     engine = quiet(cards, arena)
     golem = spawn_unit(engine, cards["golem"], Side.TOP, 9.0, 12.0)

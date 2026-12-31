@@ -177,7 +177,10 @@ def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngin
     (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
     stats, dt = unit.stats, engine.arena.dt
     if stats.ramp_stages:
-        advance_ramp(unit, unit.target_id if unit_keeps_lock(unit, target) else None, dt)
+        # The time of a beam is that of its hits: it stands still until the next hit is
+        # less than one `hit_speed` away, and a slow holds it back too.
+        burns = unit_keeps_lock(unit, target) and unit.cooldown <= stats.hit_speed + TIME_EPS
+        advance_ramp(unit, unit.target_id if burns else None, dt * hit_pace(unit, engine.time))
     if stats.rider_damage > 0:
         _tick_rider(unit, engine, dt, events)
     return stats.hook_range > 0 and _tick_hook(unit, target, engine, dt)
@@ -251,6 +254,12 @@ def _haul_in(unit: "Unit", body: Unit | Tower, now: float, dt: float) -> bool:
 
 
 # ------------------------------------------------------- blows that fall later
+
+
+def land(unit: "Unit", engine: "BattleEngine") -> None:
+    """A card has come down on the board: what it does to those around it is on its way."""
+    if unit.stats.land_radius > 0:
+        engine.blows.append(Blow(engine.time + unit.stats.land_delay, unit, unit.x, unit.y))
 
 
 def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
