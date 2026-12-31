@@ -241,8 +241,11 @@ class CardStats:
     #   building_multiplier  Earthquake: its damage to buildings, as
     #                      tower_multiplier is to towers.
     #   ground_only        Earthquake: does nothing to flyers.
+    #   crowd_stages       Void: (so many hit at once, the share of its damage that each
+    #                      of them takes from there on, tower_multiplier from there on).
     building_multiplier: float = 1.0
     ground_only: bool = False
+    crowd_stages: tuple[tuple[int, float, float], ...] = ()
     # Not a card, only what others leave behind (Golemite): in nobody's deck.
     no_card: bool = False
     # Hero / evolution metadata
@@ -319,8 +322,9 @@ def _parse_card(name: str, spec: dict, cards: dict[str, CardStats]) -> CardStats
         spec["type"] = CardType(spec["type"])
     if "targets" in spec:
         spec["targets"] = TargetType(spec["targets"])
-    if "ramp_stages" in spec:
-        spec["ramp_stages"] = tuple(tuple(stage) for stage in spec["ramp_stages"])
+    for stages in ("ramp_stages", "crowd_stages"):
+        if stages in spec:
+            spec[stages] = tuple(tuple(stage) for stage in spec[stages])
     # A hero troop is a card with an ability: what it does not say is as on that card.
     base = spec.pop("base", None)
     return replace(cards[base], name=name, **spec) if base else CardStats(name=name, **spec)

@@ -215,7 +215,7 @@ class BattleEngine:
             resolve_at=lands, card_name=card.name,
             ticks_left=spell_effects.total_ticks(card.name), zone_until=zone_until,
             roll_range=card.roll_range, building_multiplier=card.building_multiplier,
-            ground_only=card.ground_only)
+            ground_only=card.ground_only, crowd_stages=card.crowd_stages)
 
     def spawn_units(
         self,

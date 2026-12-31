@@ -150,12 +150,18 @@ class PendingSpell:
     building_multiplier: float = 1.0
     ground_only: bool = False
     struck: tuple[int, ...] = ()  # ids of those that it will not hit again
+    crowd_stages: tuple[tuple[int, float, float], ...] = ()     # as in CardStats
+    crowd: int = 1                # how many it hits at once
 
     def damage_to(self, body: "Unit | Tower") -> float:
         """What one hit of it does to `body`."""
+        damage, of_tower = self.damage, self.tower_multiplier
+        for least, share, tower_share in self.crowd_stages:
+            if self.crowd >= least:
+                damage, of_tower = self.damage * share, tower_share
         if isinstance(body, Tower):
-            return self.damage * self.tower_multiplier
-        return self.damage * self.building_multiplier if body.is_building else self.damage
+            return damage * of_tower
+        return damage * self.building_multiplier if body.is_building else damage
 
     def hits(self, body: "Unit | Tower", stretch: float | None = None) -> bool:
         """Whether `body` stands in what the spell covers. For one that rolls that is

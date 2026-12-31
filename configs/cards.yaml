@@ -8,7 +8,7 @@
 #   `python -m scripts.sync_card_stats` for the per-card diff against the real
 #   table (configs/reference_card_stats.json), and see docs/SIM_FIDELITY.md.
 #   Cards that the table lacks (goblin_machine, suspicious_bush, goblin_curse, vines,
-#   void, ronin) hold estimates on the scale of a Common, so they have no rarity.
+#   ronin) hold estimates on the scale of a Common, so they have no rarity.
 # Sections: Common → Rare → Epic → Legendary (log alias: the_log in load_cards).
 # speed in tiles/sec, range/radius in tiles, hit_speed/delays in seconds.
 # targets: ground | air | both | buildings_only
@@ -1838,19 +1838,16 @@ mother_witch:
   splash_radius: 0.0
   load_time: 0.7
 
+# Reworked in August 2026. Its numbers are Supercell's for level 11, taken down to level 6.
 void:
-  type: troop
-  cost: 3
-  hp: 300
-  damage: 75
-  hit_speed: 1.4
-  range: 1.0
-  sight_range: 5.5
-  speed: 1.25
-  targets: ground
-  flying: false
-  count: 1
-  splash_radius: 0.0
+  type: spell
+  cost: 5
+  rarity: epic
+  spell_damage: 435   # each of three strikes, on one who stands there alone
+  spell_radius: 2.5
+  spell_delay: 1.0
+  tower_multiplier: 0.1402
+  crowd_stages: [[2, 0.423, 0.1739], [5, 0.2207, 0.2292]]   # 184 on two to four, 96 on more
 
 ronin:
   type: troop

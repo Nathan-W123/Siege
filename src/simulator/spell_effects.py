@@ -56,6 +56,8 @@ class Ticks(NamedTuple):
 #   arrows     three waves. The time between them is from the release notes of the
 #              game ("3 waves, 0.4 sec total").
 #   lightning  three strikes, each on another victim.
+#   void       three strikes, one after every full second. The more are in it, the
+#              less each of them takes (`crowd_stages`); towers count like any other.
 #   poison, earthquake  slow from the first moment on, and hurt after every full
 #              second.
 #   tornado    drags all the time and hurts every half second. Units are dragged
@@ -70,6 +72,7 @@ class Ticks(NamedTuple):
 PERSISTENT_TICKS: dict[str, Ticks] = {
     "arrows": Ticks(3, 0.2, (0, 1, 2)),
     "lightning": Ticks(3, 0.46, (0, 1, 2)),
+    "void": Ticks(3, 1.0, (0, 1, 2)),
     "poison": Ticks(17, 0.5, tuple(range(2, 17, 2))),
     "earthquake": Ticks(7, 0.5, (2, 4, 6)),
     "tornado": Ticks(11, 0.1, (5, 10)),
@@ -107,6 +110,7 @@ def victims(spell: "PendingSpell", bodies: list["Unit | Tower"]) -> list["Unit |
     hit = [b for b in bodies if b.hp > 0 and spell.hits(b)]
     if spell.card_name == "lightning":
         hit = sorted(hit, key=_health, reverse=True)[:spell.ticks_left]
+    spell.crowd = len(hit)
     return hit
 
 
@@ -126,6 +130,7 @@ def resolve(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -
         apply_tornado(spell, engine, engine.units_of(enemy))
     step = min(ROLL_SPEED * engine.arena.dt, spell.roll_range)
     hit = _reached(spell, engine.units_of(enemy) + engine.towers_of(enemy), step)
+    spell.crowd = len(hit)
     if damages_this_tick(spell):
         combat.resolve_spell(spell, [b for b in hit if isinstance(b, Unit)],
                              [b for b in hit if isinstance(b, Tower)], events)

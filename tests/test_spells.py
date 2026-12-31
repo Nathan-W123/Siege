@@ -13,7 +13,7 @@ from src.bots.base import spell_value
 from src.simulator import mechanics, movement
 from src.simulator.constants import Side
 from src.simulator.targeting import dist
-from tests.conftest import dummy_stats, make_engine, spawn_unit
+from tests.conftest import dummy_stats, make_engine, scaled_tables, spawn_unit
 
 BOTH_SIDES = pytest.mark.parametrize("side", list(Side), ids=lambda s: s.name.lower())
 
@@ -124,6 +124,33 @@ def test_an_earthquake_shakes_buildings_hardest(quiet, cards):
     cast(quiet, "earthquake", 9.0, 10.0)
     second = 3.5 * cards["earthquake"].spell_damage
     assert losses(quiet, cannon) == [(1.0, second), (2.0, second), (3.0, second)]
+
+
+@pytest.mark.parametrize("many, each, tower_loses", [(0, 0, 97), (1, 294, 51), (3, 294, 51),
+                                                     (4, 153, 35), (6, 153, 35)])
+def test_void_does_less_the_more_it_hits(arena, many, each, tower_loses):
+    """Three strikes, with the damage that Supercell gives for level 11. A tower counts too."""
+    cards, arena = scaled_tables(11)
+    engine = make_engine(cards, arena)
+    engine.cards = cards
+    tower = tower_of(engine, Side.TOP)
+    tower.activated = False
+    crowd = [standing(engine, tower.x + i / 2 - 1, tower.y - 1.5, hp=9_000.0) for i in range(many)]
+    cast(engine, "void", tower.x, tower.y - 1.0)
+    assert losses(engine, tower, 5.0) == [
+        (second, pytest.approx(tower_loses, abs=1)) for second in (1.0, 2.0, 3.0)]
+    assert all(9_000 - u.hp == pytest.approx(3 * each, abs=3) for u in crowd)
+
+
+def test_void_hits_the_last_one_with_all_its_might(quiet, cards):
+    void = cards["void"]
+    frail = standing(quiet, 9.0, 11.0, hp=1.0)
+    giant = standing(quiet, 10.0, 11.0, hp=9_000.0)
+    cast(quiet, "void", 9.5, 11.0)
+    shared = void.spell_damage * void.crowd_stages[0][1]
+    assert losses(quiet, giant) == [(1.0, shared), (2.0, void.spell_damage),
+                                    (3.0, void.spell_damage)]
+    assert frail.hp <= 0
 
 
 # ----------------------------------------------------------------------- flight

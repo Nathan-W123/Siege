@@ -300,6 +300,7 @@ Damage is given for the first level of the card.
 | Giant Snowball | one hit | also slows walking and hitting by 35% for 2.5 s |
 | Rage | own troops walk 35% faster and hit 35% harder within 5 tiles | walking, hitting and calling others at 135% within 3 tiles, for buildings and towers too; stays for up to 2 s on who leaves; 120 damage once |
 | Clone | 3.5 tiles | 3 tiles |
+| Void | a troop that walks, for 3 elixir | 5 elixir, three strikes a second apart within 2.5 tiles: 435 on one who is there alone, 184 on each of two to four, 96 on each of more; towers count and take 61, 32 or 22 |
 
 **On the way.** Thrown spells fly from the king tower: Arrows 21 tiles a second, Snowball 16,
 Fireball 12, Goblin Barrel 7.8, Rocket 6.8. A Rocket needs 3.5 s to the enemy's princess
@@ -332,6 +333,12 @@ been gone.
 
 *Sources besides the table:* the three waves are in Supercell's
 [release notes](https://supercell.com/en/games/clashroyale/blog/release-notes/november-update/).
+Void's cost and damage are those of its rework, with the faster strikes of three weeks later
+([Supercell, August 2026](https://supercell.com/en/games/clashroyale/blog/news/final-august-balance-changes-826/)).
+That it strikes three times within 2.5 tiles is older
+([March 2025](https://theriagames.com/clash-royale/guides/void-unleashed-challenge)), and that
+the first strike comes after a second is a guess. It was changed twice more, in October and
+December 2026; no page that we could read says how.
 Earthquake's `building_damage_percent` 350 means 3.5 times: players' damage tables give 381 on a
 building against 109 on a troop. Tornado's pull, Lightning's order, the time a push takes, whom
 The Log moves and the shape of the rings are crforge's.
@@ -434,10 +441,10 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   level 11, mostly where it takes five or more.
 - Units turn at once, and Clone's copies wait for the normal second before they act.
 
-**Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines, Void and
-Ronin are not in the table and keep their estimates, on the scale of a Common. So do Little
-Prince, Boss Bandit and Goblinstein. Royal Delivery and Barbarian Barrel have no share for towers
-there and keep 35%.
+**Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines and Ronin are
+not in the table and keep their estimates, on the scale of a Common. So do Little Prince, Boss
+Bandit and Goblinstein. Royal Delivery and Barbarian Barrel have no share for towers there and
+keep 35%.
 
 **The bots** aim a spell at where somebody stands when they play it. Those that walk may be gone
 when it lands.
