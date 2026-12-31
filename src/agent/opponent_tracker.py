@@ -2,7 +2,7 @@
 
 **Do not learn what you can compute.** The opponent's elixir is not a hidden
 quantity to be estimated — it is arithmetic over things a player can see:
-a known start value, a known regeneration rate that doubles on a known
+a known start value, a known regeneration rate that rises on a known
 clock, and the known cost of every card they have played. Likewise the
 8-card cycle is fully determined once the deck reveals itself, so a tracker
 that has watched the whole match knows their *actual* hand, not a guess.
@@ -66,6 +66,7 @@ class TrackerConfig:
     elixir_max: float
     regen_interval: float
     double_time: float
+    triple_overtime: float
     regulation: float
 
     @classmethod
@@ -75,6 +76,7 @@ class TrackerConfig:
             elixir_max=arena.elixir_max,
             regen_interval=arena.elixir_regen_interval,
             double_time=arena.double_time,
+            triple_overtime=arena.triple_overtime,
             regulation=arena.regulation,
         )
 
@@ -144,10 +146,6 @@ class OpponentTracker:
     # ------------------------------------------------------------- read-out
 
     @property
-    def double_elixir(self) -> bool:
-        return self.time >= self.config.double_time or self.time >= self.config.regulation
-
-    @property
     def next_card(self) -> str | None:
         return self.queue[0]
 
@@ -196,24 +194,19 @@ class OpponentTracker:
     def advance(self, now: float) -> None:
         """Regenerate elixir up to absolute match time `now`.
 
-        Handles the double-elixir boundary exactly rather than picking one
-        rate for the whole interval, so a long step that straddles the
+        Splits the interval where the rate goes to double and to triple rather
+        than picking one rate for all of it, so a long step that straddles a
         transition does not silently lose (or invent) elixir.
         """
         if now <= self.time:
             self.time = max(self.time, now)
             return
-        boundary = min(self.config.double_time, self.config.regulation)
-        segments: list[tuple[float, bool]] = []
-        start = self.time
-        if start < boundary < now:
-            segments.append((boundary - start, False))
-            segments.append((now - boundary, True))
-        else:
-            segments.append((now - start, self.double_elixir or start >= boundary))
-        for span, double in segments:
-            rate = (2.0 if double else 1.0) / self.config.regen_interval
-            self._gain(rate * span)
+        c = self.config
+        faster = (min(c.double_time, c.regulation), c.regulation + c.triple_overtime)
+        times = [self.time, *(t for t in faster if self.time < t < now), now]
+        for start, end in zip(times, times[1:]):
+            rate = 1 + sum(start >= t for t in faster)
+            self._gain(rate / c.regen_interval * (end - start))
         self.time = now
         self._pay_collectors()
 

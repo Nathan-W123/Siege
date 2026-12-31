@@ -54,6 +54,18 @@ def test_step_straddling_the_double_boundary_splits_the_rate(tracker, arena):
     assert tracker.elixir == pytest.approx(min(arena.elixir_max, expected))
 
 
+def test_the_rate_follows_the_simulators_clock(cards, arena):
+    """One step over the whole match brings as much as the engine's many."""
+    big = replace(arena, elixir_max=1e6)
+    engine = make_engine(cards, big)
+    tracker = OpponentTracker(TrackerConfig.from_arena(big), cards)
+    for _ in range(2990):
+        engine.tick()
+    tracker.advance(engine.time)
+    assert engine.elixir_rate == 3
+    assert tracker.elixir == pytest.approx(engine.players[Side.TOP].elixir, abs=0.2)
+
+
 def test_overflow_at_cap_is_discarded_not_banked(tracker, arena):
     tracker.advance(600.0)
     assert tracker.elixir == pytest.approx(arena.elixir_max)

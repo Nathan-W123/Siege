@@ -28,12 +28,13 @@ def damage_tower(tower: Tower, amount: float, events: list[dict]) -> None:
 
 
 def damage_unit(unit: Unit, amount: float, events: list[dict]) -> None:
-    if unit.hp <= 0:
+    if unit.hp <= 0 or unit.dashing:
         return
     if unit.shield_hp > 0:
         absorbed = min(amount, unit.shield_hp)
         unit.shield_hp -= absorbed
-        amount -= absorbed
+        # A shield that a card comes with takes the whole hit that breaks it.
+        amount = 0.0 if unit.stats.shield else amount - absorbed
     if amount <= 0:
         return
     unit.hp -= amount

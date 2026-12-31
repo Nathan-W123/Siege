@@ -20,8 +20,8 @@ CARD_ALIASES: dict[str, str] = {
 UNIT_FIELDS = ("spawn", "second_unit", "death_spawn", "ability_spawn")
 
 # Fields that hold an amount of health or damage: they grow with a card's level.
-HEALTH_FIELDS = ("hp",)
-DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "land_damage",
+HEALTH_FIELDS = ("hp", "shield")
+DAMAGE_FIELDS = ("damage", "spell_damage", "death_damage", "dash_damage", "land_damage",
                  "rider_damage")
 
 # The level at which the cards of a rarity begin. The files give every card with the
@@ -51,12 +51,17 @@ class CardStats:
     flying: bool = False
     count: int = 1                # units spawned per deploy (swarms)
     splash_radius: float = 0.0    # 0 = single target; with a `lane`: half its width
-    lifetime: float = 0.0         # seconds until its time is up; 0 = no limit
+    lifetime: float = 0.0         # seconds until its time, and its health, are up; 0 = no limit
     # Seconds after placement before this card can target, move, or attack.
     # ~1s covers most of the roster; siege buildings (mortar, x_bow) and a few
     # slow-winding troops take materially longer, which is a real tempo cost
     # the agent should have to plan around. Override per card in cards.yaml.
     deploy_time: float = DEFAULT_DEPLOY_TIME
+    # The part of `hit_speed` that is done before there is a target in reach, on
+    # the way or while the card is placed (mechanics.strike_time). None = not
+    # known. `loads_first`: Sparky, who is placed without it.
+    load_time: float | None = None
+    loads_first: bool = False
     # Some cards see far, but not straight on or to the side: the limit in tiles
     # up and down the board, and across it. 0 = no limit but `sight_range`.
     sight_ahead: float = 0.0
@@ -101,16 +106,25 @@ class CardStats:
     # Unit-specific mechanics (#36). Zero/empty disables each one, so cards
     # that don't have the mechanic need no entry in cards.yaml.
     #   charge_*      Prince/Battle Ram/Dark Prince/Ram Rider, and the
-    #                 Bandit/Royal Ghost dash: move `charge_distance` tiles
+    #                 Royal Ghost: move `charge_distance` tiles
     #                 unimpeded, then hit harder and move faster until the
     #                 charge is spent or broken.
+    #   dash_*        Bandit: a target `dash_from` to `dash_to` tiles away is
+    #                 reached at `dash_speed`, unhurt and over the river, and
+    #                 takes `dash_damage`.
     #   ramp_stages   Inferno Tower/Dragon, Mighty Miner: (seconds on one target,
     #                 times the first damage) for every later stage of the beam.
     #                 It starts again on retarget or stun.
     #   death_*       Lava Hound pups, Golem golemites, Balloon/Giant
     #                 Skeleton death damage. A building also leaves them
-    #                 when its time is up (Tombstone, Goblin Cage).
+    #                 when its time is up (Tombstone, Goblin Cage). The damage
+    #                 comes `death_delay` seconds later.
+    #   shield        Dark Prince, Guards and Royal Recruits: health in front
+    #                 of their own. The hit that breaks it goes no further.
     #   deploy_anywhere  Miner/Goblin Drill tunnel past placement rules.
+    #   dig_speed     Tiles per second they dig, from their king tower.
+    #   jumps_river   Hog Rider, Royal Hogs, Ram Rider and both Princes need
+    #                 no bridge.
     #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
     #                 first hit.
     #   hit_stun      Ice Spirit: seconds that the units it hits stand still.
@@ -120,12 +134,20 @@ class CardStats:
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 1.6
+    dash_from: float = 0.0
+    dash_to: float = 0.0
+    dash_speed: float = 0.0
+    dash_damage: float = 0.0
     ramp_stages: tuple[tuple[float, float], ...] = ()
     death_spawn: str = ""
     death_spawn_count: int = 0
     death_damage: float = 0.0
     death_damage_radius: float = 0.0
+    death_delay: float = 0.0
+    shield: float = 0.0
     deploy_anywhere: bool = False
+    dig_speed: float = 0.0
+    jumps_river: bool = False
     one_shot: bool = False
     hit_stun: float = 0.0
     #   hook_*        Fisherman: a target `hook_min_range` to `hook_range` tiles away
@@ -339,6 +361,7 @@ class TowerStats:
     damage: float
     hit_speed: float
     range: float
+    load_time: float | None = None  # as in CardStats
 
 
 @dataclass(frozen=True)
@@ -359,6 +382,7 @@ class ArenaConfig:
     elixir_max: float
     elixir_regen_interval: float
     double_time: float
+    triple_overtime: float
     dt: float
     regulation: float
     overtime: float
@@ -388,6 +412,7 @@ def load_arena(path: Path | None = None) -> ArenaConfig:
         elixir_max=float(e["max"]),
         elixir_regen_interval=float(e["regen_interval"]),
         double_time=float(e["double_time"]),
+        triple_overtime=float(e["triple_overtime"]),
         dt=float(c["dt"]),
         regulation=float(c["regulation"]),
         overtime=float(c["overtime"]),

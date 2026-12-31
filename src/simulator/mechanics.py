@@ -4,8 +4,7 @@ The simulator's generic move/target/hit loop covers most of the roster, but a
 handful of cards are *defined* by a mechanic outside it, and those mechanics
 are exactly the ones that drive card choice:
 
-**Charge** (Prince, Dark Prince, Battle Ram, Ram Rider; the Bandit and Royal
-Ghost dashes). Moving unimpeded for a few tiles makes the unit faster and its
+**Charge** (Prince, Dark Prince, Battle Ram, Ram Rider; the Royal Ghost). Moving unimpeded for a few tiles makes the unit faster and its
 next hit far harder. Without it, "throw a Skeleton in front of the Prince" —
 one of the cheapest positive trades in the game — is worth nothing, and the
 policy has no reason to learn it.
@@ -41,12 +40,12 @@ from typing import TYPE_CHECKING
 
 from src.simulator import combat
 from src.simulator.constants import TIME_EPS, Side
-from src.simulator.entities import Blow, Hook, Tower, Unit
+from src.simulator.entities import Blow, Hook, PendingSpell, Tower, Unit
 from src.simulator.targeting import dist, edge_dist, unit_keeps_lock
 
 if TYPE_CHECKING:
+    from src.simulator.cards import CardStats, TowerStats
     from src.simulator.engine import BattleEngine
-    from src.simulator.entities import PendingSpell
 
 # How far in front of a building's middle its units come out: a building is
 # three tiles deep, and a unit half a tile in radius.
@@ -55,6 +54,29 @@ DOOR = 1.5
 # with a troop on it for every tile per second that this one walks, 0.5 at least.
 HOOK_FLIES, HOOK_DRAGS, HOOK_PULLS = 800 / 60, 450 / 60, 8.5
 HOOK_GAP = 0.2                    # that it leaves between him and the troop
+
+
+# ------------------------------------------------------------- first hit
+
+
+def strike_time(stats: "CardStats | TowerStats") -> float:
+    """Seconds from the moment a target is in reach to the hit on it.
+
+    Of the time from one hit to the next, `load_time` can be done ahead. A beam
+    (Inferno Tower) loads for longer than that, and on its target.
+    """
+    load = stats.load_time
+    if load is None:
+        return 0.0
+    return load if load > stats.hit_speed else stats.hit_speed - load
+
+
+def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
+    """Nothing in reach yet, or another target than before: the strike is still
+    to come. Only a charge or a dash hits the moment it connects. `ahead` is what
+    this tick still takes off the cooldown."""
+    if not unit.charged and not unit.dashing:
+        unit.cooldown = max(unit.cooldown, strike_time(unit.stats) + ahead)
 
 
 # --------------------------------------------------------------- charge
@@ -71,6 +93,7 @@ def advance_charge(unit: "Unit", distance_moved: float) -> None:
     unit.charge_progress += distance_moved
     if unit.charge_progress >= unit.stats.charge_distance - 1e-6:   # a sum of small steps
         unit.charged = True
+        unit.cooldown = 0.0
 
 
 def break_charge(unit: "Unit") -> None:
@@ -82,9 +105,23 @@ def break_charge(unit: "Unit") -> None:
     """
     unit.charge_progress = 0.0
     unit.charged = False
+    unit.dash_target_id = None
+
+
+def aim_dash(unit: "Unit", target: Unit | Tower, gap: float) -> None:
+    """A Bandit dashes to a target that is neither too near nor too far, `gap`
+    tiles from her. A dash ends with its target: she does not run on unhurt."""
+    if unit.dash_target_id == target.id:
+        return
+    unit.dash_target_id = None
+    if unit.stats.dash_from <= gap <= unit.stats.dash_to:
+        unit.dash_target_id = target.id
+        unit.cooldown = 0.0
 
 
 def charge_speed(unit: "Unit") -> float:
+    if unit.dashing:
+        return unit.stats.dash_speed / unit.stats.speed
     return unit.stats.charge_speed_multiplier if unit.charged and has_charge(unit) else 1.0
 
 
@@ -124,8 +161,10 @@ def ramp_multiplier(unit: "Unit") -> float:
 
 
 def attack_scale(unit: "Unit") -> float:
-    """Damage multiplier from charge and ramp for the hit about to land."""
+    """Damage multiplier from charge, dash and ramp for the hit about to land."""
     scale = ramp_multiplier(unit)
+    if unit.dashing:
+        scale *= unit.stats.dash_damage / unit.stats.damage
     if unit.charged and has_charge(unit):
         scale *= unit.stats.charge_damage_multiplier
     return scale
@@ -163,8 +202,8 @@ def _put(unit: "Unit", x: float, y: float, engine: "BattleEngine") -> None:
 
 
 def on_attack(unit: "Unit") -> None:
-    """A charge is spent by connecting; the ramp is not."""
-    if unit.charged:
+    """A charge or a dash is spent by connecting; the ramp is not."""
+    if unit.charged or unit.dashing:
         break_charge(unit)
 
 
@@ -297,7 +336,8 @@ def on_stun(body: Unit | Tower) -> None:
         break_ramp(body)
         body.hook = None
         body.rider_cooldown = body.stats.rider_hit_speed
-    body.cooldown = max(body.cooldown, body.stats.hit_speed)   # more: his axe is still out
+    # More than that is left while an Executioner's axe is still out.
+    body.cooldown = max(body.cooldown, body.stats.hit_speed, strike_time(body.stats))
     body.target_id = None
 
 
@@ -385,6 +425,28 @@ def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[d
                        "card": stats.name, "spawned": stats.spawn})
 
 
+def dig(engine: "BattleEngine", side: Side, card: "CardStats", x: float,
+        y: float) -> PendingSpell:
+    """Send a Miner or Goblin Drill on its way from the king tower to (x, y).
+
+    Nobody can aim at it or hurt it there, so it is no unit before it comes up.
+    """
+    king = engine._king_of(side)
+    return PendingSpell(side=side, x=x, y=y, radius=0.0, damage=0.0, tower_multiplier=0.0,
+                        resolve_at=engine.time + dist(king.x, king.y, x, y) / card.dig_speed,
+                        card_name=card.name)
+
+
+def comes_up(spell: PendingSpell, engine: "BattleEngine", events: list[dict]) -> bool:
+    """Whether `spell` is one that digs. If so, it stands on the board now."""
+    card = engine.cards.get(spell.card_name)
+    if card is None or not card.dig_speed:
+        return False
+    for u in engine.spawn_units(card, spell.side, spell.x, spell.y):
+        events.append({"type": "spawn", "side": u.side, "card": card.name, "unit_id": u.id})
+    return True
+
+
 def spawn_from_spell(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -> None:
     """The units a spell brings: Goblins where their barrel lands, a Barbarian
     where his stops rolling, and Skeletons one by one on the Graveyard's rim."""
@@ -417,13 +479,24 @@ def give_elixir(engine: "BattleEngine", side: Side, amount: float, events: list[
 # ----------------------------------------------------------------- death
 
 
+def wears_out(building: "Unit", now: float, dt: float) -> bool:
+    """Take this tick's share of a building's health, which it loses evenly over
+    its lifetime. Whether that, or its time, is up now.
+
+    Nobody did this damage, so no event tells of it. The building still stands in
+    the tick in which its time is up: hence `+ dt`.
+    """
+    building.hp -= building.stats.hp * dt / (building.stats.lifetime + dt)
+    return building.hp <= 0 or now + TIME_EPS >= building.expires_at
+
+
 def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> None:
     """Death spawns, death damage and death elixir, also for a building whose
     time is up.
 
     Death damage hits *enemies of the dying unit* — a Balloon's payload and a
     Giant Skeleton's bomb are offensive, so they must not clip the owner's own
-    push.
+    push. These two lie there for a while first (`death_delay`): time to walk away.
     """
     stats = unit.stats
     give_elixir(engine, unit.side, stats.death_elixir, events)
@@ -438,13 +511,15 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
                        "card": stats.name, "spawned": stats.death_spawn})
 
     if stats.death_damage > 0 and stats.death_damage_radius > 0:
-        radius = stats.death_damage_radius
-        for e in engine.units_of(unit.side.other):
-            if dist(unit.x, unit.y, e.x, e.y) <= radius + e.radius:
-                combat.damage_unit(e, stats.death_damage, events)
-        for t in engine.towers_of(unit.side.other):
-            if dist(unit.x, unit.y, t.x, t.y) <= radius + t.radius:
-                combat.damage_tower(t, stats.death_damage, events)
+        blast = PendingSpell(
+            side=unit.side, x=unit.x, y=unit.y, radius=stats.death_damage_radius,
+            damage=stats.death_damage, tower_multiplier=1.0,
+            resolve_at=engine.time + stats.death_delay, card_name=stats.name)
+        if stats.death_delay > 0:
+            engine.spells.append(blast)
+        else:
+            combat.resolve_spell(blast, engine.units_of(unit.side.other),
+                                 engine.towers_of(unit.side.other), events)
         events.append({"type": "death_damage", "side": unit.side,
                        "card": stats.name, "amount": stats.death_damage})
 

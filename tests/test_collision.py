@@ -227,7 +227,8 @@ def test_two_that_ignore_each_other_pass_on_a_bridge(cards, arena, mine, theirs)
         eng.tick()
         for u in up + down:
             on_the_river = arena.river_y_min <= u.y <= arena.river_y_max
-            assert not on_the_river or abs(u.x - BRIDGE) <= arena.bridge_half_width + 1e-6
+            assert (not on_the_river or u.stats.jumps_river
+                    or abs(u.x - BRIDGE) <= arena.bridge_half_width + 1e-6)
 
     assert min(u.y for u in up) > arena.river_y_max + 2.0
     assert max(u.y for u in down) < arena.river_y_min - 2.0

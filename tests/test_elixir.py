@@ -13,20 +13,21 @@ def make_player(cards, rng, start=5.0, cap=10.0, interval=2.8):
 def test_regen_rate_exact(cards, rng):
     p = make_player(cards, rng, start=0.0)
     for _ in range(28):  # 2.8s at 10 Hz
-        p.regen(0.1, double=False)
+        p.regen(0.1)
     assert p.elixir == pytest.approx(1.0)
 
 
-def test_double_elixir_rate(cards, rng):
+@pytest.mark.parametrize("rate", [2, 3])
+def test_faster_elixir_rates(cards, rng, rate):
     p = make_player(cards, rng, start=0.0)
     for _ in range(14):  # 1.4s doubled == one elixir
-        p.regen(0.1, double=True)
-    assert p.elixir == pytest.approx(1.0)
+        p.regen(0.1, rate)
+    assert p.elixir == pytest.approx(rate / 2)
 
 
 def test_cap_and_leak(cards, rng):
     p = make_player(cards, rng, start=9.95)
-    leaked = sum(p.regen(0.1, double=False) for _ in range(56))  # 2 elixir worth
+    leaked = sum(p.regen(0.1) for _ in range(56))  # 2 elixir worth
     assert p.elixir == 10.0
     assert leaked == pytest.approx(p.leaked)
     assert p.leaked == pytest.approx(2.0 - 0.05)

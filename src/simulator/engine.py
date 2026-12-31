@@ -100,6 +100,13 @@ class BattleEngine:
         return self.time >= self.regulation and self.result == MatchResult.ONGOING
 
     @property
+    def elixir_rate(self) -> int:
+        """1, 2 or 3 times the elixir of the first minutes."""
+        if self.time >= self.regulation + self.arena.triple_overtime:
+            return 3
+        return 2 if self.double_elixir else 1
+
+    @property
     def double_elixir(self) -> bool:
         return self.time >= self.arena.double_time or self.time >= self.regulation
 
@@ -162,6 +169,9 @@ class BattleEngine:
         if card.type == CardType.SPELL:
             self.spells.append(self.cast(side, card, x, y))
             return events
+        if card.dig_speed:
+            self.spells.append(mechanics.dig(self, side, card, x, y))
+            return events
         spawned = self.spawn_units(card, side, x, y, card.count)
         mechanics.land(spawned[0], self)
         if card.second_unit:
@@ -218,7 +228,9 @@ class BattleEngine:
                 x=ux,
                 y=uy,
                 hp=hp_override if hp_override is not None else card.hp,
-                cooldown=card.hit_speed,
+                shield_hp=card.shield if hp_override is None else 0.0,
+                cooldown=(card.hit_speed if card.loads_first or card.load_time is None
+                          else mechanics.strike_time(card)),
                 elixir_value=card.cost / max(card.count, 1),
                 expires_at=self.time + card.lifetime if card.lifetime else 0.0,
                 deployed_at=(self.time if ready_in is None
@@ -249,7 +261,7 @@ class BattleEngine:
 
         # 1. Elixir
         for side, p in self.players.items():
-            leak = p.regen(dt, self.double_elixir)
+            leak = p.regen(dt, self.elixir_rate)
             if leak > 0:
                 events.append({"type": "leak", "side": side, "amount": leak})
 
@@ -257,6 +269,8 @@ class BattleEngine:
         due = [s for s in self.spells if s.resolve_at <= self.time + TIME_EPS]
         self.spells = [s for s in self.spells if s.resolve_at > self.time + TIME_EPS]
         for s in due:
+            if mechanics.comes_up(s, self, events):
+                continue
             if s.card_name == "rage":
                 # Self-buff: targets the caster's own units, deals no damage.
                 spell_effects.apply_rage(s, self, self.units_of(s.side))
@@ -294,11 +308,12 @@ class BattleEngine:
         for t in self.towers:
             if t.hp <= 0 or not t.activated or self._is_frozen(t):
                 continue
-            t.cooldown = max(0.0, t.cooldown - dt * mechanics.hit_pace(t, self.time))
             tgt = self._by_id.get(t.target_id) if t.target_id else None
             if not targeting.tower_keeps_lock(t, tgt):
                 t.target_id = targeting.tower_acquire(t, self.units_of(t.side.other))
                 tgt = self._by_id.get(t.target_id) if t.target_id else None
+                t.cooldown = max(t.cooldown, mechanics.strike_time(t.stats))
+            t.cooldown = max(0.0, t.cooldown - dt * mechanics.hit_pace(t, self.time))
             if tgt is not None and t.cooldown <= TIME_EPS:
                 combat.apply_attack(t, tgt, self.units, events)
                 t.cooldown = t.stats.hit_speed
@@ -309,19 +324,25 @@ class BattleEngine:
                 continue
             tgt = self._by_id.get(u.target_id) if u.target_id else None
             if not targeting.unit_keeps_lock(u, tgt):
+                before = u.target_id
                 u.target_id = targeting.unit_acquire(
                     u, self.units_of(u.side.other), self.towers_of(u.side.other))
+                if before is not None and u.target_id != before:
+                    mechanics.hold_strike(u)
 
         # 5. Movement
         for u in self.units:
-            if u.hp <= 0 or u.is_building or self._is_inactive(u):
+            if u.hp <= 0 or self._is_inactive(u):
                 continue
             tgt = self._by_id.get(u.target_id) if u.target_id else None
             if tgt is None:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
-            if (targeting.dist(u.x, u.y, tgt.x, tgt.y) > reach
+            away = targeting.dist(u.x, u.y, tgt.x, tgt.y) - reach
+            if (away > 0 and not u.is_building
                     and u.rooted_until <= self.time + TIME_EPS):
+                if u.stats.dash_to:
+                    mechanics.aim_dash(u, tgt, away + u.stats.range)
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
                 nx, ny = movement.next_position(
                     u, wx, wy, dt, extra_speed=(self.arena.walking_speed
@@ -335,7 +356,10 @@ class BattleEngine:
                 else:
                     moved = targeting.dist(u.x, u.y, nx, ny)
                     u.x, u.y = nx, ny
+                    away -= moved
                     mechanics.advance_charge(u, moved)
+            if away > 0:
+                mechanics.hold_strike(u, dt)
 
         # 6. Unit attacks
         for u in self.units:
@@ -374,7 +398,7 @@ class BattleEngine:
             if t.is_king and t.hp < t.stats.hp:
                 t.activated = True
         gone = [u for u in self.units
-                if u.hp <= 0 or (u.expires_at and self.time + TIME_EPS >= u.expires_at)]
+                if u.hp <= 0 or (u.expires_at and mechanics.wears_out(u, self.time, dt))]
         for u in gone:
             if u.hp <= 0:
                 heroes.on_unit_death(u, self, events)

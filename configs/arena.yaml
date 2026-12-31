@@ -19,11 +19,13 @@ towers:
     hp: 1192.1875
     damage: 42.578125
     hit_speed: 0.8
+    load_time: 0.0       # so its first shot takes a whole hit_speed
     range: 7.5
   king:
     hp: 1884.375
     damage: 42.578125
     hit_speed: 1.0
+    load_time: 0.5
     range: 7.0
   # Bottom-side positions; top side is mirrored (x, height - y).
   positions:
@@ -40,11 +42,12 @@ walking:
 elixir:
   start: 5.0
   max: 10.0
-  regen_interval: 2.8       # seconds per elixir in regulation
-  double_time: 120.0        # double regen from here on (and all of overtime)
+  regen_interval: 2.8       # seconds per elixir at first
+  double_time: 120.0        # twice as fast from here on, also in overtime
+  triple_overtime: 60.0     # three times as fast once overtime has run this long
 
 clock:
   dt: 0.1                   # engine tick in seconds
   regulation: 180.0
-  overtime: 60.0
+  overtime: 120.0
   tiebreaker: lowest_tower_hp  # lowest_tower_hp | draw

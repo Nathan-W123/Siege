@@ -36,7 +36,7 @@ class Unit:
     ability_charge: float = 0.0   # 0–1 progress toward next hero ability
     damage_multiplier: float = 1.0
     buff_until: float = 0.0       # sim time when damage/speed buff expires
-    shield_hp: float = 0.0        # temporary HP buffer from shield ability
+    shield_hp: float = 0.0        # health in front of its own: the card's shield, or an ability's
     shield_until: float = 0.0     # sim time when shield expires
     speed_multiplier: float = 1.0
     frozen_until: float = 0.0     # sim time when a freeze/stun effect expires
@@ -48,6 +48,7 @@ class Unit:
     # is the mechanic behind zapping a Sparky or an Inferno Tower.
     charge_progress: float = 0.0  # tiles moved unimpeded toward a target
     charged: bool = False         # charge complete; next hit is the charged one
+    dash_target_id: int | None = None  # whom it dashes to
     ramp_time: float = 0.0        # seconds locked onto `ramp_target_id`
     ramp_target_id: int | None = None
     rooted_until: float = 0.0     # sim time until which its own attack keeps it in place
@@ -66,6 +67,16 @@ class Unit:
     @property
     def flying(self) -> bool:
         return self.stats.flying
+
+    @property
+    def dashing(self) -> bool:
+        """On its way to the target it dashes to. Nothing hurts it meanwhile."""
+        return self.dash_target_id is not None and self.dash_target_id == self.target_id
+
+    @property
+    def crosses_river(self) -> bool:
+        """Whether it needs no bridge."""
+        return self.stats.flying or self.stats.jumps_river or self.dashing
 
     def can_target(self, flying: bool, is_structure: bool) -> bool:
         t = self.stats.targets

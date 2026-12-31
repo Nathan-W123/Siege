@@ -216,6 +216,13 @@ def test_an_ability_scales_where_it_is_an_amount(cards):
     assert scaled["archer_queen"].ability_damage == queen.ability_damage
 
 
+def test_a_shield_scales_like_health(cards):
+    scaled = scale_cards(cards, CardLevels(default=11))
+    grown = {n: scaled["dark_prince"].__dict__[n] / cards["dark_prince"].__dict__[n]
+             for n in ("hp", "shield")}
+    assert grown["shield"] == pytest.approx(grown["hp"], rel=0.01) and grown["hp"] > 1.0
+
+
 def test_towers_scale_on_their_own_level(arena):
     scaled = scale_arena(arena, CardLevels(default=1, tower=11))
     assert scaled.princess.hp == pytest.approx(3052, abs=0.5)

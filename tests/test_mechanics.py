@@ -305,7 +305,8 @@ def test_balloon_death_damage_hits_enemies_not_the_owner(cards, arena):
     victim = spawn_unit(eng, dummy_stats(hp=5_000.0), Side.BOTTOM, 9.0, 12.5)
     ally = spawn_unit(eng, dummy_stats(name="ally", hp=5_000.0), Side.TOP, 9.5, 12.5)
     balloon.hp = 0.0
-    eng.tick()
+    for _ in range(32):         # it lies there for three seconds
+        eng.tick()
     assert 5_000.0 - victim.hp == pytest.approx(cards["balloon"].death_damage)
     assert ally.hp == 5_000.0, "a death bomb must not clip its own push"
 
@@ -316,7 +317,8 @@ def test_giant_skeleton_bomb_reaches_a_tower(cards, arena):
     skeleton = spawn_unit(eng, cards["giant_skeleton"], Side.BOTTOM, tower.x, tower.y - 1.0)
     before = tower.hp
     skeleton.hp = 0.0
-    eng.tick()
+    for _ in range(32):
+        eng.tick()
     assert before - tower.hp >= cards["giant_skeleton"].death_damage
 
 
