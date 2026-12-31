@@ -222,11 +222,11 @@ def apply_tornado(spell: "PendingSpell", engine: "BattleEngine", enemy_units: li
     How far depends on how fast they walk themselves: a Knight comes 4.5 tiles
     closer in all, a Giant 3.4, and a Hog Rider lands in the middle from anywhere.
     One that walks is not dragged into the water, and one that is still being
-    placed not at all.
+    placed or dashes not at all.
     """
     seconds = TORNADO_DURATION / total_ticks("tornado")
     for u in enemy_units:
-        if u.is_building or not u.stats.speed or engine._is_deploying(u):
+        if u.is_building or not u.stats.speed or engine._is_deploying(u) or u.dashing:
             continue
         d = dist(spell.x, spell.y, u.x, u.y)
         if d <= spell.radius + u.radius and d > 1e-6:

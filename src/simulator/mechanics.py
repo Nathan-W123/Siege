@@ -250,7 +250,7 @@ def strike_back(attacker: Unit | Tower, hit: list[Unit | Tower], engine: "Battle
     for giant in {b.id: b for b in hit if isinstance(b, Unit) and b.stats.reflect_radius}.values():
         stats = giant.stats
         if (engine._is_frozen(giant) or edge_dist(giant, attacker) >= stats.reflect_radius
-                or (isinstance(attacker, Unit) and attacker.dashing)):
+                or attacker.dashing):
             continue
         combat.deal(attacker, stats.reflect_tower_damage if isinstance(attacker, Tower)
                     else stats.reflect_damage, events)
@@ -283,13 +283,15 @@ def _tick_rider(unit: "Unit", engine: "BattleEngine", dt: float, events: list[di
     """The Ram Rider's bola: for the nearest enemy troop, and before it for one that
     she has not slowed yet."""
     stats, now = unit.stats, engine.time
-    unit.rider_cooldown = max(0.0, unit.rider_cooldown - dt * hit_pace(unit, now))
-    if unit.rider_cooldown > TIME_EPS:
+    unit.rider_cooldown -= dt * hit_pace(unit, now)
+    if unit.rider_cooldown > stats.rider_strike:       # her arm is still down
         return
     near = [(is_slowed(e, now, stats.slow_walk), d, e.id, e)
             for e in engine.units if e.side != unit.side and e.hp > 0 and not e.is_building
             and not e.hidden and (d := edge_dist(unit, e)) <= stats.rider_range]
     if not near:
+        unit.rider_cooldown = stats.rider_strike
+    if not near or unit.rider_cooldown > TIME_EPS:
         return
     body = min(near)[-1]
     combat.deal(body, stats.rider_damage * unit.damage_multiplier, events)
@@ -320,6 +322,9 @@ def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine"
     if not hook.caught:
         hook.left -= dt * hit_pace(unit, now)
         if -hook.left * HOOK_FLIES < away(body) - unit.radius:
+            return True
+        if body.dashing:
+            unit.hook, unit.cooldown = None, stats.hit_speed
             return True
         hook.caught = True
         slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
@@ -405,7 +410,7 @@ def on_stun(body: Unit | Tower) -> None:
         break_charge(body)
         break_ramp(body)
         body.dash_aim_id = body.hook = None
-        body.rider_cooldown = body.stats.rider_hit_speed
+        body.rider_cooldown = max(body.rider_cooldown, body.stats.rider_strike)
     body.cooldown = max(body.cooldown, body.stats.strike)
     if getattr(body.stats, "loads_first", False):
         body.cooldown = body.stats.hit_speed
@@ -423,6 +428,8 @@ def apply_stun(engine: "BattleEngine", bodies: list[Unit | Tower], x: float, y: 
 
 
 def stun(body: Unit | Tower, until: float) -> None:
+    if body.dashing:
+        return
     body.frozen_until = max(body.frozen_until, until)
     on_stun(body)
 
@@ -439,7 +446,7 @@ def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
     has come to rest. Here it is there at once and stands still for that time. Its
     strike, a charge and an inferno's ramp start over; only Sparky stays loaded.
     """
-    if (not isinstance(body, Unit) or body.is_building or body.hp <= 0
+    if (not isinstance(body, Unit) or body.is_building or body.hp <= 0 or body.dashing
             or (body.stats.steady and not push_all)):
         return
     dx, dy = body.x - x, body.y - y
@@ -463,6 +470,8 @@ def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: floa
     Of two slows only the stronger one works, as long as it lasts, and of two equal
     ones the longer.
     """
+    if body.dashing:
+        return
     if now < body.slowed_until - TIME_EPS and (
             (body.slow_walk + body.slow_hits, body.slowed_until) > (walk + hits, now + seconds)):
         return

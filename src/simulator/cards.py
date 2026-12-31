@@ -192,7 +192,8 @@ class CardStats:
     #                 seconds. It pulls a troop to him, and him to a building,
     #                 and slows either for `hook_slow` seconds.
     #   rider_*       Ram Rider: on her ram she throws at troops of her own accord,
-    #                 and who is hit walks slower for `rider_slow` seconds.
+    #                 and who is hit walks slower for `rider_slow` seconds. Her times
+    #                 are those of any attack (`hit_speed`, `load_time`).
     #   reflect_*     Electro Giant: a unit that hits him from less than
     #                 `reflect_radius` tiles away takes `reflect_damage`, a tower
     #                 `reflect_tower_damage`, and either is stunned for
@@ -212,6 +213,7 @@ class CardStats:
     rider_damage: float = 0.0
     rider_range: float = 0.0
     rider_hit_speed: float = 0.0
+    rider_load_time: float = 0.0
     rider_slow: float = 0.0
     reflect_damage: float = 0.0
     reflect_tower_damage: float = 0.0
@@ -296,6 +298,11 @@ class CardStats:
 
     # Worked out from `hit_speed` and `load_time` (`_strike`), not a number of cards.yaml.
     strike: float = field(init=False, repr=False, compare=False, default=0.0)
+
+    @cached_property
+    def rider_strike(self) -> float:
+        """Seconds from the moment that a rider sees somebody to her throw."""
+        return self.rider_hit_speed - self.rider_load_time
 
     @cached_property
     def between_hits(self) -> bool:

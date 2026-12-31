@@ -765,16 +765,28 @@ def test_the_rider_throws_at_troops_while_her_ram_runs_on(cards, arena):
     assert cannon.hp == cannon.stats.hp
 
 
-def test_a_stun_makes_the_rider_load_again(cards, arena):
+def test_a_stun_makes_the_rider_aim_again(cards, arena):
     engine, bola = quiet(cards, arena), cards["ram_rider"].rider_damage
     ram = spawn_unit(engine, cards["ram_rider"], Side.BOTTOM, 9.0, 8.0)
     victim = bag(engine, Side.BOTTOM, 12.0, 9.0)
     run(engine, 1.0)
     mechanics.stun(ram, engine.time + 0.5)      # a moment before the second throw
-    run(engine, 1.4)
+    run(engine, 0.8)
     assert lost(victim) == bola
-    run(engine, 0.3)
+    run(engine, 0.2)
     assert lost(victim) == 2 * bola
+
+
+def test_the_rider_aims_at_who_comes_near_before_she_throws(cards, arena):
+    engine = quiet(cards, arena)
+    ram, = engine.spawn_units(cards["ram_rider"], Side.BOTTOM, 9.0, 8.0)
+    victim = bag(engine, Side.BOTTOM, 12.0, 9.0)
+    assert until(engine, lambda: lost(victim) > 0, 3.0) == pytest.approx(
+        ram.stats.deploy_time + 0.4, abs=0.11)
+    victim.hp = 0.0
+    run(engine, 2.0)
+    victim = bag(engine, Side.BOTTOM, 12.0, ram.y)
+    assert until(engine, lambda: lost(victim) > 0, 3.0) == pytest.approx(0.4, abs=0.11)
 
 
 def test_a_firecracker_showers_what_stands_behind_her_target(cards, arena):

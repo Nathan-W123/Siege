@@ -12,6 +12,7 @@ import pytest
 from src.simulator import mechanics
 from src.simulator.combat import damage_unit
 from src.simulator.constants import Side
+from src.simulator.entities import Hook
 from src.simulator.movement import in_the_river
 from src.simulator.targeting import dist, edge_dist
 from tests.conftest import dummy_stats, make_engine, spawn_unit
@@ -207,6 +208,31 @@ def test_what_makes_a_bandit_charge_again(cards, arena, what, seconds):
         charged = eng.time
         eng.tick()
     assert charged - began == pytest.approx(seconds)
+
+
+def dash_disturbed_by(eng, cards, bandit, what):
+    if what == "stun":
+        mechanics.stun(bandit, eng.time + 1.0)
+    elif what == "slow":
+        mechanics.slow(bandit, eng.time, 2.0, 0.35, 0.35)
+    elif what == "push":
+        mechanics.push_back(eng, bandit, bandit.x, bandit.y + 1.0, 1.8, push_all=True)
+    elif what == "tornado":
+        eng.spells.append(eng.cast(Side.TOP, cards["tornado"], bandit.x + 3.0, bandit.y))
+    elif what == "hook":
+        spawn_unit(eng, cards["fisherman"], Side.TOP, bandit.x + 8.0, bandit.y).hook = (
+            Hook(bandit.id, -9.0))
+
+
+@pytest.mark.parametrize("what", ["nothing", "stun", "slow", "push", "tornado", "hook"])
+def test_nothing_stops_a_dash(cards, arena, what):
+    eng, bandit, victim = bandit_and_victim(cards, arena, 6.0)
+    while not bandit.dashing:
+        assert eng.time < 2.0
+        eng.tick()
+    dash_disturbed_by(eng, cards, bandit, what)
+    assert seconds_to_a_hit(eng, victim) == pytest.approx(0.5)
+    assert bandit.x == 9.0 and victim.stats.hp - victim.hp == bandit.stats.dash_damage
 
 
 @pytest.mark.parametrize("side", list(Side))

@@ -267,6 +267,7 @@ class BattleEngine:
                 expires_at=self.time + card.lifetime if card.lifetime else 0.0,
                 deployed_at=ready - card.deploy_time,
                 hides_at=ready + card.hides_after,
+                rider_cooldown=card.rider_strike,
             )
             if hp_override is not None:
                 u.max_hp = hp_override
