@@ -3,6 +3,7 @@ from math import hypot
 
 import pytest
 
+from src.simulator import mechanics
 from src.simulator.constants import Side
 from src.simulator.spell_effects import apply_clone
 from tests.conftest import make_engine, spawn_unit
@@ -46,6 +47,12 @@ def test_a_goblin_gang_stands_in_one_ring(cards, arena, side):
     assert [hypot(dx, dy) for _, dx, dy in came] == pytest.approx([1.154] * 6)
     ahead = [dy for _, _, dy in came]
     assert min(ahead[:3]) > 0.5 and max(ahead[3:]) < -0.5
+
+
+def test_of_seven_one_stands_in_the_middle():
+    """Such as a Skeleton Barrel lets fall."""
+    away = sorted(hypot(dx, dy) for dx, dy in mechanics.ring(7, 0.5, Side.BOTTOM))
+    assert away == pytest.approx([0.0] + [1.388] * 6, abs=0.001)
 
 
 def test_a_skeleton_army_fills_its_ring(cards, arena):

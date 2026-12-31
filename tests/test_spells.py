@@ -99,13 +99,14 @@ def test_lightning_strikes_the_three_with_the_most_health(quiet, cards):
     cast(quiet, "lightning", tower.x, tower.y - 1.0)
     order, stunned = [], set()
     for _ in range(20):
-        before = [b.hp + getattr(b, "shield_hp", 0.0) for b in (*around, tower)]
+        now, before = quiet.time, [b.hp + getattr(b, "shield_hp", 0.0) for b in (*around, tower)]
         quiet.tick()
         after = [b.hp + getattr(b, "shield_hp", 0.0) for b in (*around, tower)]
-        order += [i for i, (a, b) in enumerate(zip(before, after)) if b < a]
+        order += [(round(now, 1), i) for i, (a, b) in enumerate(zip(before, after)) if b < a]
         stunned |= {i for i, b in enumerate((*around, tower)) if b.frozen_until > 0}
-    assert order == [0, 3, 4], "the Giant, the one with a shield, the tower"
-    assert stunned == set(order)
+    # 0.46 s apart: the Giant, the one with a shield, the tower.
+    assert order == [(0.5, 0), (1.0, 3), (1.4, 4)]
+    assert stunned == {0, 3, 4}
 
 
 @pytest.mark.parametrize("name", ["earthquake", "log"])
@@ -205,6 +206,15 @@ def test_the_end_of_one_earthquake_does_not_free_from_the_next(quiet):
     while quiet.time < 4.8:
         quiet.tick()
         assert mechanics.walk_pace(victim, quiet.time) == 0.5
+
+
+def test_a_freeze_lasts_four_seconds_and_no_push_ends_it(quiet):
+    victim = standing(quiet, 9.0, 10.0)
+    cast(quiet, "freeze", 9.0, 10.0)
+    quiet.tick()
+    mechanics.push_back(quiet, victim, 9.0, 9.0, 1.0)
+    assert victim.y == pytest.approx(11.0)
+    assert victim.frozen_until == pytest.approx(4.0)
 
 
 # ------------------------------------------------------------------------- Rage
@@ -325,6 +335,16 @@ def test_who_is_thrown_back_by_a_spell(quiet, cards, side, name, tiles):
     assert (beside.x, seen_from(side, beside.y)) == pytest.approx(
         (9.6 + 0.6 * tiles, 20.8 + 0.8 * tiles))
     assert (heavy.x, building.x) == (8.0, 10.0)
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("tiles, seconds", [(0.7, 0.38), (1.0, 0.45), (1.8, 0.60)])
+def test_who_stands_right_under_a_spell_flies_back_home(quiet, side, tiles, seconds):
+    """And the further it is, the longer it takes."""
+    victim = standing(quiet, 9.0, seen_from(side, 20.0), side.other)
+    mechanics.push_back(quiet, victim, victim.x, victim.y, tiles)
+    assert (victim.x, seen_from(side, victim.y)) == pytest.approx((9.0, 20.0 + tiles))
+    assert victim.frozen_until == pytest.approx(seconds, abs=0.01)
 
 
 def test_the_log_moves_even_the_heavy(quiet, cards):
