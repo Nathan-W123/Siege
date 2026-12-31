@@ -136,8 +136,8 @@ def apply_attack(
     `damage_scale` carries the per-hit multipliers that live outside the
     attacker's persistent state — charge and inferno ramp (see
     `src.simulator.mechanics`) — so those mechanics don't have to smuggle
-    themselves through `damage_multiplier`, which belongs to Rage and hero
-    buffs and has a different lifetime.
+    themselves through `damage_multiplier`, which belongs to hero buffs and
+    has a different lifetime.
     """
     stats = attacker.stats
     if isinstance(attacker, Tower):
@@ -162,16 +162,8 @@ def apply_attack(
     return hit
 
 
-def resolve_spell(
-    spell: PendingSpell,
-    enemy_units: list[Unit],
-    enemy_towers: list[Tower],
-    events: list[dict],
-) -> None:
-    """Damage to every enemy unit and tower the spell covers (reduced vs towers)."""
-    for e in enemy_units:
-        if e.hp > 0 and spell.hits(e):
-            damage_unit(e, spell.damage, events)
-    for t in enemy_towers:
-        if t.hp > 0 and spell.hits(t):
-            damage_tower(t, spell.damage * spell.tower_multiplier, events)
+def resolve_spell(spell: PendingSpell, hit: list[Unit | Tower], events: list[dict]) -> None:
+    """One hit of a spell on each of those that it `hit` (reduced vs towers)."""
+    for b in hit:
+        damage = damage_tower if isinstance(b, Tower) else damage_unit
+        damage(b, spell.damage_to(b), events)

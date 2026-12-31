@@ -1,0 +1,364 @@
+"""What spells do, by the public card table of the game (docs/SIM_FIDELITY.md,
+"Spells"): how often and whom they hit, whom they slow, drag and push.
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from src.agent.obs_layout import SPELL_CHANNELS, encode_spatial
+from src.bots.base import spell_value
+from src.simulator import mechanics, movement
+from src.simulator.constants import Side
+from src.simulator.targeting import dist
+from tests.conftest import dummy_stats, make_engine, spawn_unit
+
+BOTH_SIDES = pytest.mark.parametrize("side", list(Side), ids=lambda s: s.name.lower())
+
+
+@pytest.fixture()
+def quiet(cards, arena):
+    """An engine whose towers do not shoot."""
+    engine = make_engine(cards, arena)
+    for t in engine.towers:
+        t.activated = False
+    return engine
+
+
+def seen_from(side, y):
+    """`y` as the bottom player would count it, for either side."""
+    return y if side == Side.BOTTOM else 32.0 - y
+
+
+def cast(engine, name, x, y, side=Side.BOTTOM):
+    """Cast a spell at (x, y) as `side` sees the board."""
+    engine.spells.append(engine.cast(side, engine.cards[name], x, seen_from(side, y)))
+    return engine.spells[-1]
+
+
+def standing(engine, x, y, side=Side.TOP, **stats):
+    """Somebody who only stands there."""
+    return spawn_unit(engine, dummy_stats(**stats), side, x, y)
+
+
+def run(engine, seconds):
+    for _ in range(round(seconds / engine.arena.dt)):
+        engine.tick()
+
+
+def losses(engine, body, seconds=12.0):
+    """(seconds since now, health lost) for every tick that costs `body` health."""
+    start, out = engine.time, []
+    while engine.time < start + seconds:
+        now, health = engine.time, body.hp
+        engine.tick()
+        if body.hp < health:
+            out.append((round(now - start, 1), pytest.approx(health - body.hp)))
+    return out
+
+
+def tower_of(engine, side, kind="princess_left"):
+    return next(t for t in engine.towers if t.side == side and t.kind == kind)
+
+
+# ------------------------------------------------------------ how often and whom
+
+# How often a spell hurts one that stays in it, and its share on towers.
+HITS = {"arrows": (3, 0.3), "earthquake": (3, 0.65), "poison": (8, 0.3), "tornado": (2, 0.17),
+        "lightning": (1, 0.3), "freeze": (1, 0.3), "zap": (1, 0.3), "giant_snowball": (1, 0.3),
+        "rage": (1, 0.3)}
+
+
+@pytest.mark.parametrize("name", HITS)
+def test_what_a_spell_does_in_all(quiet, cards, name):
+    hits, share = HITS[name]
+    tower = tower_of(quiet, Side.TOP)
+    victim = standing(quiet, tower.x + 1.0, tower.y)
+    cast(quiet, name, tower.x, tower.y)
+    run(quiet, 12.0)
+    assert victim.stats.hp - victim.hp == pytest.approx(hits * cards[name].spell_damage)
+    assert tower.stats.hp - tower.hp == pytest.approx(hits * share * cards[name].spell_damage)
+
+
+def test_arrows_come_in_three_waves(quiet, cards):
+    victim = standing(quiet, 9.0, 10.0)
+    spell = cast(quiet, "arrows", 9.0, 10.0)
+    spell.resolve_at = 0.0
+    wave = cards["arrows"].spell_damage
+    assert losses(quiet, victim) == [(0.0, wave), (0.2, wave), (0.4, wave)]
+
+
+def test_lightning_strikes_the_three_with_the_most_health(quiet, cards):
+    tower = tower_of(quiet, Side.TOP)
+    health = {"giant": 6_000.0, "knight": 5_000.0, "archer": 900.0, "goblin": 800.0}
+    around = [standing(quiet, tower.x + dx, tower.y - 1.5, name=name, hp=hp)
+              for dx, (name, hp) in zip((-1.5, -0.5, 0.5, 1.5), health.items())]
+    around[3].shield_hp = 5_000.0      # counts as well, and makes it the second
+    tower.hp = 5_500.0
+    cast(quiet, "lightning", tower.x, tower.y - 1.0)
+    order, stunned = [], set()
+    for _ in range(20):
+        before = [b.hp + getattr(b, "shield_hp", 0.0) for b in (*around, tower)]
+        quiet.tick()
+        after = [b.hp + getattr(b, "shield_hp", 0.0) for b in (*around, tower)]
+        order += [i for i, (a, b) in enumerate(zip(before, after)) if b < a]
+        stunned |= {i for i, b in enumerate((*around, tower)) if b.frozen_until > 0}
+    assert order == [0, 3, 4], "the Giant, the one with a shield, the tower"
+    assert stunned == set(order)
+
+
+@pytest.mark.parametrize("name", ["earthquake", "log"])
+def test_what_stays_on_the_ground_spares_flyers(quiet, name):
+    flyer = standing(quiet, 9.0, 10.0, flying=True)
+    walker = standing(quiet, 9.0, 11.0)
+    cast(quiet, name, 9.0, 10.0)
+    run(quiet, 5.0)
+    assert flyer.hp == flyer.stats.hp and walker.hp < walker.stats.hp
+
+
+def test_an_earthquake_shakes_buildings_hardest(quiet, cards):
+    cannon = spawn_unit(quiet, cards["cannon"], Side.TOP, 9.0, 10.0, hp=10_000.0)
+    cast(quiet, "earthquake", 9.0, 10.0)
+    second = 3.5 * cards["earthquake"].spell_damage
+    assert losses(quiet, cannon) == [(1.0, second), (2.0, second), (3.0, second)]
+
+
+# ----------------------------------------------------------------------- flight
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("name, speed", [("fireball", 600), ("rocket", 350), ("arrows", 1100),
+                                         ("giant_snowball", 800), ("goblin_barrel", 400)])
+@pytest.mark.parametrize("x, y", [(3.5, 25.5), (9.0, 8.0)])
+def test_a_spell_flies_from_the_king_tower(quiet, cards, arena, side, name, speed, x, y):
+    """At the speed of the card table, in tiles a minute."""
+    spell = cast(quiet, name, x, y, side)
+    way = dist(*arena.king_pos, x, y)
+    assert spell.resolve_at == pytest.approx(way / (speed / 60), abs=0.001)
+
+
+def test_both_players_see_a_spell_on_its_way(quiet, cards, arena):
+    cast(quiet, "rocket", 3.5, 25.5)
+    seen = []
+    while quiet.time < 5.0:
+        quiet.tick()
+        mine, theirs = (encode_spatial(quiet, side) for side in Side)
+        seen.append((mine[SPELL_CHANNELS[0]].max() > 0, theirs[SPELL_CHANNELS[1]].max() > 0))
+    way = dist(*arena.king_pos, 3.5, 25.5)
+    ticks = round(way / (350 / 60) / arena.dt)
+    assert seen == [(True, True)] * ticks + [(False, False)] * (len(seen) - ticks)
+
+
+# --------------------------------------------------------------------- rolling
+
+
+@BOTH_SIDES
+def test_the_log_rolls_on_at_its_speed(quiet, cards, side):
+    """200 tiles a minute, after half a second in the air, and everybody once."""
+    at = {tiles: standing(quiet, 9.0, seen_from(side, 4.0 + tiles), side.other)
+          for tiles in (0.0, 3.0, 6.0, 10.0)}
+    cast(quiet, "log", 9.0, 4.0, side)
+    met = {}
+    while quiet.time < 5.0:
+        now, health = quiet.time, {tiles: u.hp for tiles, u in at.items()}
+        quiet.tick()
+        met |= {(tiles, round(now, 1)): health[tiles] - u.hp
+                for tiles, u in at.items() if u.hp < health[tiles]}
+    # Its front is 0.6 tiles before its middle, and they are half a tile thick.
+    for (tiles, now), lost in met.items():
+        assert now == pytest.approx(0.5 + max(tiles - 1.1, 0.0) / (200 / 60), abs=0.11)
+        assert lost == cards["log"].spell_damage
+    assert [tiles for tiles, _ in met] == list(at)
+
+
+def test_one_can_step_out_of_the_way_of_the_log(quiet):
+    quick, late = standing(quiet, 9.0, 12.0), standing(quiet, 14.0, 7.0)
+    cast(quiet, "log", 9.0, 4.0)
+    run(quiet, 2.0)
+    quick.x, late.x = 14.0, 9.0         # one leaves, and one comes when it is over there
+    run(quiet, 3.0)
+    assert (quick.hp, late.hp) == (quick.stats.hp, late.stats.hp)
+
+
+# ------------------------------------------------------------------------- slow
+
+
+@pytest.mark.parametrize("name, seconds, walk, hits", [
+    ("poison", 8.0, 0.85, 1.0), ("earthquake", 3.0, 0.5, 1.0), ("giant_snowball", 1.5, 0.65, 0.65)])
+def test_a_spell_slows_whom_it_hits(quiet, name, seconds, walk, hits):
+    victim = standing(quiet, 9.0, 10.0)
+    spell = cast(quiet, name, 9.0, 10.0)
+    spell.resolve_at = 0.0
+    for _ in range(round(seconds / quiet.arena.dt)):
+        quiet.tick()
+        assert mechanics.walk_pace(victim, quiet.time) == pytest.approx(walk)
+        assert mechanics.hit_pace(victim, quiet.time) == pytest.approx(hits)
+    run(quiet, 1.2)
+    assert mechanics.walk_pace(victim, quiet.time) == 1.0
+
+
+# ------------------------------------------------------------------------- Rage
+
+
+def test_in_a_rage_one_walks_and_hits_faster_but_not_harder(quiet, cards):
+    calm, raged = (spawn_unit(quiet, cards["knight"], Side.BOTTOM, x, 8.0) for x in (3.5, 14.5))
+    raged.raged_until = 60.0
+    run(quiet, 5.0)
+    assert raged.y - 8.0 == pytest.approx(1.35 * (calm.y - 8.0))
+
+    victims = [standing(quiet, knight.x, knight.y + 1.5) for knight in (calm, raged)]
+    run(quiet, 24.0)
+    hits, more_hits = ((v.stats.hp - v.hp) / cards["knight"].damage for v in victims)
+    assert more_hits == pytest.approx(1.35 * hits, abs=1.0)
+    assert more_hits == round(more_hits), "each of them as hard as ever"
+
+
+@BOTH_SIDES
+def test_a_rage_works_on_all_of_ones_own(quiet, cards, side):
+    """Buildings let their units out sooner in it, and towers shoot faster."""
+    hut = quiet.spawn_units(cards["tombstone"], side, 5.5, seen_from(side, 7.0))[0]
+    tower = tower_of(quiet, side)
+    cast(quiet, "rage", 4.5, 7.0, side)
+    waves = []
+    while quiet.time < 6.0:
+        if any(e["type"] == "wave" for e in quiet.tick()):
+            waves.append(round(quiet.time, 1))
+            assert mechanics.hit_pace(hut, quiet.time) == 1.35 or len(waves) == 1
+        assert (mechanics.hit_pace(tower, quiet.time) == 1.35) == (quiet.time > 0.55)
+    first, second = waves
+    assert second - first == pytest.approx(cards["tombstone"].spawn_interval / 1.35, abs=0.11)
+
+
+def test_a_rage_stays_for_two_seconds_on_who_leaves_it(quiet, cards):
+    runner = standing(quiet, 9.0, 10.0, Side.BOTTOM)
+    cast(quiet, "rage", 9.0, 10.0)
+    run(quiet, 1.0)
+    runner.y, left = 20.0, quiet.time
+    while mechanics.walk_pace(runner, quiet.time) > 1.0:
+        assert quiet.time < 5.0
+        quiet.tick()
+    assert quiet.time - left == pytest.approx(2.0, abs=0.31)
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("name", ["lumberjack", "lumberjack_evo"])
+def test_a_lumberjack_leaves_a_rage_where_he_falls(quiet, cards, side, name):
+    friend = standing(quiet, 9.0, seen_from(side, 12.0), side)
+    foe = standing(quiet, 9.0, seen_from(side, 14.0), side.other)
+    spawn_unit(quiet, cards[name], side, 9.0, seen_from(side, 13.0)).hp = 0.0
+    run(quiet, 0.5)
+    assert mechanics.hit_pace(friend, quiet.time) == 1.0, "the bottle still falls"
+    run(quiet, 0.2)
+    assert mechanics.hit_pace(friend, quiet.time) == 1.35
+    assert mechanics.hit_pace(foe, quiet.time) == 1.0
+    assert foe.stats.hp - foe.hp == pytest.approx(cards["rage"].spell_damage)
+    run(quiet, 6.5)
+    assert mechanics.hit_pace(friend, quiet.time) == 1.0
+
+
+# ---------------------------------------------------------------------- Tornado
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("speed, way", [(1.0, 4.5), (0.75, 3.4), (2.0, 5.0)])
+def test_a_tornado_drags_the_quick_further_than_the_slow(quiet, side, speed, way):
+    """In all, and at most into its middle: "attract_percentage" 360 of the unit's speed."""
+    victim = standing(quiet, 9.0, seen_from(side, 14.0), side.other, speed=speed)
+    victim.frozen_until = 99.0         # it does not walk itself
+    cast(quiet, "tornado", 9.0, 9.0, side)
+    ways = []
+    for _ in range(15):
+        before = victim.y
+        quiet.tick()
+        ways.append(abs(victim.y - before))
+    assert sum(ways) == pytest.approx(way, abs=0.05)
+    assert max(ways) < 0.9, "it is dragged, not moved at once"
+
+
+def test_a_tornado_leaves_buildings_and_who_is_still_being_placed(quiet, cards):
+    cannon = spawn_unit(quiet, cards["cannon"], Side.TOP, 9.0, 12.0)
+    placed = quiet.spawn_units(cards["knight"], Side.TOP, 7.0, 12.0)[0]
+    placed.deployed_at = 1.0
+    cast(quiet, "tornado", 9.0, 9.0)
+    run(quiet, 1.5)
+    assert (cannon.x, cannon.y, placed.x, placed.y) == (9.0, 12.0, 7.0, 12.0)
+
+
+@pytest.mark.parametrize("x, flying, dry", [(9.0, False, True), (9.0, True, False), (3.5, False, False)])
+def test_who_walks_is_not_dragged_into_the_water(quiet, arena, x, flying, dry):
+    victim = standing(quiet, x, 17.5, speed=1.0, flying=flying)
+    victim.frozen_until = 99.0
+    cast(quiet, "tornado", x, 14.0)
+    for _ in range(12):
+        quiet.tick()
+        assert not movement._in_the_water(victim, victim.x, victim.y, arena)
+    assert (victim.y > 17.0) == dry
+
+
+# ------------------------------------------------------------------- push-back
+
+
+@BOTH_SIDES
+@pytest.mark.parametrize("name, tiles", [("fireball", 1.0), ("rocket", 1.8), ("giant_snowball", 1.8),
+                                         ("zap", 0.0), ("arrows", 0.0)])
+def test_who_is_thrown_back_by_a_spell(quiet, cards, side, name, tiles):
+    """Troops, away from its middle; no buildings, and not the heaviest of them."""
+    def at(x, y, stats):
+        return spawn_unit(quiet, stats, side.other, x, seen_from(side, y))
+
+    light = at(9.0, 21.0, dummy_stats())
+    beside = at(9.6, 20.8, dummy_stats(flying=True))
+    heavy, building = at(8.0, 20.0, dummy_stats(steady=True)), at(10.0, 20.0, cards["cannon"])
+    cast(quiet, name, 9.0, 20.0, side)
+    run(quiet, 4.5)
+    assert (light.x, seen_from(side, light.y)) == pytest.approx((9.0, 21.0 + tiles))
+    assert (beside.x, seen_from(side, beside.y)) == pytest.approx(
+        (9.6 + 0.6 * tiles, 20.8 + 0.8 * tiles))
+    assert (heavy.x, building.x) == (8.0, 10.0)
+
+
+def test_the_log_moves_even_the_heavy(quiet, cards):
+    assert cards["pekka"].steady and not cards["knight"].steady
+    for steady in (False, True):
+        victim = standing(quiet, 9.0, 12.0, steady=steady)
+        cast(quiet, "log", 9.0, 10.0)
+        run(quiet, 4.0)
+        assert victim.y == pytest.approx(12.7)
+        victim.hp = 0.0
+
+
+@pytest.mark.parametrize("x, y, from_y, ends", [
+    (9.0, 17.2, 18.0, 17.1),            # not into the river
+    (3.5, 17.2, 18.0, 16.2),            # but onto a bridge
+    (9.0, 31.5, 31.0, 32.0)])           # nor off the board
+def test_a_push_ends_at_the_water_and_at_the_edge(quiet, x, y, from_y, ends):
+    victim = standing(quiet, x, y)
+    mechanics.push_back(quiet, victim, x, from_y, 1.0)
+    assert (victim.x, victim.y) == pytest.approx((x, ends), abs=0.011)
+
+
+def test_who_is_pushed_goes_on_with_its_hit_after_it(quiet, cards):
+    prince = spawn_unit(quiet, replace(cards["prince"], steady=False), Side.TOP, 9.0, 10.0)
+    victim = standing(quiet, 9.0, 8.9, Side.BOTTOM)
+    prince.charged, prince.cooldown = True, 0.25
+    mechanics.push_back(quiet, prince, 9.0, 9.0, 0.7)
+    assert not prince.charged
+    # 0.4 s until it has come to rest, and then the rest of the hit.
+    (when, lost), = losses(quiet, victim, 1.0)
+    assert when == pytest.approx(0.6, abs=0.11) and lost == cards["prince"].damage
+
+
+# ------------------------------------------------------------------- the bots
+
+
+def test_bots_count_all_that_a_spell_does(quiet, cards):
+    """Not only its first wave, and of Lightning only the three that it strikes."""
+    goblins = [spawn_unit(quiet, cards["goblins"], Side.TOP, 9.0 + dx, 10.0) for dx in (-1, 0, 1)]
+    assert cards["arrows"].spell_damage < goblins[0].hp < 3 * cards["arrows"].spell_damage
+    assert spell_value(quiet, Side.BOTTOM, cards["arrows"], 9.0, 10.0) == pytest.approx(
+        3 * goblins[0].elixir_value)
+    for dx in (-1, 0, 1):
+        spawn_unit(quiet, cards["archers"], Side.TOP, 9.0 + dx, 11.0)
+    assert spell_value(quiet, Side.BOTTOM, cards["lightning"], 9.0, 10.5) == pytest.approx(
+        3 * cards["archers"].cost / cards["archers"].count)

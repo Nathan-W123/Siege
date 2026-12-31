@@ -20,15 +20,8 @@ from src.simulator import (
 )
 from src.simulator.cards import ArenaConfig, CardStats, load_cards
 from src.simulator.constants import POCKET_DEPTH, TIME_EPS, CardType, MatchResult, Side
-from src.simulator.entities import Blow, PendingSpell, Tower, Unit
+from src.simulator.entities import UNIT_RADIUS, Blow, PendingSpell, Tower, Unit
 from src.simulator.player import PlayerState
-
-# Deterministic spawn offsets for swarm deploys, indexed by unit count.
-_SWARM_OFFSETS = {
-    1: [(0.0, 0.0)],
-    2: [(-0.5, 0.0), (0.5, 0.0)],
-    3: [(0.0, 0.5), (-0.5, -0.4), (0.5, -0.4)],
-}
 
 
 class BattleEngine:
@@ -175,23 +168,30 @@ class BattleEngine:
         spawned = self.spawn_units(card, side, x, y, card.count)
         mechanics.land(spawned[0], self)
         if card.second_unit:
-            behind = y - 1.0 if side == Side.BOTTOM else y + 1.0
-            spawned += self.spawn_units(self.cards[card.second_unit], side, x, behind,
-                                        card.second_count)
+            # Both kinds stand in one ring, the first one in its front half.
+            behind = [(dx, -dy) for dx, dy in mechanics.formation(card, card.count, side)]
+            spawned += self.spawn_units(self.cards[card.second_unit], side, x, y,
+                                        card.second_count, places=behind)
         for u in spawned:
             events.append({"type": "spawn", "side": side, "card": card.name, "unit_id": u.id})
         return events
 
     def cast(self, side: Side, card: CardStats, x: float, y: float) -> PendingSpell:
         """The spell `card` becomes when it is played at (x, y) now."""
-        zone_until = (self.time + card.spell_delay + spell_effects.RAGE_DURATION
-                      if card.name == "rage" else 0.0)
+        lands = self.time + card.spell_delay
+        if card.flight_speed > 0:
+            king_x, king_y = self.arena.king_pos
+            if side == Side.TOP:
+                king_x, king_y = self.mirror(king_x, king_y)
+            lands += targeting.dist(king_x, king_y, x, y) / card.flight_speed
+        zone_until = lands + spell_effects.RAGE_DURATION if card.name == "rage" else 0.0
         return PendingSpell(
             side=side, x=x, y=y, radius=card.spell_radius, damage=card.spell_damage,
             tower_multiplier=card.tower_multiplier,
-            resolve_at=self.time + card.spell_delay, card_name=card.name,
+            resolve_at=lands, card_name=card.name,
             ticks_left=spell_effects.total_ticks(card.name), zone_until=zone_until,
-            roll_range=card.roll_range)
+            roll_range=card.roll_range, building_multiplier=card.building_multiplier,
+            ground_only=card.ground_only)
 
     def spawn_units(
         self,
@@ -212,15 +212,19 @@ class BattleEngine:
         `ready_in` is the time until they can act, if it is not the card's own
         `deploy_time`."""
         count = count if count is not None else card.count
-        offsets = places or _SWARM_OFFSETS.get(count) or [
-            (float(dx), float(dy)) for dx, dy in self.rng.normal(0, 0.5, (count, 2))
-        ]
+        if places is None and ready_in is not None:
+            places = mechanics.ring(count, UNIT_RADIUS, side)
+        elif places is None:
+            places = mechanics.formation(card, count, side)
+            # A line across the board is moved until all of it fits on.
+            half = card.summon_width / 2
+            x = min(max(x, half), self.arena.width - half)
         spawned: list[Unit] = []
-        for dx, dy in offsets:
+        for dx, dy in places:
             ux = min(max(x + dx, 0.0), self.arena.width - 0.01)
             uy = min(max(y + dy, 0.0), self.arena.height - 0.01)
-            if ready_in is not None and not card.flying:
-                uy = self._ashore(ux, uy)
+            if not card.flying:
+                uy = self._ashore(ux, uy, played_at=y if ready_in is None else None)
             u = Unit(
                 id=self._new_id(),
                 stats=card,
@@ -241,9 +245,14 @@ class BattleEngine:
             spawned.append(u)
         return spawned
 
-    def _ashore(self, x: float, y: float) -> float:
-        """`y`, or the nearer bank if (x, y) is in the water."""
+    def _ashore(self, x: float, y: float, played_at: float | None = None) -> float:
+        """`y`, or the nearer bank if (x, y) is in the water. A card that is played on
+        a bank keeps all its units there."""
         a = self.arena
+        if played_at is not None and played_at < a.river_y_min:
+            return min(y, max(played_at, a.river_y_min - 0.1))
+        if played_at is not None and played_at > a.river_y_max:
+            return max(y, min(played_at, a.river_y_max + 0.1))
         if (not a.river_y_min <= y <= a.river_y_max
                 or any(abs(x - bridge) <= a.bridge_half_width for bridge in a.bridge_xs)):
             return y
@@ -269,37 +278,8 @@ class BattleEngine:
         due = [s for s in self.spells if s.resolve_at <= self.time + TIME_EPS]
         self.spells = [s for s in self.spells if s.resolve_at > self.time + TIME_EPS]
         for s in due:
-            if mechanics.comes_up(s, self, events):
-                continue
-            if s.card_name == "rage":
-                # Self-buff: targets the caster's own units, deals no damage.
-                spell_effects.apply_rage(s, self, self.units_of(s.side))
-                spell_effects.reschedule(s, self)
-                continue
-            if s.card_name == "clone":
-                # Self-buff too: duplicates the caster's own units, no damage.
-                spell_effects.apply_clone(s, self, self.units_of(s.side))
-                continue
-            # Damage lands once per application for poison (that's the point
-            # of its ticks) but only on the first for the other persistent
-            # spells, whose later ticks carry the *effect*, not the hit.
-            if spell_effects.damages_this_tick(s):
-                combat.resolve_spell(s, self.units_of(s.side.other),
-                                     self.towers_of(s.side.other), events)
-            if s.card_name == "freeze":
-                spell_effects.apply_freeze(s, self, self.units_of(s.side.other)
-                                           + self.towers_of(s.side.other))
-            elif s.card_name == "tornado":
-                spell_effects.apply_tornado(s, self, self.units_of(s.side.other))
-            # Zap/Lightning-style stuns reset charge, inferno ramp, and the
-            # attack wind-up; see mechanics.on_stun.
-            stats = self.cards.get(s.card_name)
-            if stats is not None and stats.stun_duration > 0:
-                mechanics.apply_stun(self, self.units_of(s.side.other)
-                                     + self.towers_of(s.side.other),
-                                     s.x, s.y, s.radius, stats.stun_duration)
-            mechanics.spawn_from_spell(s, self, events)
-            spell_effects.reschedule(s, self)
+            if not mechanics.comes_up(s, self, events):
+                spell_effects.resolve(s, self, events)
 
         if self.blows:
             mechanics.deal_blows(self, events)

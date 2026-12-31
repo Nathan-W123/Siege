@@ -50,6 +50,8 @@ class CardStats:
     targets: TargetType = TargetType.GROUND
     flying: bool = False
     count: int = 1                # units spawned per deploy (swarms)
+    summon_radius: float = 0.0    # how far apart they stand (0 = as their size needs)
+    summon_width: float = 0.0     # tiles from the first to the last if in a line
     splash_radius: float = 0.0    # 0 = single target; with a `lane`: half its width
     lifetime: float = 0.0         # seconds until its time, and its health, are up; 0 = no limit
     # Seconds after placement before this card can target, move, or attack.
@@ -128,9 +130,13 @@ class CardStats:
     #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
     #                 first hit.
     #   hit_stun      Ice Spirit: seconds that the units it hits stand still.
-    #   slow_*        Ice Wizard: the shares of walking and hitting that his slow
-    #                 takes. `hit_slow`, `land_slow` and `death_slow` are the
-    #                 seconds it lasts after a hit, his landing or his end.
+    #   slow_*        Ice Wizard, Poison, Snowball: the shares of walking and hitting
+    #                 that their slow takes. `hit_slow`, `land_slow` and `death_slow`
+    #                 are the seconds it lasts after a hit, a landing or an end.
+    #   push_back     Fireball, Rocket, Snowball, The Log, Bowler: tiles that a hit
+    #                 throws troops back. Not those that are `steady` (Giant,
+    #                 P.E.K.K.A, Golem), but `push_all`, The Log, moves them too.
+    #   death_spell   Lumberjack: the spell that is cast where he falls.
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
     charge_speed_multiplier: float = 1.6
@@ -168,6 +174,10 @@ class CardStats:
     rider_range: float = 0.0
     rider_hit_speed: float = 0.0
     rider_slow: float = 0.0
+    push_back: float = 0.0
+    push_all: bool = False
+    steady: bool = False
+    death_spell: str = ""
     # Cards that bring other units. Names are keys of cards.yaml.
     #   spawn         the unit. A troop or building lets `spawn_count` of them
     #                 out every `spawn_interval` seconds, for the first time
@@ -196,11 +206,21 @@ class CardStats:
     #   own_ground   The Log, Barbarian Barrel, Royal Delivery: may only land
     #                where a troop may be placed.
     #   roll_range   The Log, Barbarian Barrel: tiles they roll forward from
-    #                there. They hit what stands in the lane, never flyers.
+    #                there. They hit what they meet in their lane, never flyers.
+    #   flight_speed Fireball, Rocket, Arrows, Goblin Barrel: tiles a second on
+    #                the way from the king tower to where it lands.
     own_ground: bool = False
     roll_range: float = 0.0
+    flight_speed: float = 0.0
     spell_delay: float = 0.0
     stun_duration: float = 0.0    # zap/lightning: brief stun that resets wind-ups
+    #   spell_damage       of every single hit: a wave of Arrows, a second of
+    #                      Poison (spell_effects.PERSISTENT_TICKS).
+    #   building_multiplier  Earthquake: its damage to buildings, as
+    #                      tower_multiplier is to towers.
+    #   ground_only        Earthquake: does nothing to flyers.
+    building_multiplier: float = 1.0
+    ground_only: bool = False
     # Hero / evolution metadata
     is_hero: bool = False
     is_evolution: bool = False
@@ -305,6 +325,8 @@ def read_cards(base_path: Path = CONFIG_DIR / "cards.yaml") -> dict[str, CardSta
             unit = getattr(card, field)
             if unit and (unit not in cards or not cards[unit].hp):
                 raise ValueError(f"{card.name}: {field} is {unit!r}, which is not a unit")
+        if card.death_spell and card.death_spell not in cards:
+            raise ValueError(f"{card.name}: there is no death_spell {card.death_spell!r}")
 
     return cards
 

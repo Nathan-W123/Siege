@@ -10,6 +10,7 @@ from src.simulator.constants import CardType, Side, TargetType
 
 UNIT_RADIUS = 0.5
 TOWER_RADIUS = 1.0
+ROLL_DEPTH = 0.6    # half of what The Log covers from front to back
 
 
 @dataclass
@@ -35,14 +36,14 @@ class Unit:
     radius: float = UNIT_RADIUS
     ability_charge: float = 0.0   # 0–1 progress toward next hero ability
     damage_multiplier: float = 1.0
-    buff_until: float = 0.0       # sim time when damage/speed buff expires
+    buff_until: float = 0.0       # sim time when the damage buff expires
     shield_hp: float = 0.0        # health in front of its own: the card's shield, or an ability's
     shield_until: float = 0.0     # sim time when shield expires
-    speed_multiplier: float = 1.0
     frozen_until: float = 0.0     # sim time when a freeze/stun effect expires
     slow_walk: float = 0.0        # share of its walking speed that a slow takes
     slow_hits: float = 0.0        # the same for how fast it hits
     slowed_until: float = 0.0     # sim time when the slow ends
+    raged_until: float = 0.0      # sim time when a Rage lets go of it
     deployed_at: float = 0.0      # sim time this unit was spawned
     # Charge/ramp state (#36). Both are "wind-ups" that a stun resets, which
     # is the mechanic behind zapping a Sparky or an Inferno Tower.
@@ -99,10 +100,11 @@ class Tower:
     cooldown: float = 0.0
     target_id: int | None = None
     activated: bool = False       # king starts False until triggered; always set explicitly at construction
-    frozen_until: float = 0.0     # stuns, freezes and slows work on towers as on units
+    frozen_until: float = 0.0     # stuns, freezes, slows and Rage work on towers as on units
     slow_walk: float = 0.0
     slow_hits: float = 0.0
     slowed_until: float = 0.0
+    raged_until: float = 0.0
     radius: float = TOWER_RADIUS
     flying: ClassVar[bool] = False
 
@@ -135,14 +137,27 @@ class PendingSpell:
     card_name: str
     ticks_left: int = 0           # remaining applications (0 = one-shot spell)
     zone_until: float = 0.0       # rage: sim time the buff zone ends (0 = unset)
-    roll_range: float = 0.0       # tiles it rolls forward (0 = hits a circle)
+    roll_range: float = 0.0       # tiles it still rolls forward (0 = hits a circle)
+    building_multiplier: float = 1.0
+    ground_only: bool = False
+    struck: tuple[int, ...] = ()  # ids of those that it will not hit again
 
-    def hits(self, body: "Unit | Tower") -> bool:
-        """Whether `body` stands in what the spell covers."""
+    def damage_to(self, body: "Unit | Tower") -> float:
+        """What one hit of it does to `body`."""
+        if isinstance(body, Tower):
+            return self.damage * self.tower_multiplier
+        return self.damage * self.building_multiplier if body.is_building else self.damage
+
+    def hits(self, body: "Unit | Tower", stretch: float | None = None) -> bool:
+        """Whether `body` stands in what the spell covers. For one that rolls that is
+        all the way before it, or only the next `stretch` tiles."""
         reach = self.radius + body.radius
         dx, dy = body.x - self.x, body.y - self.y
+        if self.ground_only and body.flying:
+            return False
         if self.roll_range <= 0:
             return math.hypot(dx, dy) <= reach
         ahead = dy if self.side == Side.BOTTOM else -dy
-        return (not body.flying and abs(dx) <= reach
-                and -body.radius <= ahead <= self.roll_range + body.radius)
+        depth = ROLL_DEPTH + body.radius
+        way = self.roll_range if stretch is None else stretch
+        return not body.flying and abs(dx) <= reach and -depth <= ahead <= way + depth

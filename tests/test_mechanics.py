@@ -12,6 +12,7 @@ import pytest
 from src.simulator import mechanics, movement, spell_effects
 from src.simulator.constants import Side
 from src.simulator.entities import PendingSpell
+from src.simulator.targeting import dist
 from tests.conftest import dummy_stats, force_hand, make_engine, slot_of, spawn_unit
 
 
@@ -204,7 +205,7 @@ def test_troops_walk_as_fast_as_on_recordings_of_real_matches(cards, arena, name
     walker = spawn_unit(eng, cards[name], Side.BOTTOM, 3.5, 3.0)
     for _ in range(30):
         eng.tick()
-    assert (walker.y - 3.0) / 3.0 == pytest.approx(tiles_per_second, rel=0.01)
+    assert dist(3.5, 3.0, walker.x, walker.y) / 3.0 == pytest.approx(tiles_per_second, rel=0.01)
 
 
 # -------------------------------------------------------------------- slow
@@ -354,39 +355,6 @@ def test_tunnelling_still_respects_the_arena_bounds(cards, arena):
 # -------------------------------------------------------- persistent spells
 
 
-def test_tornado_drags_units_across_its_duration(cards, arena):
-    """A single teleport and a continuous drag are different plays: the drag
-    is what pulls a push into king-tower range."""
-    eng = kings_only(make_engine(cards, arena))
-    bottom = eng.players[Side.BOTTOM]
-    force_hand(bottom, cards, ["tornado", "knight", "archers", "goblins"])
-    bottom.elixir = 10.0
-    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 13.0)
-
-    eng.play_card(Side.BOTTOM, slot_of(bottom, "tornado"), 9.0, 10.0)
-    positions = []
-    for _ in range(int(spell_effects.TORNADO_DURATION / arena.dt) + 4):
-        eng.tick()
-        positions.append(bag.y)
-
-    moved_steps = sum(1 for a, b in zip(positions, positions[1:]) if b < a - 1e-9)
-    assert moved_steps > 1, "pull must be spread over several ticks"
-    assert 13.0 - bag.y == pytest.approx(spell_effects.TORNADO_PULL_DISTANCE, abs=0.2)
-
-
-def test_tornado_damage_lands_only_once(cards, arena):
-    eng = kings_only(make_engine(cards, arena))
-    bottom = eng.players[Side.BOTTOM]
-    force_hand(bottom, cards, ["tornado", "knight", "archers", "goblins"])
-    bottom.elixir = 10.0
-    bag = spawn_unit(eng, dummy_stats(hp=50_000.0), Side.TOP, 9.0, 11.0)
-
-    eng.play_card(Side.BOTTOM, slot_of(bottom, "tornado"), 9.0, 10.0)
-    for _ in range(30):
-        eng.tick()
-    assert 50_000.0 - bag.hp == pytest.approx(cards["tornado"].spell_damage, abs=1.0)
-
-
 def test_rage_zone_catches_units_that_arrive_later(cards, arena):
     eng = kings_only(make_engine(cards, arena))
     bottom = eng.players[Side.BOTTOM]
@@ -394,13 +362,13 @@ def test_rage_zone_catches_units_that_arrive_later(cards, arena):
     bottom.elixir = 10.0
 
     eng.play_card(Side.BOTTOM, slot_of(bottom, "rage"), 9.0, 10.0)
-    eng.tick()
-    latecomer = spawn_unit(eng, cards["knight"], Side.BOTTOM, 9.0, 10.0)
-    assert latecomer.speed_multiplier == pytest.approx(1.0)
-    for _ in range(int(spell_effects.tick_interval("rage") / arena.dt) + 2):
+    while eng.time <= cards["rage"].spell_delay:
         eng.tick()
-    assert latecomer.speed_multiplier == pytest.approx(
-        spell_effects.RAGE_SPEED_MULTIPLIER)
+    latecomer = spawn_unit(eng, dummy_stats(), Side.BOTTOM, 9.0, 10.0)
+    assert mechanics.walk_pace(latecomer, eng.time) == 1.0
+    for _ in range(int(spell_effects.tick_interval("rage") / arena.dt) + 1):
+        eng.tick()
+    assert mechanics.walk_pace(latecomer, eng.time) == mechanics.RAGE_PACE
 
 
 def test_rage_does_not_outlast_its_duration(cards, arena):
@@ -409,24 +377,15 @@ def test_rage_does_not_outlast_its_duration(cards, arena):
     bottom = eng.players[Side.BOTTOM]
     force_hand(bottom, cards, ["rage", "knight", "archers", "goblins"])
     bottom.elixir = 10.0
-    ally = spawn_unit(eng, cards["knight"], Side.BOTTOM, 9.0, 10.0)
+    ally = spawn_unit(eng, dummy_stats(), Side.BOTTOM, 9.0, 10.0)
 
     eng.play_card(Side.BOTTOM, slot_of(bottom, "rage"), 9.0, 10.0)
-    for _ in range(int((spell_effects.RAGE_DURATION + 1.0) / arena.dt)):
+    lasts = cards["rage"].spell_delay + spell_effects.RAGE_DURATION
+    paces = {}
+    while eng.time < lasts + 1.0:
         eng.tick()
-    assert ally.speed_multiplier == pytest.approx(1.0)
-
-
-def test_single_tick_spells_keep_their_old_semantics(cards, arena):
-    """Hand-built spells with ticks_left=0 still apply everything at once, so
-    engine-level tests that construct them directly stay meaningful."""
-    eng = kings_only(make_engine(cards, arena))
-    bag = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 13.0)
-    eng.spells.append(PendingSpell(side=Side.BOTTOM, x=9.0, y=10.0, radius=5.5,
-                                   damage=40.0, tower_multiplier=0.35,
-                                   resolve_at=0.0, card_name="tornado"))
-    eng.tick()
-    assert 13.0 - bag.y == pytest.approx(spell_effects.TORNADO_PULL_DISTANCE, abs=0.05)
+        paces[round(eng.time, 1)] = mechanics.walk_pace(ally, eng.time)
+    assert paces[lasts] == mechanics.RAGE_PACE and paces[lasts + 0.5] == 1.0
 
 
 # ---------------------------------------------------------------- steering

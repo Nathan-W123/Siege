@@ -59,6 +59,7 @@ skeleton_king:
   ability_spawn: skeletons
   ability_spawn_count: 3
   load_time: 1.3
+  steady: true
 
 archer_queen:
   type: troop
@@ -102,6 +103,7 @@ mighty_miner:
   ability_radius: 3.0
   ramp_stages: [[2.25, 5.0], [4.5, 10.0]]   # 40, 200, 400
   load_time: 0.7
+  steady: true
 
 monk:
   type: troop

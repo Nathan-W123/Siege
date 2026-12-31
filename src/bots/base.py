@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from src.simulator import spell_effects
 from src.simulator.cards import CardStats
 from src.simulator.constants import CardType, Side
 from src.simulator.engine import BattleEngine
@@ -77,19 +78,18 @@ def spell_value(engine: BattleEngine, side: Side, card: CardStats, x: float, y: 
         return 0.0
     score = 0.0
     cast = engine.cast(side, card, x, y)
-    for u in enemy_units(engine, side):
-        if cast.hits(u):
-            if card.spell_damage >= u.hp:
-                score += u.elixir_value
-            elif card.spell_damage >= 0.5 * u.hp:
-                score += 0.5 * u.elixir_value
-    tower_chip = card.spell_damage * card.tower_multiplier
-    for t in engine.towers_of(side.other):
-        if cast.hits(t):
-            if tower_chip >= t.hp:
+    for b in spell_effects.victims(cast, enemy_units(engine, side)
+                                   + engine.towers_of(side.other)):
+        damage = spell_effects.damage_in_all(cast, b)
+        if isinstance(b, Tower):
+            if damage >= b.hp:
                 score += 10.0  # finisher
-            elif tower_chip >= 80.0:
+            elif damage >= 80.0:
                 score += 1.0
+        elif damage >= b.hp:
+            score += b.elixir_value
+        elif damage >= 0.5 * b.hp:
+            score += 0.5 * b.elixir_value
     return score
 
 

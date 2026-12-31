@@ -194,7 +194,7 @@ def test_goblin_barrel_drops_goblins_and_does_no_damage(quiet, cards, side, name
     victim = spawn_unit(quiet, dummy_stats(), side.other, 3.5, seen_from(side, 24.0))
     play(quiet, cards, side, name, 3.5, 24.0)
     came = arrivals(quiet, 5.0)
-    assert Counter(t for t, _ in came) == {1: count}
+    assert Counter(t for t, _ in came) == {3.4: count}, "22.2 tiles at 400 a minute"
     assert {(u.stats.name, u.side) for _, u in came} == {("goblins", side)}
     assert all(abs(u.x - 3.5) < 2 and abs(seen_from(side, u.y) - 24.0) < 2 for _, u in came)
     assert victim.hp == victim.stats.hp
@@ -205,7 +205,7 @@ def test_goblins_climb_out_of_their_barrel_before_they_hit(cards, arena):
     tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
     tower.activated = False
     play(engine, cards, Side.BOTTOM, "goblin_barrel", tower.x, tower.y)
-    run(engine, 2.0)
+    run(engine, 4.5)
     assert len(engine.units) == 3 and tower.hp == tower.stats.hp
     run(engine, 1.5)
     assert tower.hp < tower.stats.hp
@@ -236,9 +236,11 @@ def test_graveyard_takes_a_tower_that_shoots_at_something_else(cards, arena, bus
 @pytest.mark.parametrize("name", ["barbarian_barrel", "hero_barbarian_barrel"])
 def test_a_barbarian_gets_up_where_his_barrel_stops(quiet, cards, side, name):
     play(quiet, cards, side, name, 9.0, 8.0)
-    (_, barbarian), = arrivals(quiet, 5.0)
+    (when, barbarian), = arrivals(quiet, 5.0)
     assert barbarian.stats.name == "barbarians" and barbarian.side == side
-    assert (barbarian.x, seen_from(side, barbarian.y)) == (9.0, 8.0 + cards[name].roll_range)
+    assert (barbarian.x, seen_from(side, barbarian.y)) == pytest.approx(
+        (9.0, 8.0 + cards[name].roll_range))
+    assert when == pytest.approx(0.5 + 4.5 / (200 / 60), abs=0.06), "thrown, and then rolling"
 
 
 @BOTH_SIDES

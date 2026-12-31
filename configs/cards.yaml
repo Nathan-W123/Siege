@@ -69,6 +69,7 @@ goblins:
   count: 4
   splash_radius: 0.0
   load_time: 0.7
+  summon_radius: 0.7
 
 skeletons:
   type: troop
@@ -84,6 +85,7 @@ skeletons:
   count: 3
   splash_radius: 0.0
   load_time: 0.5
+  summon_radius: 0.7
 
 giant:
   type: troop
@@ -102,6 +104,7 @@ giant:
   count: 1
   splash_radius: 0.0
   load_time: 1
+  steady: true
 
 musketeer:
   type: troop
@@ -208,16 +211,19 @@ fireball:
   rarity: rare
   spell_damage: 325
   spell_radius: 2.5
-  spell_delay: 1.0
+  spell_delay: 0.0
   tower_multiplier: 0.3
+  flight_speed: 10.0
+  push_back: 1.0
 
 arrows:
   type: spell
   cost: 3
-  spell_damage: 48
+  spell_damage: 48   # each of three waves
   spell_radius: 4.0
-  spell_delay: 0.6
+  spell_delay: 0.0
   tower_multiplier: 0.3
+  flight_speed: 18.3333
 
 zap:
   type: spell
@@ -260,10 +266,12 @@ log:
   rarity: legendary
   spell_damage: 240
   spell_radius: 1.95            # half the width of its lane
-  spell_delay: 0.0
+  spell_delay: 0.5
   tower_multiplier: 0.2
   own_ground: true              # lands where a troop could, rolls on from there
   roll_range: 10.1
+  push_back: 0.7
+  push_all: true
 
 ice_spirit:
   type: troop
@@ -360,6 +368,7 @@ wall_breakers:
   splash_radius: 1.5
   one_shot: true
   load_time: 1
+  summon_radius: 0.75
 
 royal_hogs:
   type: troop
@@ -379,6 +388,8 @@ royal_hogs:
   splash_radius: 0.0
   load_time: 0.8
   jumps_river: true
+  summon_radius: 0.001
+  summon_width: 3.5
 
 royal_giant:
   type: troop
@@ -396,6 +407,7 @@ royal_giant:
   count: 1
   splash_radius: 0.0
   load_time: 0.8
+  steady: true
 
 graveyard:
   type: spell
@@ -413,19 +425,25 @@ poison:
   type: spell
   cost: 4
   rarity: epic
-  spell_damage: 40
+  spell_damage: 57   # a second, for eight seconds
   spell_radius: 3.5
   spell_delay: 0.0
-  tower_multiplier: 0.35
+  tower_multiplier: 0.3
+  slow_walk: 0.15
+  hit_slow: 1.0
 
 earthquake:
   type: spell
   cost: 3
   rarity: rare
-  spell_damage: 120
+  spell_damage: 39   # a second, for three seconds
   spell_radius: 3.5
   spell_delay: 0.0
-  tower_multiplier: 0.35
+  tower_multiplier: 0.65
+  building_multiplier: 3.5
+  ground_only: true
+  slow_walk: 0.5
+  hit_slow: 1.0
 
 rocket:
   type: spell
@@ -433,25 +451,27 @@ rocket:
   rarity: rare
   spell_damage: 700
   spell_radius: 2.0
-  spell_delay: 1.0
+  spell_delay: 0.0
   tower_multiplier: 0.25
+  flight_speed: 5.8333
+  push_back: 1.8
 
 tornado:
   type: spell
   cost: 3
   rarity: epic
-  spell_damage: 40
+  spell_damage: 53   # each half second of one
   spell_radius: 5.5
   spell_delay: 0.0
-  tower_multiplier: 0.35
+  tower_multiplier: 0.17
 
 lightning:
   type: spell
   cost: 6
   rarity: epic
-  spell_damage: 660
+  spell_damage: 660   # each of three strikes
   spell_radius: 3.5
-  spell_delay: 0.0
+  spell_delay: 0.46
   tower_multiplier: 0.3
   stun_duration: 0.5
 
@@ -459,10 +479,10 @@ freeze:
   type: spell
   cost: 4
   rarity: epic
-  spell_damage: 1
+  spell_damage: 72
   spell_radius: 3.0
   spell_delay: 0.0
-  tower_multiplier: 0.35
+  tower_multiplier: 0.3
 
 barbarians:
   type: troop
@@ -478,6 +498,7 @@ barbarians:
   count: 5
   splash_radius: 0.0
   load_time: 0.9
+  summon_radius: 0.7
 
 bomber:
   type: troop
@@ -591,6 +612,8 @@ bowler:
   lane: 7.5
   lane_start: 1.0
   load_time: 2
+  push_back: 1.0
+  steady: true
 
 lumberjack:
   type: troop
@@ -607,6 +630,7 @@ lumberjack:
   count: 1
   splash_radius: 0.0
   load_time: 0.4
+  death_spell: rage
 
 bandit:
   type: troop
@@ -643,6 +667,7 @@ pekka:
   count: 1
   splash_radius: 0.0
   load_time: 1.3
+  steady: true
 
 night_witch:
   type: troop
@@ -697,6 +722,7 @@ bats:
   count: 5
   splash_radius: 0.0
   load_time: 0.7
+  summon_radius: 0.75
 
 skeleton_army:
   type: troop
@@ -797,6 +823,7 @@ zappies:
   splash_radius: 0.0
   hit_stun: 0.5
   load_time: 1
+  summon_radius: 1.0
 
 firecracker:
   type: troop
@@ -849,6 +876,7 @@ goblin_gang:
   second_unit: spear_goblins
   second_count: 3
   load_time: 0.7
+  summon_radius: 1.0
 
 prince:
   type: troop
@@ -869,6 +897,7 @@ prince:
   charge_speed_multiplier: 1.8
   load_time: 0.9
   jumps_river: true
+  steady: true
 
 witch:
   type: troop
@@ -909,6 +938,7 @@ lava_hound:
   death_spawn_count: 6
   spawn_radius: 2.5
   load_time: 0.3
+  steady: true
 
 minion_horde:
   type: troop
@@ -924,6 +954,7 @@ minion_horde:
   count: 6
   splash_radius: 0.0
   load_time: 0.5
+  summon_radius: 0.6
 
 dark_prince:
   type: troop
@@ -945,6 +976,7 @@ dark_prince:
   load_time: 0.9
   jumps_river: true
   shield: 150
+  steady: true
 
 golem:
   type: troop
@@ -969,6 +1001,7 @@ golem:
   deploy_time: 3.0
   spawn_radius: 1.5
   load_time: 1.5
+  steady: true
 
 tombstone:
   type: building
@@ -1164,6 +1197,11 @@ giant_snowball:
   spell_radius: 2.5
   spell_delay: 0.0
   tower_multiplier: 0.3
+  flight_speed: 13.3333
+  slow_walk: 0.35
+  slow_hits: 0.35
+  hit_slow: 2.5
+  push_back: 1.8
 
 goblin_barrel:
   type: spell
@@ -1171,11 +1209,12 @@ goblin_barrel:
   rarity: epic
   spell_damage: 0
   spell_radius: 1.5
-  spell_delay: 1.0
+  spell_delay: 0.0
   tower_multiplier: 0.35
   spawn: goblins
   spawn_count: 3
   spawn_ready: 1.1
+  flight_speed: 6.6667
 
 goblin_cage:
   type: building
@@ -1237,6 +1276,7 @@ goblin_giant:
   spawn_radius: 0.5
   spawn_ready: 0.7
   load_time: 0.7
+  steady: true
 
 inferno_dragon:
   type: troop
@@ -1273,6 +1313,7 @@ mega_knight:
   land_radius: 2.2
   land_delay: 0.3
   load_time: 1.2
+  steady: true
 
 royal_ghost:
   type: troop
@@ -1308,6 +1349,8 @@ royal_recruits:
   splash_radius: 0.0
   load_time: 0.8
   shield: 94
+  summon_radius: 0.5
+  summon_width: 14.0
 
 skeleton_barrel:
   type: troop
@@ -1379,6 +1422,7 @@ elite_barbarians:
   count: 2
   splash_radius: 0.0
   load_time: 0.9
+  summon_radius: 0.7
 
 guards:
   type: troop
@@ -1396,6 +1440,7 @@ guards:
   splash_radius: 0.0
   load_time: 0.6
   shield: 150
+  summon_radius: 0.8
 
 rascals:
   type: troop
@@ -1475,6 +1520,7 @@ skeleton_dragons:
   count: 2
   splash_radius: 0.8
   load_time: 1.5
+  summon_radius: 1.5
 
 flying_machine:
   type: troop
@@ -1507,6 +1553,7 @@ three_musketeers:
   count: 3
   splash_radius: 0.0
   load_time: 0.2
+  summon_radius: 0.8
 
 suspicious_bush:
   type: troop
@@ -1594,6 +1641,7 @@ giant_skeleton:
   death_damage_radius: 3
   load_time: 1.1
   death_delay: 3
+  steady: true
 
 cannon_cart:
   type: troop
@@ -1610,6 +1658,7 @@ cannon_cart:
   count: 1
   splash_radius: 0.0
   load_time: 0.4
+  steady: true
 
 electro_giant:
   type: troop
@@ -1626,6 +1675,7 @@ electro_giant:
   count: 1
   splash_radius: 0.0
   load_time: 0.6
+  steady: true
 
 elixir_golem:
   type: troop
@@ -1646,6 +1696,7 @@ elixir_golem:
   spawn_radius: 0.75
   death_elixir: -1.0
   load_time: 0.3
+  steady: true
 
 bomb_tower:
   type: building
@@ -1665,17 +1716,17 @@ rage:
   type: spell
   cost: 2
   rarity: epic
-  spell_damage: 1
-  spell_radius: 5.0
-  spell_delay: 0.0
-  tower_multiplier: 0.35
+  spell_damage: 120   # once, when the bottle breaks
+  spell_radius: 3.0
+  spell_delay: 0.5
+  tower_multiplier: 0.3
 
 clone:
   type: spell
   cost: 3
   rarity: epic
   spell_damage: 1
-  spell_radius: 3.5
+  spell_radius: 3.0
   spell_delay: 0.0
   tower_multiplier: 0.35
 
@@ -1723,6 +1774,7 @@ sparky:
   recoil: 0.75
   load_time: 3
   loads_first: true
+  steady: true
 
 mother_witch:
   type: troop

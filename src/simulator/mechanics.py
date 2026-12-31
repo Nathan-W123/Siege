@@ -38,15 +38,20 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from src.simulator import combat
+from src.simulator import combat, movement
 from src.simulator.constants import TIME_EPS, Side
-from src.simulator.entities import Blow, Hook, PendingSpell, Tower, Unit
+from src.simulator.entities import UNIT_RADIUS, Blow, Hook, PendingSpell, Tower, Unit
 from src.simulator.targeting import dist, edge_dist, unit_keeps_lock
 
 if TYPE_CHECKING:
     from src.simulator.cards import CardStats, TowerStats
     from src.simulator.engine import BattleEngine
 
+# Seconds that a push of one tile takes. It gets slower all the time, so that four
+# times the way takes only twice as long.
+PUSH_TIME = 0.45
+# In a Rage everything goes at 135%: walking, hitting and calling others.
+RAGE_PACE = 1.35
 # How far in front of a building's middle its units come out: a building is
 # three tiles deep, and a unit half a tile in radius.
 DOOR = 1.5
@@ -180,6 +185,9 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
     if stats.hit_slow > 0:
         for body in hit:
             slow(body, now, stats.hit_slow, stats.slow_walk, stats.slow_hits)
+    if stats.push_back > 0:
+        for body in hit:
+            push_back(engine, body, unit.x, unit.y, stats.push_back, stats.push_all)
     if stats.lane_return > 0:
         way = combat.way_to(unit, target)
         unit.rooted_until = now + stats.lane_return
@@ -190,15 +198,8 @@ def on_hit(unit: "Unit", target: Unit | Tower, hit: list[Unit | Tower],
             damage=stats.damage * unit.damage_multiplier))
     if stats.recoil > 0:
         way = combat.way_to(unit, target)
-        _put(unit, unit.x - way[0] * stats.recoil, unit.y - way[1] * stats.recoil, engine)
-
-
-def _put(unit: "Unit", x: float, y: float, engine: "BattleEngine") -> None:
-    """Move `unit` to (x, y), or to where it can stand there."""
-    unit.x = min(max(x, 0.0), engine.arena.width - 0.01)
-    unit.y = min(max(y, 0.0), engine.arena.height - 0.01)
-    if not unit.flying:
-        unit.y = engine._ashore(unit.x, unit.y)
+        movement.put(unit, unit.x - way[0] * stats.recoil, unit.y - way[1] * stats.recoil,
+                     engine.arena)
 
 
 def on_attack(unit: "Unit") -> None:
@@ -232,7 +233,7 @@ def _tick_rider(unit: "Unit", engine: "BattleEngine", dt: float, events: list[di
     unit.rider_cooldown = max(0.0, unit.rider_cooldown - dt * hit_pace(unit, now))
     if unit.rider_cooldown > TIME_EPS:
         return
-    near = [(walk_pace(e, now) <= 1.0 - stats.slow_walk, d, e.id, e)
+    near = [(is_slowed(e, now, stats.slow_walk), d, e.id, e)
             for e in engine.units if e.side != unit.side and e.hp > 0 and not e.is_building
             and (d := edge_dist(unit, e)) <= stats.rider_range]
     if not near:
@@ -271,8 +272,8 @@ def _tick_hook(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngine"
     if _haul_in(unit, body, now, dt):
         slow(body, now, stats.hook_slow, stats.slow_walk, stats.slow_hits)
         for mover in (unit, body):
-            if isinstance(mover, Unit) and not mover.is_building:
-                _put(mover, mover.x, mover.y, engine)
+            if isinstance(mover, Unit) and not (mover.is_building or mover.flying):
+                mover.y = engine._ashore(mover.x, mover.y)
         unit.hook, unit.cooldown = None, stats.hit_speed
     return True
 
@@ -356,7 +357,31 @@ def stun(body: Unit | Tower, until: float) -> None:
     on_stun(body)
 
 
-# -------------------------------------------------------------------- slow
+# ---------------------------------------------------------------- push-back
+
+
+def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
+              tiles: float, push_all: bool = False) -> None:
+    """Throw a troop `tiles` back, away from (x, y).
+
+    Buildings stay where they are, and so do the `steady` troops unless it is
+    `push_all`. In the game it slides there, and can neither walk nor hit until it
+    has come to rest. Here it is there at once and stands still for that time. It
+    then goes on with its hit where it was, but a charge is lost.
+    """
+    if (not isinstance(body, Unit) or body.is_building or body.hp <= 0
+            or (body.stats.steady and not push_all)):
+        return
+    dx, dy = body.x - x, body.y - y
+    d = math.hypot(dx, dy)
+    if d < 1e-6:                        # right on top of it: back to where it came from
+        dx, dy, d = 0.0, -_ahead(body.side), 1.0
+    movement.put(body, body.x + dx / d * tiles, body.y + dy / d * tiles, engine.arena)
+    break_charge(body)
+    body.frozen_until = max(body.frozen_until, engine.time + PUSH_TIME * math.sqrt(tiles))
+
+
+# ----------------------------------------------------------- slow and Rage
 
 
 def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: float) -> None:
@@ -372,12 +397,21 @@ def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: floa
     body.slowed_until = now + seconds
 
 
+def is_slowed(body: Unit | Tower, now: float, walk: float = 0.0) -> bool:
+    """Whether a slow holds it back that takes at least this share of its walking."""
+    return now < body.slowed_until - TIME_EPS and body.slow_walk >= walk
+
+
 def walk_pace(unit: Unit, now: float) -> float:
-    return 1.0 - unit.slow_walk if now < unit.slowed_until - TIME_EPS else 1.0
+    """How fast it walks beside its usual speed. A Rage quickens what a slow leaves."""
+    pace = 1.0 - unit.slow_walk if is_slowed(unit, now) else 1.0
+    return pace * RAGE_PACE if now < unit.raged_until - TIME_EPS else pace
 
 
 def hit_pace(body: Unit | Tower, now: float) -> float:
-    return 1.0 - body.slow_hits if now < body.slowed_until - TIME_EPS else 1.0
+    """The same for its hits, and for the units that it lets out."""
+    pace = 1.0 - body.slow_hits if is_slowed(body, now) else 1.0
+    return pace * RAGE_PACE if now < body.raged_until - TIME_EPS else pace
 
 
 # ------------------------------------------------------ bringing other units
@@ -388,17 +422,51 @@ def _ahead(side: Side) -> float:
     return 1.0 if side == Side.BOTTOM else -1.0
 
 
-def _around(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
-    """`count` places on a circle: the first one ahead, but a pair left and right."""
-    turn = math.pi / 2 if count == 2 else 0.0
+def _around(count: int, radius: float, side: Side,
+            turn: float = 0.0) -> list[tuple[float, float]]:
+    """`count` places on a circle: the first one ahead, or `turn` from there, but a
+    pair left and right."""
+    turn = math.pi / 2 if count == 2 else turn
     angles = [turn + 2 * math.pi * k / count for k in range(count)]
     return [(radius * math.sin(a), _ahead(side) * radius * math.cos(a)) for a in angles]
+
+
+def ring(count: int, radius: float, side: Side) -> list[tuple[float, float]]:
+    """Room for `count` units of this `radius`: up to seven stand around the middle,
+    the seventh in it. More of them fill the ring, and a few of those share a spot
+    until they walk."""
+    if count == 1:
+        return [(0.0, 0.0)]
+    if count > 2:
+        radius *= 0.577 / math.sin(math.radians(90 // count))
+    if count == 7:
+        return [(0.0, 0.0), *_around(6, radius, side)]
+    places = _around(count, radius, side, math.pi / 4 if count == 4 else 0.0)
+    if count < 7:
+        return places
+    return [(dx * (3 * k % 7) / 6, dy * (3 * k % 7) / 6) for k, (dx, dy) in enumerate(places)]
+
+
+def formation(card: CardStats, count: int, side: Side) -> list[tuple[float, float]]:
+    """Where `count` units of `card` stand around the point where it is played: in a
+    line across the board if it has a `summon_width`, otherwise in a ring."""
+    radius = card.summon_radius or UNIT_RADIUS
+    if card.summon_width > 0 and count > 1:
+        step = card.summon_width / (count - 1)
+        return [(k * step - card.summon_width / 2, _ahead(side) * radius * (k % 2 - 0.5))
+                for k in range(count)]
+    if card.second_unit:                # Goblin Gang: these are the front of the ring
+        radius *= 0.577 / math.sin(math.radians(90 // count))
+        both = _around(2 * count, radius, side)
+        return both[-(count // 2):] + both[:count - count // 2]
+    return ring(count, radius, side)
 
 
 def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[dict]) -> None:
     """Let out the next wave of a standing card when it is due.
 
-    Called only while the card can act, so a freeze delays the wave. A whole
+    Called only while the card can act, so a freeze delays the wave, as a slow
+    does and a Rage hastens it. A whole
     wave comes out at once; the half seconds between its units are part of
     `spawn_interval`.
     """
@@ -406,7 +474,7 @@ def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[d
     if stats.spawn_interval <= 0:
         return
     unit.next_wave = (stats.spawn_first if unit.next_wave is None
-                      else unit.next_wave - dt)
+                      else unit.next_wave - dt * hit_pace(unit, engine.time))
     if unit.next_wave > TIME_EPS:
         return
     unit.next_wave += stats.spawn_interval
@@ -443,6 +511,7 @@ def comes_up(spell: PendingSpell, engine: "BattleEngine", events: list[dict]) ->
     if card is None or not card.dig_speed:
         return False
     for u in engine.spawn_units(card, spell.side, spell.x, spell.y):
+        land(u, engine)
         events.append({"type": "spawn", "side": u.side, "card": card.name, "unit_id": u.id})
     return True
 
@@ -491,8 +560,8 @@ def wears_out(building: "Unit", now: float, dt: float) -> bool:
 
 
 def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> None:
-    """Death spawns, death damage and death elixir, also for a building whose
-    time is up.
+    """Death spawns, death damage, a last spell and death elixir, also for a building
+    whose time is up.
 
     Death damage hits *enemies of the dying unit* — a Balloon's payload and a
     Giant Skeleton's bomb are offensive, so they must not clip the owner's own
@@ -510,6 +579,10 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
         events.append({"type": "death_spawn", "side": unit.side,
                        "card": stats.name, "spawned": stats.death_spawn})
 
+    if stats.death_spell:
+        engine.spells.append(engine.cast(unit.side, engine.cards[stats.death_spell],
+                                         unit.x, unit.y))
+
     if stats.death_damage > 0 and stats.death_damage_radius > 0:
         blast = PendingSpell(
             side=unit.side, x=unit.x, y=unit.y, radius=stats.death_damage_radius,
@@ -518,8 +591,8 @@ def on_unit_death(unit: "Unit", engine: "BattleEngine", events: list[dict]) -> N
         if stats.death_delay > 0:
             engine.spells.append(blast)
         else:
-            combat.resolve_spell(blast, engine.units_of(unit.side.other),
-                                 engine.towers_of(unit.side.other), events)
+            enemies = engine.units_of(unit.side.other) + engine.towers_of(unit.side.other)
+            combat.resolve_spell(blast, [b for b in enemies if blast.hits(b)], events)
         events.append({"type": "death_damage", "side": unit.side,
                        "card": stats.name, "amount": stats.death_damage})
 

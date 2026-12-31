@@ -143,7 +143,8 @@ def test_a_bandit_dashes_to_what_is_3_5_to_6_tiles_away(cards, arena, gap, dashe
     damage_unit(bandit, 10.0, [])
     assert (bandit.hp == bandit.stats.hp) == dashes
     assert (seconds_to_a_hit(eng, victim) < 1.0) == dashes
-    assert victim.stats.hp - victim.hp == (320.0 if dashes else bandit.stats.damage)
+    assert victim.stats.hp - victim.hp == (
+        bandit.stats.dash_damage if dashes else bandit.stats.damage)
     bandit.hp = bandit.stats.hp
     damage_unit(bandit, 10.0, [])
     assert bandit.hp == bandit.stats.hp - 10.0, "only during the dash"
@@ -172,7 +173,8 @@ def test_a_dash_ends_with_its_target(cards, arena):
     eng.tick()
     assert not bandit.dashing
     step = dist(*before, bandit.x, bandit.y)
-    assert step == pytest.approx(bandit.stats.speed * arena.dt), "at her own pace"
+    pace = bandit.stats.speed * arena.walking_speed
+    assert step == pytest.approx(pace * arena.dt), "at her own pace"
 
 
 # ----------------------------------------------------------------- digging
@@ -213,13 +215,13 @@ def test_a_building_loses_its_health_evenly_over_its_lifetime(cards, arena, name
 
 def test_a_damaged_building_is_gone_before_its_time(cards, arena):
     eng = kings_only(make_engine(cards, arena))
-    tombstone, = eng.spawn_units(cards["tombstone"], Side.BOTTOM, 9.0, 8.0)
-    tombstone.hp /= 2
+    cage, = eng.spawn_units(cards["goblin_cage"], Side.BOTTOM, 9.0, 8.0)
+    cage.hp /= 2
     events = []
-    while tombstone in eng.units:
+    while cage in eng.units:
         assert eng.time < 20.0
         events += eng.tick()
-    assert eng.time == pytest.approx(cards["tombstone"].lifetime / 2, abs=0.2)
+    assert eng.time == pytest.approx(cards["goblin_cage"].lifetime / 2, abs=0.2)
     assert [e["type"] for e in events if e["type"] in ("death", "death_spawn")] == ["death_spawn"]
 
 
@@ -242,8 +244,8 @@ def test_a_shield_takes_the_whole_hit_that_breaks_it(cards, arena, name):
 # -------------------------------------------------------------------- bombs
 
 
-@pytest.mark.parametrize("name,damage", [("balloon", 150.0), ("giant_skeleton", 334.0)])
-def test_a_bomb_lies_there_for_three_seconds(cards, arena, name, damage):
+@pytest.mark.parametrize("name", ["balloon", "giant_skeleton"])
+def test_a_bomb_lies_there_for_three_seconds(cards, arena, name):
     """Long enough to walk away from it, or into it."""
     eng = kings_only(make_engine(cards, arena))
     dropped_by = spawn_unit(eng, cards[name], Side.TOP, 9.0, 9.0)
@@ -257,7 +259,8 @@ def test_a_bomb_lies_there_for_three_seconds(cards, arena, name, damage):
         assert eng.time < 5.0
         eng.tick()
     assert eng.time - died_at == pytest.approx(3.0 + arena.dt)
-    assert [1_000_000.0 - u.hp for u in (leaves, comes, beside)] == [0.0, damage, 0.0]
+    assert [1_000_000.0 - u.hp for u in (leaves, comes, beside)] == [
+        0.0, cards[name].death_damage, 0.0]
 
 
 def test_a_stunned_beam_has_to_load_again(cards, arena):

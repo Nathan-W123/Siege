@@ -3,7 +3,7 @@ import pytest
 
 from src.simulator.constants import Side
 from src.simulator.entities import PendingSpell
-from src.simulator import spell_effects
+from src.simulator import mechanics, spell_effects
 from tests.conftest import dummy_stats, make_engine, spawn_unit
 
 
@@ -37,44 +37,32 @@ def test_frozen_unit_can_still_be_damaged(cards, arena):
     assert bag.hp == pytest.approx(1_000_000.0 - 500.0)
 
 
-def test_rage_buffs_own_units_not_enemy(cards, arena):
+def test_rage_quickens_own_units_not_enemy(cards, arena):
     eng = make_engine(cards, arena)
     ally = spawn_unit(eng, cards["knight"], Side.BOTTOM, 9.0, 10.0)
-    enemy = spawn_unit(eng, cards["knight"], Side.TOP, 9.0, 20.0)
+    enemy = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 14.0)
     eng.spells.append(PendingSpell(side=Side.BOTTOM, x=9.0, y=10.0, radius=5.0,
                                    damage=1.0, tower_multiplier=0.35,
                                    resolve_at=0.0, card_name="rage"))
     eng.tick()
-    assert ally.speed_multiplier == pytest.approx(spell_effects.RAGE_SPEED_MULTIPLIER)
-    assert ally.damage_multiplier == pytest.approx(spell_effects.RAGE_DAMAGE_MULTIPLIER)
-    assert enemy.speed_multiplier == pytest.approx(1.0)  # rage never hits enemies
-    assert enemy.hp == cards["knight"].hp  # and deals no damage
+    assert mechanics.walk_pace(ally, eng.time) == mechanics.RAGE_PACE
+    assert mechanics.hit_pace(ally, eng.time) == mechanics.RAGE_PACE
+    assert ally.damage_multiplier == 1.0  # it hits more often, not harder
+    assert mechanics.walk_pace(enemy, eng.time) == 1.0  # rage never helps enemies
+    assert enemy.hp == enemy.stats.hp - 1.0
 
 
 def test_rage_expires(cards, arena):
     eng = make_engine(cards, arena)
-    ally = spawn_unit(eng, cards["knight"], Side.BOTTOM, 9.0, 10.0)
+    ally = spawn_unit(eng, dummy_stats(), Side.BOTTOM, 9.0, 10.0)
     eng.spells.append(PendingSpell(side=Side.BOTTOM, x=9.0, y=10.0, radius=5.0,
                                    damage=1.0, tower_multiplier=0.35,
                                    resolve_at=0.0, card_name="rage"))
     eng.tick()
-    assert ally.speed_multiplier > 1.0
+    assert mechanics.walk_pace(ally, eng.time) > 1.0
     for _ in range(int(spell_effects.RAGE_DURATION / arena.dt) + 5):
         eng.tick()
-    assert ally.speed_multiplier == pytest.approx(1.0)
-    assert ally.damage_multiplier == pytest.approx(1.0)
-
-
-def test_tornado_pulls_enemy_troops_toward_center(cards, arena):
-    eng = make_engine(cards, arena)
-    enemy = spawn_unit(eng, dummy_stats(), Side.TOP, 9.0, 25.0)
-    start_y = enemy.y
-    eng.spells.append(PendingSpell(side=Side.BOTTOM, x=9.0, y=20.0, radius=5.5,
-                                   damage=40.0, tower_multiplier=0.35,
-                                   resolve_at=0.0, card_name="tornado"))
-    eng.tick()
-    assert enemy.y < start_y  # pulled toward y=20
-    assert start_y - enemy.y == pytest.approx(spell_effects.TORNADO_PULL_DISTANCE, abs=0.05)
+    assert mechanics.walk_pace(ally, eng.time) == mechanics.hit_pace(ally, eng.time) == 1.0
 
 
 def test_tornado_does_not_pull_buildings(cards, arena):

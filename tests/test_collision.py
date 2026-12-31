@@ -177,9 +177,8 @@ def test_unit_can_still_close_the_final_distance_onto_its_own_target(cards, aren
 @pytest.mark.parametrize("name", ["goblins", "barbarians", "royal_hogs", "royal_recruits",
                                   "skeleton_army"])
 def test_every_unit_of_a_swarm_gets_going(cards, arena, name):
-    """A swarm of four or more is dropped within half a tile, so its units
-    overlap. They used to reject each other's every step and stood there for
-    the rest of the match."""
+    """A few of a Skeleton Army are dropped on one spot. Units that overlap used to
+    reject each other's every step and stood there for the rest of the match."""
     eng = make_engine(cards, arena)
     swarm = eng.spawn_units(cards[name], Side.BOTTOM, 3.5, 8.0)
     start = {u.id: (u.x, u.y) for u in swarm}
