@@ -178,7 +178,8 @@ def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
     Buildings stay where they are, and so do the `steady` troops unless it is
     `push_all`. In the game it slides there, and can neither walk nor hit until it
     has come to rest. Here it is there at once and stands still for that time. It
-    then goes on with its hit where it was, but a charge is lost.
+    then goes on with its hit where it was, but a charge and an inferno's ramp are
+    lost.
     """
     if (not isinstance(body, Unit) or body.is_building or body.hp <= 0
             or (body.stats.steady and not push_all)):
@@ -189,6 +190,7 @@ def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
         dx, dy, d = 0.0, -_ahead(body.side), 1.0
     movement.put(body, body.x + dx / d * tiles, body.y + dy / d * tiles, engine.arena)
     break_charge(body)
+    break_ramp(body)
     body.frozen_until = max(body.frozen_until, engine.time + PUSH_TIME * math.sqrt(tiles))
 
 
@@ -198,9 +200,11 @@ def push_back(engine: "BattleEngine", body: Unit | Tower, x: float, y: float,
 def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: float) -> None:
     """Take a share off how fast `body` walks and hits (Ice Wizard: 0.35 of both).
 
-    Of two slows only the stronger one works, as long as it lasts.
+    Of two slows only the stronger one works, as long as it lasts, and of two equal
+    ones the longer.
     """
-    if now < body.slowed_until - TIME_EPS and body.slow_walk + body.slow_hits > walk + hits:
+    if now < body.slowed_until - TIME_EPS and (
+            (body.slow_walk + body.slow_hits, body.slowed_until) > (walk + hits, now + seconds)):
         return
     body.slow_walk, body.slow_hits = walk, hits
     body.slowed_until = now + seconds

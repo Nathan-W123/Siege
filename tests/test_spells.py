@@ -185,17 +185,26 @@ def test_one_can_step_out_of_the_way_of_the_log(quiet):
 
 
 @pytest.mark.parametrize("name, seconds, walk, hits", [
-    ("poison", 8.0, 0.85, 1.0), ("earthquake", 3.0, 0.5, 1.0), ("giant_snowball", 1.5, 0.65, 0.65)])
+    ("poison", 9.0, 0.85, 1.0),         # a second longer than it hurts
+    ("earthquake", 3.1, 0.5, 1.0),      # hardly longer
+    ("giant_snowball", 2.5, 0.65, 0.65)])
 def test_a_spell_slows_whom_it_hits(quiet, name, seconds, walk, hits):
     victim = standing(quiet, 9.0, 10.0)
-    spell = cast(quiet, name, 9.0, 10.0)
-    spell.resolve_at = 0.0
-    for _ in range(round(seconds / quiet.arena.dt)):
+    cast(quiet, name, 9.0, 10.0).resolve_at = 0.0
+    while quiet.time < 10.0:
         quiet.tick()
-        assert mechanics.walk_pace(victim, quiet.time) == pytest.approx(walk)
-        assert mechanics.hit_pace(victim, quiet.time) == pytest.approx(hits)
-    run(quiet, 1.2)
-    assert mechanics.walk_pace(victim, quiet.time) == 1.0
+        slowed = quiet.time < seconds - 1e-6
+        assert mechanics.walk_pace(victim, quiet.time) == pytest.approx(walk if slowed else 1.0)
+        assert mechanics.hit_pace(victim, quiet.time) == pytest.approx(hits if slowed else 1.0)
+
+
+def test_the_end_of_one_earthquake_does_not_free_from_the_next(quiet):
+    victim = standing(quiet, 9.0, 10.0)
+    for start in (0.0, 1.9):
+        cast(quiet, "earthquake", 9.0, 10.0).resolve_at = start
+    while quiet.time < 4.8:
+        quiet.tick()
+        assert mechanics.walk_pace(victim, quiet.time) == 0.5
 
 
 # ------------------------------------------------------------------------- Rage
@@ -347,6 +356,15 @@ def test_who_is_pushed_goes_on_with_its_hit_after_it(quiet, cards):
     # 0.4 s until it has come to rest, and then the rest of the hit.
     (when, lost), = losses(quiet, victim, 1.0)
     assert when == pytest.approx(0.6, abs=0.11) and lost == cards["prince"].damage
+
+
+def test_a_push_lets_an_inferno_start_over(quiet, cards):
+    dragon = spawn_unit(quiet, cards["inferno_dragon"], Side.TOP, 9.0, 12.0)
+    standing(quiet, 9.0, 10.0, Side.BOTTOM)
+    run(quiet, 3.0)
+    assert mechanics.ramp_multiplier(dragon) > 1.5
+    mechanics.push_back(quiet, dragon, 9.0, 11.0, 1.0)
+    assert mechanics.ramp_multiplier(dragon) == 1.0
 
 
 # ------------------------------------------------------------------- the bots
