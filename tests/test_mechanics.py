@@ -166,15 +166,27 @@ def test_electro_cards_stun_what_they_hit(cards, arena, name):
     assert victim.frozen_until == pytest.approx(hit_at + 0.5)
 
 
-def test_stun_resets_charge_ramp_and_the_attack_wind_up(cards):
-    sparky = _fake(cards["sparky"])
-    sparky.cooldown = 0.1
-    sparky.charged = True
-    sparky.ramp_time = 5.0
-    mechanics.on_stun(sparky)
-    assert sparky.cooldown == cards["sparky"].hit_speed
-    assert not sparky.charged
-    assert sparky.ramp_time == 0.0
+@pytest.mark.parametrize("name", ["sparky", "inferno_dragon", "pekka", "knight"])
+@pytest.mark.parametrize("left", [0.1, 1.1])
+def test_a_stun_only_pauses_an_attack_but_unloads_sparky_and_the_beam(cards, name, left):
+    card = cards[name]
+    unit = _fake(card)
+    unit.cooldown, unit.target_id = left, 5
+    unit.charged, unit.ramp_time = True, 5.0
+    mechanics.on_stun(unit)
+    anew = {"sparky": card.hit_speed, "inferno_dragon": card.load_time}.get(name)
+    assert unit.cooldown == (anew or max(left, card.hit_speed - card.load_time))
+    assert unit.target_id is None and not unit.charged and unit.ramp_time == 0.0
+
+
+@pytest.mark.parametrize("name", ["pekka", "mini_pekka", "prince"])
+def test_an_electro_wizard_cannot_hold_a_slow_attacker_for_good(cards, arena, name):
+    eng = kings_only(make_engine(cards, arena))
+    attacker = spawn_unit(eng, cards[name], Side.TOP, 9.0, 16.0)
+    wizard = spawn_unit(eng, cards["electro_wizard"], Side.BOTTOM, 9.0, 8.0)
+    while wizard.hp > 0:
+        assert attacker.hp > 0 and eng.time < 30.0
+        eng.tick()
 
 
 @pytest.mark.parametrize("name,seconds", [("zap", 0.5), ("freeze", spell_effects.FREEZE_DURATION)])
@@ -193,8 +205,8 @@ def test_a_stun_silences_a_tower_and_makes_it_look_again(cards, arena, name, sec
     while victim.hp == health:
         assert eng.time < stunned_at + seconds + 2.0
         eng.tick()
-    # The stun itself and then a whole wind-up.
-    assert eng.time - stunned_at == pytest.approx(seconds + tower.stats.hit_speed, abs=0.21)
+    # The stun itself and then the strike at a new target.
+    assert eng.time - stunned_at == pytest.approx(seconds + tower.stats.strike, abs=0.21)
 
 
 # ----------------------------------------------------------------- walking

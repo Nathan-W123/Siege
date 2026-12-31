@@ -336,19 +336,21 @@ def deal_blows(engine: "BattleEngine", events: list[dict]) -> None:
 
 
 def on_stun(body: Unit | Tower) -> None:
-    """Everything a stun resets.
+    """What a stun does besides holding `body` for its time.
 
-    The attack cooldown goes back to full, which is why a 0.5s Zap costs a
-    Sparky its entire 4-second wind-up rather than half a second. The target is
-    let go, also from a hook: an X-Bow that was hitting a tower then takes whatever is nearest.
+    Its attack only pauses. But the target is let go, also from a hook, and the next one
+    takes the whole strike, as any new target does: an X-Bow that was hitting a tower takes
+    whatever is nearest. A charge, the ramp of a beam and Sparky's load start over, which
+    is why a Zap of 0.5 s costs her all of her 4 seconds.
     """
     if isinstance(body, Unit):
         break_charge(body)
         break_ramp(body)
         body.hook = None
         body.rider_cooldown = body.stats.rider_hit_speed
-    # More than that is left while an Executioner's axe is still out.
-    body.cooldown = max(body.cooldown, body.stats.hit_speed, body.stats.strike)
+    body.cooldown = max(body.cooldown, body.stats.strike)
+    if getattr(body.stats, "loads_first", False):
+        body.cooldown = body.stats.hit_speed
     body.target_id = None
 
 

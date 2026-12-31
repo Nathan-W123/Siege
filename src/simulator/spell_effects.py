@@ -163,7 +163,6 @@ def affect(hit: list["Unit | Tower"], spell: "PendingSpell", engine: "BattleEngi
         return
     for b in hit:
         if card.stun_duration > 0:
-            # Resets charge, inferno ramp and the attack wind-up (mechanics.on_stun).
             mechanics.stun(b, engine.time + card.stun_duration)
         if card.hit_slow > 0:
             mechanics.slow(b, engine.time, _slow_time(spell, card), card.slow_walk, card.slow_hits)
@@ -191,8 +190,8 @@ def reschedule(spell: "PendingSpell", engine: "BattleEngine") -> None:
 
 def apply_freeze(spell: "PendingSpell", engine: "BattleEngine",
                  enemies: list["Unit | Tower"]) -> None:
-    """Freeze is just a very long stun: no targeting, movement, or attacks, and
-    charge, inferno ramp and attack wind-up start again (`mechanics.on_stun`)."""
+    """Freeze is just a very long stun (`mechanics.on_stun`): no targeting, movement or
+    attacks."""
     mechanics.apply_stun(engine, enemies, spell.x, spell.y, spell.radius, FREEZE_DURATION)
 
 

@@ -254,10 +254,15 @@ on top of a Skeleton Army.
 
 ### Stuns
 
-A stun or freeze resets a charge, an inferno's ramp **and the attack cooldown**, and its victim
-looks for the nearest target again. That is why a 0.5-second Zap costs a Sparky her whole
-4-second wind-up. Zap, Lightning, Freeze and Ice Spirit stun, and so do the hits of Electro
-Wizard, Electro Dragon and Zappies (`hit_stun`). Towers can be stunned like units.
+A stun or freeze pauses an attack. Its victim then looks for the nearest target again, which
+costs what any new target costs. Only a charge, the beam of the Infernos and Sparky start over:
+a Zap of half a second costs her all of her 4 seconds
+([Supercell, March 2017](https://supercell.com/en/games/clashroyale/blog/release-notes/balance-changes-coming-2/)).
+The simulator set every attack back to its full `hit_speed`, so an Electro Wizard, who stuns every
+1.8 s, beat a P.E.K.K.A, a Mini P.E.K.K.A or a Prince without being hit once. Now he loses to them.
+
+Zap, Lightning, Freeze and Ice Spirit stun, and so do the hits of Electro Wizard, Electro Dragon
+and Zappies (`hit_stun`). Towers can be stunned like units.
 
 ### What is left when a card falls
 
