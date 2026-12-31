@@ -144,6 +144,7 @@ class Blow:
     y: float
     way: tuple[float, float] | None = None   # the lane's direction; None = a landing
     damage: float = 0.0           # of the axe
+    heals: float = 0.0            # no blow, but so much health for its own side
 
 
 @dataclass

@@ -304,6 +304,7 @@ def test_a_battle_healer_heals_all_around_her_with_each_hit(cards, arena, side):
     scratched = patient(engine, side, 9.0, 7.0, missing=10.0)
     building = patient(engine, side, 7.0, 7.0, type=CardType.BUILDING, lifetime=1e9)
     strike(engine, healer)
+    engine.tick()
     amount = cards["battle_healer"].heal_hit
     assert healer.hp == 400.0 + amount and lost(foe) == cards["battle_healer"].damage
     assert [lost(u) for u in (near, far, flyer, scratched, building)] == pytest.approx(
@@ -318,6 +319,7 @@ def test_a_heal_spirit_heals_where_it_lands(cards, arena, side):
     near, far, behind = (patient(engine, side, *at)
                          for at in ((11.99, 11.0), (5.99, 11.0), (9.0, 7.5)))
     strike(engine, spirit)
+    engine.tick()
     assert spirit not in engine.units and lost(foe) == cards["heal_spirit"].damage
     assert [lost(u) for u in (near, far, behind)] == [
         300.0 - cards["heal_spirit"].heal_hit, 300.0, 300.0]
@@ -342,12 +344,22 @@ def test_a_battle_healer_at_rest_heals_herself(cards, arena):
     assert healer.hp == pytest.approx(rested)
     foe = bag(engine, Side.BOTTOM, 9.0, healer.y + 2.0)
     until(engine, lambda: lost(foe) > 0, 3.0)
+    engine.tick()
     foe.hp, before = 0.0, healer.hp
     assert before == pytest.approx(rested + stats.heal_hit), "not while she fights"
     assert until(engine, lambda: healer.hp > before, 6.0) == pytest.approx(5.0)
     healer.hp = healer.stats.hp - 1.0
     run(engine, 1.0)
     assert lost(healer) == 0.0
+
+
+def test_two_battle_healers_gain_the_same(cards, arena):
+    """Both strike in the same tick. The first in line must not heal before she is hurt."""
+    engine = quiet(cards, arena)
+    both = [spawn_unit(engine, cards["battle_healer"], side, 9.0, y)
+            for side, y in ((Side.BOTTOM, 9.0), (Side.TOP, 11.0))]
+    run(engine, 5.0)
+    assert both[0].hp == both[1].hp < both[0].stats.hp
 
 
 def test_how_much_is_healed():
