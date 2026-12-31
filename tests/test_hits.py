@@ -9,7 +9,7 @@ import dataclasses
 
 import pytest
 
-from src.simulator import mechanics
+from src.simulator import mechanics, targeting
 from src.simulator.constants import Side
 from src.simulator.targeting import dist
 from tests.conftest import dummy_stats, force_hand, make_engine, spawn_unit
@@ -61,9 +61,17 @@ def until(engine, done, seconds):
     return engine.time - start
 
 
+def ready(engine, attacker):
+    """It has its target already and has loaded for it: it hits as soon as it can."""
+    enemy = attacker.side.other
+    attacker.target_id = attacker.target_id or targeting.unit_acquire(
+        attacker, engine.units_of(enemy), engine.towers_of(enemy))
+    attacker.cooldown = 0.0
+
+
 def strike(engine, attacker, seconds=6.0):
     """Let the match run until `attacker` has hit once."""
-    attacker.cooldown = 0.0
+    ready(engine, attacker)
     for _ in range(int(seconds / engine.arena.dt)):
         engine.tick()
         if attacker.cooldown > 0:
@@ -244,11 +252,10 @@ def test_the_beam_starts_again_with_a_new_target_a_stun_and_on_the_way(cards, ar
 
 def test_a_beam_does_not_grow_while_it_loads_and_grows_slower_under_a_slow(cards, arena):
     engine = quiet(cards, arena)
-    bag(engine, Side.BOTTOM, 9.0, 11.0)
+    victim = bag(engine, Side.BOTTOM, 9.0, 11.0)
     dragon = spawn_unit(engine, cards["inferno_dragon"], Side.BOTTOM, 9.0, 9.5)
-    dragon.cooldown = 1.2                       # its table's loading time
-    run(engine, 0.8)
-    assert dragon.ramp_time == 0.0
+    loaded = until(engine, lambda: lost(victim), 3.0)
+    assert loaded == pytest.approx(dragon.stats.load_time, abs=0.11) and dragon.ramp_time == 0.0
     run(engine, 1.0)
     assert dragon.ramp_time == pytest.approx(1.0)
     mechanics.slow(dragon, engine.time, 2.0, 0.35, 0.35)

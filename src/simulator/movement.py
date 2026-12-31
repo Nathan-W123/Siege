@@ -21,6 +21,8 @@ def in_the_river(x: float, y: float, arena: ArenaConfig) -> bool:
 def goes_ashore(unit: Unit, target_y: float, arena: ArenaConfig) -> bool:
     """Whether it came into reach of a target on land while it was still over the
     water. No jump and no dash ends there."""
+    if not arena.river_y_min <= unit.y <= arena.river_y_max:    # nearly always
+        return False
     return (not unit.flying and _bank(target_y, arena) != 0
             and in_the_river(unit.x, unit.y, arena))
 
@@ -44,7 +46,7 @@ def waypoint_toward(unit: Unit, tx: float, ty: float, arena: ArenaConfig) -> tup
         if in_the_river(unit.x, unit.y, arena):
             return unit.x, exit_y
         return lane, exit_y
-    if in_the_river(tx, ty, arena):
+    if there == 0 and in_the_river(tx, ty, arena):
         # It jumps over: meet it at the bank.
         return tx, arena.river_y_min - 0.1 if here < 0 else arena.river_y_max + 0.1
     if abs(unit.x - lane) < 1e-6:

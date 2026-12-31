@@ -350,7 +350,7 @@ def test_a_push_ends_at_the_water_and_at_the_edge(quiet, x, y, from_y, ends):
 def test_who_is_pushed_goes_on_with_its_hit_after_it(quiet, cards):
     prince = spawn_unit(quiet, replace(cards["prince"], steady=False), Side.TOP, 9.0, 10.0)
     victim = standing(quiet, 9.0, 8.9, Side.BOTTOM)
-    prince.charged, prince.cooldown = True, 0.25
+    prince.target_id, prince.charged, prince.cooldown = victim.id, True, 0.25
     mechanics.push_back(quiet, prince, 9.0, 9.0, 0.7)
     assert not prince.charged
     # 0.4 s until it has come to rest, and then the rest of the hit.
@@ -361,7 +361,7 @@ def test_who_is_pushed_goes_on_with_its_hit_after_it(quiet, cards):
 def test_a_push_lets_an_inferno_start_over(quiet, cards):
     dragon = spawn_unit(quiet, cards["inferno_dragon"], Side.TOP, 9.0, 12.0)
     standing(quiet, 9.0, 10.0, Side.BOTTOM)
-    run(quiet, 3.0)
+    run(quiet, 4.0)
     assert mechanics.ramp_multiplier(dragon) > 1.5
     mechanics.push_back(quiet, dragon, 9.0, 11.0, 1.0)
     assert mechanics.ramp_multiplier(dragon) == 1.0

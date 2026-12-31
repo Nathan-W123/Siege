@@ -33,6 +33,18 @@ FIRST_LEVEL = {"common": 1, "rare": 3, "epic": 6, "legendary": 9, "champion": 11
 GROWTH = (1.0, 1.1, 1.21, 1.33, 1.46, 1.6, 1.76, 1.93, 2.12, 2.33, 2.56, 2.81, 3.09, 3.39, 3.72)
 
 
+def _strike(stats: CardStats | TowerStats) -> float:
+    """Seconds from the moment a target is in reach to the hit on it.
+
+    Of the time from one hit to the next, `load_time` can be done ahead. A beam
+    (Inferno Tower) loads for longer than that, and on its target.
+    """
+    load = stats.load_time
+    if load is None:
+        return 0.0
+    return load if load > stats.hit_speed else stats.hit_speed - load
+
+
 @dataclass(frozen=True)
 class CardStats:
     name: str
@@ -62,7 +74,7 @@ class CardStats:
     # the agent should have to plan around. Override per card in cards.yaml.
     deploy_time: float = DEFAULT_DEPLOY_TIME
     # The part of `hit_speed` that is done before there is a target in reach, on
-    # the way or while the card is placed (mechanics.strike_time). None = not
+    # the way or while the card is placed (`strike`, below). None = not
     # known. `loads_first`: Sparky, who is placed without it.
     load_time: float | None = None
     loads_first: bool = False
@@ -250,6 +262,10 @@ class CardStats:
         """Whether a beam, a rider or a hook needs a look at this card in every tick."""
         return bool(self.ramp_stages or self.rider_damage or self.hook_range)
 
+    @cached_property
+    def strike(self) -> float:
+        return _strike(self)
+
     def __post_init__(self) -> None:
         if self.cost < 1:
             raise ValueError(f"{self.name}: cost must be >= 1")
@@ -408,6 +424,10 @@ class TowerStats:
     range: float
     radius: float = 1.0
     load_time: float | None = None  # as in CardStats
+
+    @cached_property
+    def strike(self) -> float:
+        return _strike(self)
 
 
 @dataclass(frozen=True)

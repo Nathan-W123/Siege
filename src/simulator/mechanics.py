@@ -70,24 +70,23 @@ HOOK_GAP = 0.2                    # that it leaves between him and the troop
 # ------------------------------------------------------------- first hit
 
 
-def strike_time(stats: "CardStats | TowerStats") -> float:
-    """Seconds from the moment a target is in reach to the hit on it.
-
-    Of the time from one hit to the next, `load_time` can be done ahead. A beam
-    (Inferno Tower) loads for longer than that, and on its target.
-    """
-    load = stats.load_time
-    if load is None:
-        return 0.0
-    return load if load > stats.hit_speed else stats.hit_speed - load
-
-
 def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
     """Nothing in reach yet, or another target than before: the strike is still
     to come. Only a charge or a dash hits the moment it connects. `ahead` is what
     this tick still takes off the cooldown."""
-    if not unit.charged and not unit.dashing:
-        unit.cooldown = max(unit.cooldown, strike_time(unit.stats) + ahead)
+    if not unit.charged and (unit.dash_target_id is None or not unit.dashing):
+        unit.cooldown = max(unit.cooldown, unit.stats.strike + ahead)
+
+
+# --------------------------------------------------------------- hiding
+
+
+def hide(unit: "Unit", target: Unit | Tower | None, now: float) -> None:
+    """A Royal Ghost and a Tesla are out of sight when they had nobody in reach for a
+    while (`CardStats.hides_after`)."""
+    if unit_keeps_lock(unit, target):
+        unit.hides_at = now + unit.stats.hides_after
+    unit.hidden = now > unit.hides_at + TIME_EPS
 
 
 # --------------------------------------------------------------- charge
@@ -119,19 +118,19 @@ def break_charge(unit: "Unit") -> None:
     unit.dash_target_id = None
 
 
-def aim_dash(unit: "Unit", target: Unit | Tower, gap: float) -> None:
-    """A Bandit dashes to a target that is neither too near nor too far, `gap`
-    tiles from her. A dash ends with its target: she does not run on unhurt."""
+def aim_dash(unit: "Unit", target: Unit | Tower) -> None:
+    """A Bandit dashes to a target that is neither too near nor too far. A dash
+    ends with its target: she does not run on unhurt."""
     if unit.dash_target_id == target.id:
         return
     unit.dash_target_id = None
-    if unit.stats.dash_from <= gap <= unit.stats.dash_to:
+    if unit.stats.dash_from <= edge_dist(unit, target) <= unit.stats.dash_to:
         unit.dash_target_id = target.id
         unit.cooldown = 0.0
 
 
 def charge_speed(unit: "Unit") -> float:
-    if unit.dashing:
+    if unit.dash_target_id is not None:         # `aim_dash` has just seen to it
         return unit.stats.dash_speed / unit.stats.speed
     return unit.stats.charge_speed_multiplier if unit.charged and has_charge(unit) else 1.0
 
@@ -144,14 +143,13 @@ def has_ramp(unit: "Unit") -> bool:
 
 
 def advance_ramp(unit: "Unit", target_id: int | None, dt: float) -> None:
-    """Count the time on one target, `None` for none in reach; reset when it changes."""
-    if not has_ramp(unit):
+    """Count the time since the first hit on one target, `None` for none in reach. On
+    its way and while it loads a beam does not grow."""
+    if target_id is not None and target_id == unit.ramp_target_id:
+        unit.ramp_time += dt
         return
-    if target_id is None or target_id != unit.ramp_target_id:
-        unit.ramp_target_id = target_id
-        unit.ramp_time = 0.0
-        return
-    unit.ramp_time += dt
+    unit.ramp_time = 0.0
+    unit.ramp_target_id = target_id if unit.cooldown <= TIME_EPS else None
 
 
 def break_ramp(unit: "Unit") -> None:
@@ -221,9 +219,8 @@ def between_hits(unit: "Unit", target: Unit | Tower | None, engine: "BattleEngin
     (`CardStats.between_hits`). True if the unit is too busy with it to hit."""
     stats, dt = unit.stats, engine.arena.dt
     if stats.ramp_stages:
-        # The time of a beam is that of its hits: it stands still until the next hit is
-        # less than one `hit_speed` away, and a slow holds it back too.
-        burns = unit_keeps_lock(unit, target) and unit.cooldown <= stats.hit_speed + TIME_EPS
+        # The time of a beam is that of its hits, so a slow holds it back too.
+        burns = unit_keeps_lock(unit, target)
         advance_ramp(unit, unit.target_id if burns else None, dt * hit_pace(unit, engine.time))
     if stats.rider_damage > 0:
         _tick_rider(unit, engine, dt, events)
@@ -351,7 +348,7 @@ def on_stun(body: Unit | Tower) -> None:
         body.hook = None
         body.rider_cooldown = body.stats.rider_hit_speed
     # More than that is left while an Executioner's axe is still out.
-    body.cooldown = max(body.cooldown, body.stats.hit_speed, strike_time(body.stats))
+    body.cooldown = max(body.cooldown, body.stats.hit_speed, body.stats.strike)
     body.target_id = None
 
 
