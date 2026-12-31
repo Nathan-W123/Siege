@@ -328,11 +328,14 @@ class BattleEngine:
                 tgt = self._by_id.get(t.target_id) if t.target_id else None
                 if tgt is not None:
                     t.cooldown = max(t.cooldown, t.stats.strike)
-            t.cooldown = max(0.0, t.cooldown - dt * mechanics.hit_pace(t, self.time))
+            # In a Rage a wait ends within a tick, and what the tick had left comes off the
+            # next one. Without that a Lumberjack hits 14% faster in it instead of 30%.
+            t.cooldown = (t.cooldown - dt * mechanics.hit_pace(t, self.time)
+                          if t.cooldown > TIME_EPS else 0.0)
             if tgt is not None and t.cooldown <= TIME_EPS:
                 hit = combat.apply_attack(t, tgt, self.units, events)
                 mechanics.strike_back(t, hit, self, events)
-                t.cooldown = t.stats.hit_speed
+                t.cooldown = t.stats.hit_speed + min(t.cooldown, 0.0)
 
         # 4. Unit targeting
         for u in self.units:
@@ -385,7 +388,8 @@ class BattleEngine:
         for u in self.units:
             if u.hp <= 0 or self._is_inactive(u):
                 continue
-            u.cooldown = max(0.0, u.cooldown - dt * mechanics.hit_pace(u, self.time))
+            u.cooldown = (u.cooldown - dt * mechanics.hit_pace(u, self.time)
+                          if u.cooldown > TIME_EPS else 0.0)
             tgt = self._by_id.get(u.target_id) if u.target_id else None
             if u.stats.between_hits and mechanics.between_hits(u, tgt, self, events):
                 continue
@@ -402,7 +406,7 @@ class BattleEngine:
                                       towers=self.towers)
             mechanics.strike_back(u, hit, self, events)
             mechanics.on_attack(u)
-            u.cooldown = u.stats.hit_speed
+            u.cooldown = u.stats.hit_speed + min(u.cooldown, 0.0)
             mechanics.on_hit(u, tgt, hit, self)
             if u.stats.one_shot:
                 combat.damage_unit(u, u.hp + u.shield_hp, events)

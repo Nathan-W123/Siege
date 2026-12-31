@@ -248,15 +248,17 @@ def test_a_freeze_lasts_four_seconds_and_no_push_ends_it(quiet):
 # ------------------------------------------------------------------------- Rage
 
 
-def test_in_a_rage_one_walks_and_hits_faster_but_not_harder(quiet, cards):
-    calm, raged = (spawn_unit(quiet, cards["knight"], Side.BOTTOM, x, 8.0) for x in (3.5, 14.5))
+@pytest.mark.parametrize("name", ["knight", "lumberjack"])
+def test_in_a_rage_one_walks_and_hits_faster_but_not_harder(quiet, cards, name):
+    """A Lumberjack's wait of 0.8 s ends within a tick then, which must not cost him the rest."""
+    calm, raged = (spawn_unit(quiet, cards[name], Side.BOTTOM, x, 8.0) for x in (3.5, 14.5))
     raged.raged_until = 60.0
-    run(quiet, 5.0)
+    run(quiet, 2.0)
     assert raged.y - 8.0 == pytest.approx(1.35 * (calm.y - 8.0))
 
     victims = [standing(quiet, knight.x, knight.y + 1.5) for knight in (calm, raged)]
     run(quiet, 24.0)
-    hits, more_hits = ((v.stats.hp - v.hp) / cards["knight"].damage for v in victims)
+    hits, more_hits = ((v.stats.hp - v.hp) / cards[name].damage for v in victims)
     assert more_hits == pytest.approx(1.35 * hits, abs=1.0)
     assert more_hits == round(more_hits), "each of them as hard as ever"
 
