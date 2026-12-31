@@ -194,6 +194,20 @@ def test_a_stun_silences_a_tower_and_makes_it_look_again(cards, arena, name, sec
     assert eng.time - stunned_at == pytest.approx(seconds + tower.stats.hit_speed, abs=0.21)
 
 
+# ----------------------------------------------------------------- walking
+
+
+@pytest.mark.parametrize("name, tiles_per_second", [("giant", 0.88), ("knight", 1.17),
+                                                    ("hog_rider", 2.34)])
+def test_troops_walk_as_fast_as_on_recordings_of_real_matches(cards, arena, name,
+                                                              tiles_per_second):
+    eng = kings_only(make_engine(cards, arena))
+    walker = spawn_unit(eng, cards[name], Side.BOTTOM, 3.5, 3.0)
+    for _ in range(30):
+        eng.tick()
+    assert (walker.y - 3.0) / 3.0 == pytest.approx(tiles_per_second, rel=0.01)
+
+
 # -------------------------------------------------------------------- slow
 
 

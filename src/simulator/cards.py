@@ -251,6 +251,7 @@ class ArenaConfig:
     princess_left_pos: tuple[float, float]
     princess_right_pos: tuple[float, float]
     king_pos: tuple[float, float]
+    walking_speed: float
     elixir_start: float
     elixir_max: float
     elixir_regen_interval: float
@@ -279,6 +280,7 @@ def load_arena(path: Path | None = None) -> ArenaConfig:
         princess_left_pos=tuple(t["positions"]["princess_left"]),
         princess_right_pos=tuple(t["positions"]["princess_right"]),
         king_pos=tuple(t["positions"]["king"]),
+        walking_speed=float(raw["walking"]["tiles_per_second"]),
         elixir_start=float(e["start"]),
         elixir_max=float(e["max"]),
         elixir_regen_interval=float(e["regen_interval"]),

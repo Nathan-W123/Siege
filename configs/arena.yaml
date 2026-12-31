@@ -25,6 +25,12 @@ towers:
     princess_right: [14.5, 6.5]
     king: [9.0, 2.5]
 
+walking:
+  # Tiles per second that a troop of `speed: 1.0` covers. The game's table says 60 for it
+  # and gives no unit. On recordings of real matches it is 1.17 (324 walks in 16 matches
+  # from 2021 to 2024).
+  tiles_per_second: 1.17
+
 elixir:
   start: 5.0
   max: 10.0

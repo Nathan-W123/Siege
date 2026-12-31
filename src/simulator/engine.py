@@ -318,7 +318,8 @@ class BattleEngine:
             if targeting.dist(u.x, u.y, tgt.x, tgt.y) > reach:
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
                 nx, ny = movement.next_position(
-                    u, wx, wy, dt, extra_speed=(mechanics.charge_speed(u)
+                    u, wx, wy, dt, extra_speed=(self.arena.walking_speed
+                                                * mechanics.charge_speed(u)
                                                 * mechanics.walk_pace(u, self.time)))
                 nx, ny = movement.avoid_obstacle(u, nx, ny, self.units, self.arena)
                 if collision.blocked(u, nx, ny, self.units):
