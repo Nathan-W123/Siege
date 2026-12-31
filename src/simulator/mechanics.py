@@ -4,8 +4,7 @@ The simulator's generic move/target/hit loop covers most of the roster, but a
 handful of cards are *defined* by a mechanic outside it, and those mechanics
 are exactly the ones that drive card choice:
 
-**Charge** (Prince, Dark Prince, Battle Ram, Ram Rider; the Bandit and Royal
-Ghost dashes). Moving unimpeded for a few tiles makes the unit faster and its
+**Charge** (Prince, Dark Prince, Battle Ram, Ram Rider; the Royal Ghost). Moving unimpeded for a few tiles makes the unit faster and its
 next hit far harder. Without it, "throw a Skeleton in front of the Prince" —
 one of the cheapest positive trades in the game — is worth nothing, and the
 policy has no reason to learn it.
@@ -69,9 +68,9 @@ def strike_time(stats: "CardStats | TowerStats") -> float:
 
 def hold_strike(unit: "Unit", ahead: float = 0.0) -> None:
     """Nothing in reach yet, or another target than before: the strike is still
-    to come. Only a charge hits the moment it connects. `ahead` is what this
-    tick still takes off the cooldown."""
-    if not unit.charged:
+    to come. Only a charge or a dash hits the moment it connects. `ahead` is what
+    this tick still takes off the cooldown."""
+    if not unit.charged and not unit.dashing:
         unit.cooldown = max(unit.cooldown, strike_time(unit.stats) + ahead)
 
 
@@ -101,9 +100,23 @@ def break_charge(unit: "Unit") -> None:
     """
     unit.charge_progress = 0.0
     unit.charged = False
+    unit.dash_target_id = None
+
+
+def aim_dash(unit: "Unit", target: Unit | Tower, gap: float) -> None:
+    """A Bandit dashes to a target that is neither too near nor too far, `gap`
+    tiles from her. A dash ends with its target: she does not run on unhurt."""
+    if unit.dash_target_id == target.id:
+        return
+    unit.dash_target_id = None
+    if unit.stats.dash_from <= gap <= unit.stats.dash_to:
+        unit.dash_target_id = target.id
+        unit.cooldown = 0.0
 
 
 def charge_speed(unit: "Unit") -> float:
+    if unit.dashing:
+        return unit.stats.dash_speed / unit.stats.speed
     return unit.stats.charge_speed_multiplier if unit.charged and has_charge(unit) else 1.0
 
 
@@ -141,16 +154,18 @@ def ramp_multiplier(unit: "Unit") -> float:
 
 
 def attack_scale(unit: "Unit") -> float:
-    """Damage multiplier from charge and ramp for the hit about to land."""
+    """Damage multiplier from charge, dash and ramp for the hit about to land."""
     scale = ramp_multiplier(unit)
+    if unit.dashing:
+        scale *= unit.stats.dash_damage / unit.stats.damage
     if unit.charged and has_charge(unit):
         scale *= unit.stats.charge_damage_multiplier
     return scale
 
 
 def on_attack(unit: "Unit") -> None:
-    """A charge is spent by connecting; the ramp is not."""
-    if unit.charged:
+    """A charge or a dash is spent by connecting; the ramp is not."""
+    if unit.charged or unit.dashing:
         break_charge(unit)
 
 

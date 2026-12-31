@@ -335,6 +335,8 @@ class BattleEngine:
             reach = u.stats.range + u.radius + tgt.radius
             away = targeting.dist(u.x, u.y, tgt.x, tgt.y) - reach
             if away > 0 and not u.is_building:
+                if u.stats.dash_to:
+                    mechanics.aim_dash(u, tgt, away + u.stats.range)
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
                 nx, ny = movement.next_position(
                     u, wx, wy, dt, extra_speed=(mechanics.charge_speed(u)

@@ -23,7 +23,7 @@ def damage_tower(tower: Tower, amount: float, events: list[dict]) -> None:
 
 
 def damage_unit(unit: Unit, amount: float, events: list[dict]) -> None:
-    if unit.hp <= 0:
+    if unit.hp <= 0 or unit.dashing:
         return
     if unit.shield_hp > 0:
         absorbed = min(amount, unit.shield_hp)

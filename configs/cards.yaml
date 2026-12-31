@@ -570,10 +570,11 @@ bandit:
   flying: false
   count: 1
   splash_radius: 0.0
-  charge_distance: 4.0          # the dash: long run-up, big burst
-  charge_damage_multiplier: 2.0
-  charge_speed_multiplier: 2.5
   load_time: 0.6
+  dash_from: 3.5
+  dash_to: 6
+  dash_speed: 8.33   # 500 tiles per minute
+  dash_damage: 320
 
 pekka:
   type: troop

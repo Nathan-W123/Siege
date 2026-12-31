@@ -14,9 +14,9 @@ def _bank(y: float, arena: ArenaConfig) -> int:
 
 def waypoint_toward(unit: Unit, tx: float, ty: float, arena: ArenaConfig) -> tuple[float, float]:
     """Next point to walk toward. Ground units route via the nearest bridge, but
-    for those that jump the river."""
+    for those that jump or dash over the river."""
     here, there = _bank(unit.y, arena), _bank(ty, arena)
-    if unit.flying or here == there or unit.stats.jumps_river:
+    if here == there or unit.crosses_river:
         return tx, ty
     bx = min(arena.bridge_xs, key=lambda b: abs(b - unit.x))
     if here == 0:
@@ -97,7 +97,7 @@ def _in_the_water(unit: Unit, x: float, y: float, arena: ArenaConfig) -> bool:
     """Whether a sidestep would leave the banks and the bridges. On a bridge there
     is room for two: without it, two that do not fight each other, such as a Hog
     Rider and another one, would stand face to face there for good."""
-    return (not unit.flying and not unit.stats.jumps_river and _bank(y, arena) == 0
+    return (not unit.crosses_river and _bank(y, arena) == 0
             and all(abs(x - b) > arena.bridge_half_width for b in arena.bridge_xs))
 
 
