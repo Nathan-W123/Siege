@@ -447,7 +447,8 @@ class LiveMatchRunner:
         self._sent = None
         if self.hand_reader is not None and self.seen_hand.slots[slot] == card:
             self._refused.append((card, tile, now))
-            self.log(f"The game did not take {card} at tile ({tile[0]:.1f}, {tile[1]:.1f}).")
+            self.log(f"The game did not take {card} at tile ({tile[0]:.1f}, {tile[1]:.1f}). "
+                     "Something may stand there, or the match was over.")
 
     def _choose_action(self, ready_slots: list[int]) -> tuple[int, str] | None:
         if self.config.decision_mode == "dynamic_slots":

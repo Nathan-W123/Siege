@@ -337,7 +337,7 @@ def test_a_tile_the_game_refused_is_passed_on_for_a_while(play, clock):
         clock.now += 1.5
     assert driver.seen[0].refused == []
     assert driver.seen[1].refused == [("cannon", (9.0, 9.0))]
-    assert "The game did not take cannon at tile (9.0, 9.0)." in log
+    assert any("The game did not take cannon at tile (9.0, 9.0)." in line for line in log)
     driver.act = False
     for _ in range(8):
         runner.step()

@@ -237,7 +237,11 @@ def _drops(cards, arena, observation, slot):
     net.card_head.bias.data[0] = -100.0
     driver = PolicyDriver(net, list(cards), cards, arena, DECK, deterministic=False)
     observation.playable = tuple(i == slot for i in range(HAND_SIZE))
-    return [driver.decide(observation).tile for _ in range(150)]
+    tiles = []
+    for _ in range(150):
+        observation.match_time += 10.0      # a building of the last round is forgotten
+        tiles.append(driver.decide(observation).tile)
+    return tiles
 
 
 def test_troops_are_not_put_on_top_of_a_building(cards, arena):
@@ -253,21 +257,73 @@ def test_a_building_keeps_clear_of_other_buildings(cards, arena):
         assert abs(x - 9.5) >= 3.0 or abs(y - 10.5) >= 3.0, (x, y)
 
 
+def test_a_building_fits_into_the_arena_and_the_tiles(cards, arena):
+    """It covers three by three tiles, around the middle of one."""
+    drops = _drops(cards, arena, _obs(hand=["cannon", "archers", "goblins", "giant"]), slot=0)
+    assert all(1.5 <= x <= 16.5 and 1.5 <= y <= 13.5 for x, y in drops)
+    assert all(x % 1 == y % 1 == 0.5 for x, y in drops)
+    assert min(x for x, _ in drops) == 1.5 and max(x for x, _ in drops) == 16.5
+
+
+def _always_plays(cards, arena, slot, observation):
+    torch.manual_seed(5)
+    net = make_network(len(cards), SMALL)
+    net.card_head.bias.data[0] = -100.0
+    observation.playable = tuple(i == slot for i in range(HAND_SIZE))
+    return PolicyDriver(net, list(cards), cards, arena, DECK)
+
+
+def _allowed(driver, observation, at):
+    """Whether the driver would let a troop go near `at` now."""
+    engine = driver.shadow.build(observation)
+    place = masking.build_action_masks(engine, Side.BOTTOM)["place"]
+    restrict_to_the_game(place, engine, observation, driver._standing(engine))
+    return bool(place[0][masking.cell_index(int(at[0] // 2), int(at[1] // 2))])
+
+
+def test_a_building_that_is_missed_for_a_moment_still_stands(cards, arena):
+    driver = _always_plays(cards, arena, 0, _obs())
+    assert _allowed(driver, _obs(match_time=8.0), (9.5, 10.5))
+    assert not _allowed(driver, _obs(match_time=10.0, units=[CANNON]), (9.5, 10.5))
+    assert not _allowed(driver, _obs(match_time=12.5), (9.5, 10.5)), "missed, not gone"
+    assert _allowed(driver, _obs(match_time=13.5), (9.5, 10.5)), "gone"
+
+
+def test_what_stood_in_the_last_match_is_forgotten(cards, arena):
+    driver = _always_plays(cards, arena, 0, _obs())
+    assert not _allowed(driver, _obs(match_time=200.0, units=[CANNON]), (9.5, 10.5))
+    assert _allowed(driver, _obs(match_time=1.0), (9.5, 10.5))
+
+
+def test_a_building_just_played_is_in_the_way_before_it_is_seen(cards, arena):
+    observation = _obs(hand=["cannon", "archers", "goblins", "giant"], match_time=20.0)
+    driver = _always_plays(cards, arena, 0, observation)
+    tile = driver.decide(observation).tile
+    after = _obs(hand=["knight", "archers", "goblins", "giant"], match_time=21.5)
+    assert not _allowed(driver, after, tile)
+
+
 def test_spells_may_land_on_buildings(cards, arena):
     everywhere = _obs(hand=["fireball", "archers", "goblins", "giant"], units=[CANNON])
     driver = PolicyDriver(make_network(len(cards), SMALL), list(cards), cards, arena, DECK)
     engine = driver.shadow.build(everywhere)
     place = masking.build_action_masks(engine, Side.BOTTOM)["place"]
-    restrict_to_the_game(place, engine, everywhere)
+    restrict_to_the_game(place, engine, everywhere, driver._standing(engine))
     assert place[0].all() and not place[1].all()
 
 
-def test_a_refused_tile_is_not_tried_again_with_the_same_card(cards, arena):
-    refused = _obs(refused=[("knight", (9.0, 5.0))])
-    for x, y in _drops(cards, arena, refused, slot=0):
-        assert abs(x - 9.0) >= 2.5 or abs(y - 5.0) >= 2.5
-    assert any(abs(x - 9.0) < 2.5 and abs(y - 5.0) < 2.5
-               for x, y in _drops(cards, arena, refused, slot=1)), "another card may go there"
+def test_a_refused_tile_is_not_tried_again(cards, arena):
+    """What was in the way of one troop is in the way of every troop and building."""
+    def near(name, refused):
+        hand = [name, "archers", "goblins", "giant"]
+        drops = _drops(cards, arena, _obs(hand=hand, refused=[(refused, (9.0, 5.0))]), slot=0)
+        return any(abs(x - 9.0) < 2.5 and abs(y - 5.0) < 2.5 for x, y in drops)
+
+    assert not near("knight", refused="knight")
+    assert not near("musketeer", refused="knight")
+    assert not near("cannon", refused="knight")
+    assert near("fireball", refused="knight"), "a spell needs no room"
+    assert near("knight", refused="fireball") and not near("fireball", refused="fireball")
 
 
 def test_driver_respects_the_hand_it_was_given(cards, arena):

@@ -36,6 +36,7 @@ given it, and `check_tier` rejects a `full`-tier one, which would read it.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -210,37 +211,50 @@ def _near(x: float, y: float, reach: float) -> np.ndarray:
 
 
 _BUILDING = 1.5     # half the width of the square a building stands on
+_REMEMBER = 3.0     # for how many seconds a building counts that is not seen
 
 
-def _standing(engine: BattleEngine) -> list[tuple[float, float, float]]:
-    """(x, y, half its width) of every tower and building."""
-    return ([(t.x, t.y, 2.0 if t.is_king else _BUILDING) for t in engine.towers if t.hp > 0]
-            + [(u.x, u.y, _BUILDING) for u in engine.units if u.is_building])
-
-
-def restrict_to_the_game(place: np.ndarray, engine: BattleEngine,
-                         observation: LiveObservation) -> None:
+def restrict_to_the_game(place: np.ndarray, engine: BattleEngine, observation: LiveObservation,
+                         standing: list[tuple[float, float, float]]) -> None:
     """Take out what the simulator allows and the game does not: a troop or a
-    building on top of something that stands there, and tiles it just refused."""
+    building on top of something that stands there, and tiles it just refused.
+
+    `standing` lists (x, y, half its width) of towers and buildings."""
     for slot, card in enumerate(engine.players[Side.BOTTOM].hand):
-        if card.type != CardType.SPELL:
+        needs_room = card.type != CardType.SPELL
+        if needs_room:
             own = _BUILDING if card.type == CardType.BUILDING else 0.0
-            for x, y, half in _standing(engine):
+            for x, y, half in standing:
                 place[slot] &= ~_near(x, y, half + own)
         for name, (x, y) in observation.refused:
-            if name == observation.hand[slot]:
+            # What was in the way of one troop or building is in the way of all.
+            if name == card.name or (
+                    needs_room and engine.cards[name].type != CardType.SPELL):
                 place[slot] &= ~_near(x, y, 3.0)
 
 
-def _free_tile(engine: BattleEngine, x: float, y: float) -> tuple[float, float]:
-    """Where to put a troop in the cell around (x, y). The cell's middle is the
-    corner of four tiles, and next to a building some of those are taken."""
-    standing = _standing(engine)
-    if any(abs(x - bx) <= half and abs(y - by) <= half for bx, by, half in standing):
-        for tx, ty in ((x + dx, y + dy) for dy in (-0.5, 0.5) for dx in (-0.5, 0.5)):
-            if all(abs(tx - bx) > half or abs(ty - by) > half for bx, by, half in standing):
-                return tx, ty
-    return x, y
+def _free_tile(card: CardStats, x: float, y: float, arena: ArenaConfig,
+               standing: list[tuple[float, float, float]]) -> tuple[float, float]:
+    """Where to put a troop or building in the cell around (x, y).
+
+    The cell's middle is the corner of four tiles, and the game may take any of
+    them for a tap there. A troop that can stand on all four goes there; else a
+    tile that is free is tapped. So is one for a building: where it stands must
+    be known, and its square has to fit into the arena."""
+    own = _BUILDING if card.type == CardType.BUILDING else 0.5
+    tiles = [(x + dx, y + dy) for dy in (-0.5, 0.5) for dx in (-0.5, 0.5)]
+    free = [(tx, ty) for tx, ty in tiles
+            if own <= tx <= arena.width - own and own <= ty <= arena.height - own
+            and all(abs(tx - bx) >= half + own or abs(ty - by) >= half + own
+                    for bx, by, half in standing)]
+    if not free or len(free) == 4 and card.type == CardType.TROOP:
+        return x, y
+    return free[0]
+
+
+def _tile_of(x: float, y: float) -> tuple[float, float]:
+    """The middle of the tile that (x, y) is on."""
+    return math.floor(x) + 0.5, math.floor(y) + 0.5
 
 
 class PolicyDriver:
@@ -261,6 +275,8 @@ class PolicyDriver:
         self.shadow = ShadowEngine(cards, arena, deck)
         self.deterministic = deterministic
         self.last_engine: BattleEngine | None = None
+        # The tiles buildings stood on lately, each with the match time.
+        self._buildings: dict[tuple[float, float], float] = {}
 
     def decide(self, observation: LiveObservation) -> LiveAction | None:
         """None means "play nothing this frame" — a real choice, not a failure."""
@@ -274,7 +290,8 @@ class PolicyDriver:
             engine, Side.BOTTOM, self.card_to_id, self.net.config.tier,
             with_units=getattr(self.net.config, "use_set_encoder", False))
         m = masking.build_action_masks(engine, Side.BOTTOM)
-        restrict_to_the_game(m["place"], engine, observation)
+        standing = self._standing(engine)
+        restrict_to_the_game(m["place"], engine, observation, standing)
         usable = m["card"] & np.asarray(observation.playable, dtype=bool)
         masks = {"card": _with_noop(usable, m["place"]), "place": m["place"]}
 
@@ -289,9 +306,23 @@ class PolicyDriver:
         row, col = divmod(cell, PLACE_COLS)
         tile = masking.cell_to_xy(Side.BOTTOM, col, row, engine.arena.height)
         card = engine.players[Side.BOTTOM].hand[slot]
-        if card.type == CardType.TROOP:
-            tile = _free_tile(engine, *tile)
+        if card.type != CardType.SPELL:
+            tile = _free_tile(card, *tile, engine.arena, standing)
+        if card.type == CardType.BUILDING:
+            self._buildings[_tile_of(*tile)] = engine.time
         return LiveAction(slot=slot, card=card.name, tile=tile)
+
+    def _standing(self, engine: BattleEngine) -> list[tuple[float, float, float]]:
+        """(x, y, half its width) of every tower and building.
+
+        A building counts for a while after it was last seen, or played: it can
+        be missed in one capture, and a card on top of it would be refused."""
+        self._buildings.update({_tile_of(u.x, u.y): engine.time
+                                for u in engine.units if u.is_building})
+        self._buildings = {tile: seen for tile, seen in self._buildings.items()
+                           if 0.0 <= engine.time - seen <= _REMEMBER}
+        return ([(t.x, t.y, 2.0 if t.is_king else _BUILDING) for t in engine.towers if t.hp > 0]
+                + [(x, y, _BUILDING) for x, y in self._buildings])
 
 
 def _with_noop(card_mask, place_mask):
