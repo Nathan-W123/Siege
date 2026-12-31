@@ -1,81 +1,95 @@
-# Trained checkpoint (this branch)
+# Trained checkpoints
 
-`checkpoints/full_pool_60m.pt` — frozen weights from `my_run` after ~60M steps
-on `full_pool`, using the **`full` observation tier** (reads opponent elixir,
-so it is simulator-only and not deployable to live play).
+| File | Observation tier | Use |
+|---|---|---|
+| `human_live.pt` | `human`: only what a player can see | live play loads this one |
+| `full_pool_60m.pt` | `full`: also the opponent's exact elixir | simulator only, live play refuses it |
 
-## Benchmark: 50 matches x 4 opponents, `training_mirror` deck
+Both learned the decks of `configs/ladder_decks.yaml` with every card at level 1.
 
-The same checkpoint, the same protocol, measured against two different
-simulators. Nothing about the model changed between these columns.
+## `human_live.pt`
 
-| Opponent | Old physics | **Current physics** | Delta |
-|----------|------------:|--------------------:|------:|
-| Control  | 100% | **96%** | -4% |
-| Siege    | 100% | **92%** | -8% |
-| Rusher   |  72% | **56%** | -16% |
-| Beatdown |  80% | **54%** | -26% |
+It started as a copy of `full_pool_60m.pt` with the opponent's elixir cut out. Then it
+trained on in the simulator with the screen reader's typical errors mixed into what it
+sees: missed and made-up units, wrong cards and sides, shifted positions.
+
+Measured in the simulator, every card at level 1. "The reader's errors" are the mistakes
+that were measured on recorded matches (`docs/VISION.md`), as often and as lasting as
+there. A draw counts as half a win; in brackets the 95% range.
+
+| Player | Wins against the 4 scripted bots, 100 matches |
+|---|---|
+| `human_live.pt`, seeing everything exactly | 69% (59–77) |
+| `human_live.pt`, with the reader's errors | 67% (57–75) |
+| `human_live.pt`, with the errors of the old colour-based reader | 22% (15–31) |
+| `full_pool_60m.pt`, seeing everything exactly | 73% (64–81) |
+| the first card it can pay for, always in the middle, as `dynamic_slots` plays | 12% (7–19) |
+| the same, always at the left bridge | 32% (24–42) |
+| the same, always at the right bridge | 72% (63–80) |
+
+Someone who only ever plays at the right bridge does as well against these bots, so this
+table says little about strength. Direct matches with the same deck on both sides say
+more. `human_live.pt`, with the reader's errors, won:
+
+| Against | Wins |
+|---|---|
+| `full_pool_60m.pt`, seeing everything exactly | 52% of 60 (40–64) |
+| always in the middle | 97% of 20 |
+| always at the left bridge | 75% of 20 |
+| always at the right bridge | 100% of 20 |
+
+[`docs/LIVE_WORKFLOW.md`](../docs/LIVE_WORKFLOW.md) says how to play with it and how to
+train it on with your own deck.
+
+## `full_pool_60m.pt`
+
+The weights of `my_run` after about 60M steps on the `full_pool` stage.
+
+Its benchmark, 50 matches against each of 4 opponents with the `training_mirror` deck,
+on two earlier versions of the simulator:
+
+| Opponent | 13 July 2026 | 31 July 2026 | Change |
+|----------|-----:|-----:|-----:|
+| Control  | 100% | 96% | -4% |
+| Siege    | 100% | 92% | -8% |
+| Rusher   |  72% | 56% | -16% |
+| Beatdown |  80% | 54% | -26% |
 | **Overall** | **88%** | **74%** | **-14%** |
 
-**This drop is not a regression.** It is the simulator getting harder and more
-realistic. Between the two measurements the engine gained body collision with
-obstacle steering, per-card deploy times, real freeze/rage/tornado/poison/clone
-effects, and unit mechanics (charge, ramp-up, death spawns, stun). The old
-number was recorded against a world where a tank could not block, siege
-buildings fired the instant they landed, and Tornado was a mild damage spell.
+The policy is the same in both columns; the simulator got harder and more realistic.
+In between, the engine gained body collision with obstacle steering, per-card deploy
+times, real freeze/rage/tornado/poison/clone effects, and unit mechanics (charge,
+ramp-up, death spawns, stun).
 
-Corroborating detail: average crowns *for* fell 1.75 -> 0.86 while crowns
-*against* fell 0.57 -> 0.18, and matches got longer (180s -> 194s). Both sides
-find it much harder to close out a game, which is exactly what stronger
-defense should look like — not a policy that got worse at attacking.
+**Neither column is a current figure.** In December 2026 the simulator changed again:
+cards may now be placed only where the real game allows it (`docs/SIM_FIDELITY.md`). Two
+win rates can be compared only when both were measured with the same version, so measure
+again before you compare.
 
-The largest losses are against **rusher (-16%) and beatdown (-26%)**, the two
-aggressive archetypes. That is consistent with the known blind spot: punishing
-a rush now requires body-blocking and deploy-timing skills that did not exist
-in the world this policy trained in.
+Raw reports: `artifacts/benchmark_report.json` (13 July),
+`artifacts/benchmark_full_pool_60m_newphysics.json` (31 July).
 
-### What to do with this
+## Measure or train on
 
-Treat **74% as the live baseline** for anything measured today. The 88% figure
-is only meaningful against a simulator that no longer exists, and comparing new
-runs to it will make real progress look like regression.
-
-Retraining under current physics is expected to recover a good part of the gap:
-these numbers measure a policy playing a game it was never trained on.
-
-Raw reports: `artifacts/benchmark_report.json` (old),
-`artifacts/benchmark_full_pool_60m_newphysics.json` (current).
-
-## Load
-
-```bash
-.\.venv\Scripts\activate
+```bat
 python -m src.eval --checkpoint checkpoints/full_pool_60m.pt --matches 50
+python -m src.agent.train --run continue --stage full_pool --resume checkpoints/full_pool_60m.pt --seed 0 --global-step-start 60000000
 ```
 
-Or resume training:
+`--global-step-start` matters when you resume: the reward and entropy schedules follow
+the global step, so without it both restart from step 0 on a network that is already
+deep into training.
 
-```bash
-python -m src.agent.train --run continue --stage full_pool \
-  --resume checkpoints/full_pool_60m.pt --seed 0 --global-step-start 60000000
+## Regression gate (`checkpoints/best/`)
+
+```bat
+python -m src.eval.regression --candidate checkpoints/full_pool_60m.pt --matches 50
 ```
 
-`--global-step-start` matters on a resume: the reward-anneal and entropy
-schedules are keyed off the global step, so omitting it restarts both from
-their step-0 values on a network that is already deep into training.
+The first run copies its candidate to `checkpoints/best/model.pt` and its win rates to
+`scores.json` next to it. Every later candidate must come within 5 points of them against
+every opponent; then it becomes the new best. If not, the command exits with 1, so it can
+guard a training pipeline.
 
-## Regression gate baseline (`checkpoints/best/`)
-
-Established 2026-07-31 under current physics via:
-
-```bash
-python -m src.eval.regression --candidate <ckpt> --matches 50
-```
-
-`checkpoints/best/model.pt` currently holds `full_pool_60m.pt`, with
-`scores.json` as the bar a candidate must clear. The gate exits **1** on
-regression, so it can front a training pipeline. Verified working: the
-17.1M-step restricted policy is correctly rejected against this baseline.
-
-Note the baseline scores are noisier than the headline benchmark above
-(fewer matches per opponent); use `--matches 50` when promoting for real.
+The folder is not in the repository, so set the bar with a policy you trust first. Set it
+again (delete the folder) whenever the simulator changes.
