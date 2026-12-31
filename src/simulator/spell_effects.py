@@ -35,7 +35,7 @@ from src.simulator.targeting import dist
 
 if TYPE_CHECKING:
     from src.simulator.engine import BattleEngine
-    from src.simulator.entities import PendingSpell, Unit
+    from src.simulator.entities import PendingSpell, Tower, Unit
 
 FREEZE_DURATION = 4.0
 RAGE_DURATION = 6.0
@@ -103,18 +103,13 @@ def reschedule(spell: "PendingSpell", engine: "BattleEngine") -> None:
         zone_until=spell.zone_until))
 
 
-def apply_freeze(spell: "PendingSpell", engine: "BattleEngine", enemy_units: list["Unit"]) -> None:
-    """Stun affected troops/buildings: no targeting, movement, or attacks.
-
-    Also resets charge, inferno ramp, and the attack wind-up — see
-    `mechanics.on_stun`. Freeze is just a very long stun.
-    """
+def apply_freeze(spell: "PendingSpell", engine: "BattleEngine",
+                 enemies: list["Unit | Tower"]) -> None:
+    """Freeze is just a very long stun: no targeting, movement, or attacks, and
+    charge, inferno ramp and attack wind-up start again (`mechanics.on_stun`)."""
     from src.simulator import mechanics
 
-    for u in enemy_units:
-        if u.hp > 0 and dist(spell.x, spell.y, u.x, u.y) <= spell.radius + u.radius:
-            u.frozen_until = engine.time + FREEZE_DURATION
-            mechanics.on_stun(u)
+    mechanics.apply_stun(engine, enemies, spell.x, spell.y, spell.radius, FREEZE_DURATION)
 
 
 def apply_rage(spell: "PendingSpell", engine: "BattleEngine", friendly_units: list["Unit"]) -> None:

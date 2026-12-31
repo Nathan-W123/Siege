@@ -32,6 +32,9 @@ class Unit:
     shield_until: float = 0.0     # sim time when shield expires
     speed_multiplier: float = 1.0
     frozen_until: float = 0.0     # sim time when a freeze/stun effect expires
+    slow_walk: float = 0.0        # share of its walking speed that a slow takes
+    slow_hits: float = 0.0        # the same for how fast it hits
+    slowed_until: float = 0.0     # sim time when the slow ends
     deployed_at: float = 0.0      # sim time this unit was spawned
     # Charge/ramp state (#36). Both are "wind-ups" that a stun resets, which
     # is the mechanic behind zapping a Sparky or an Inferno Tower.
@@ -74,6 +77,10 @@ class Tower:
     cooldown: float = 0.0
     target_id: int | None = None
     activated: bool = False       # king starts False until triggered; always set explicitly at construction
+    frozen_until: float = 0.0     # stuns, freezes and slows work on towers as on units
+    slow_walk: float = 0.0
+    slow_hits: float = 0.0
+    slowed_until: float = 0.0
     radius: float = TOWER_RADIUS
     flying: ClassVar[bool] = False
 

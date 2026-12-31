@@ -42,9 +42,9 @@ def apply_attack(
     enemy_units: list[Unit],
     events: list[dict],
     damage_scale: float = 1.0,
-) -> list[Unit]:
+) -> list[Unit | Tower]:
     """Deal one hit; splash attackers damage everything legal around the target.
-    Returns the units it hit.
+    Returns everything it hit.
 
     `damage_scale` carries the per-hit multipliers that live outside the
     attacker's persistent state — charge and inferno ramp (see
@@ -56,12 +56,11 @@ def apply_attack(
     if isinstance(attacker, Unit):
         dmg *= attacker.damage_multiplier
     splash = getattr(attacker.stats, "splash_radius", 0.0)
-    hit: list[Unit] = []
+    hit: list[Unit | Tower] = [target]
     if isinstance(target, Tower):
         damage_tower(target, dmg, events)
     else:
         damage_unit(target, dmg, events)
-        hit.append(target)
     if splash > 0 and not isinstance(target, Tower):
         for e in enemy_units:
             if e.id == target.id or e.hp <= 0:

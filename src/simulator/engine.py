@@ -271,23 +271,25 @@ class BattleEngine:
                 combat.resolve_spell(s, self.units_of(s.side.other),
                                      self.towers_of(s.side.other), events)
             if s.card_name == "freeze":
-                spell_effects.apply_freeze(s, self, self.units_of(s.side.other))
+                spell_effects.apply_freeze(s, self, self.units_of(s.side.other)
+                                           + self.towers_of(s.side.other))
             elif s.card_name == "tornado":
                 spell_effects.apply_tornado(s, self, self.units_of(s.side.other))
             # Zap/Lightning-style stuns reset charge, inferno ramp, and the
             # attack wind-up; see mechanics.on_stun.
             stats = self.cards.get(s.card_name)
             if stats is not None and stats.stun_duration > 0:
-                mechanics.apply_stun(self, self.units_of(s.side.other),
+                mechanics.apply_stun(self, self.units_of(s.side.other)
+                                     + self.towers_of(s.side.other),
                                      s.x, s.y, s.radius, stats.stun_duration)
             mechanics.spawn_from_spell(s, self, events)
             spell_effects.reschedule(s, self)
 
         # 3. Tower attacks
         for t in self.towers:
-            if t.hp <= 0 or not t.activated:
+            if t.hp <= 0 or not t.activated or self._is_frozen(t):
                 continue
-            t.cooldown = max(0.0, t.cooldown - dt)
+            t.cooldown = max(0.0, t.cooldown - dt * mechanics.hit_pace(t, self.time))
             tgt = self._by_id.get(t.target_id) if t.target_id else None
             if not targeting.tower_keeps_lock(t, tgt):
                 t.target_id = targeting.tower_acquire(t, self.units_of(t.side.other))
@@ -316,7 +318,8 @@ class BattleEngine:
             if targeting.dist(u.x, u.y, tgt.x, tgt.y) > reach:
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
                 nx, ny = movement.next_position(
-                    u, wx, wy, dt, extra_speed=mechanics.charge_speed(u))
+                    u, wx, wy, dt, extra_speed=(mechanics.charge_speed(u)
+                                                * mechanics.walk_pace(u, self.time)))
                 nx, ny = movement.avoid_obstacle(u, nx, ny, self.units, self.arena)
                 if collision.blocked(u, nx, ny, self.units):
                     # Body-blocked: a banked charge is lost, which is what
@@ -331,7 +334,7 @@ class BattleEngine:
         for u in self.units:
             if u.hp <= 0 or self._is_inactive(u):
                 continue
-            u.cooldown = max(0.0, u.cooldown - dt)
+            u.cooldown = max(0.0, u.cooldown - dt * mechanics.hit_pace(u, self.time))
             tgt = self._by_id.get(u.target_id) if u.target_id else None
             mechanics.advance_ramp(u, u.target_id if tgt is not None else None, dt)
             if tgt is None or getattr(tgt, "hp", 0) <= 0 or u.cooldown > TIME_EPS:
@@ -380,7 +383,7 @@ class BattleEngine:
     def _king_of(self, side: Side) -> Tower:
         return next(t for t in self.towers if t.side == side and t.is_king)
 
-    def _is_frozen(self, u: Unit) -> bool:
+    def _is_frozen(self, u: Unit | Tower) -> bool:
         return bool(u.frozen_until) and self.time < u.frozen_until - TIME_EPS
 
     def _is_deploying(self, u: Unit) -> bool:

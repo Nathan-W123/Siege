@@ -174,6 +174,57 @@ def test_stun_resets_charge_ramp_and_the_attack_wind_up(cards):
     assert sparky.ramp_time == 0.0
 
 
+@pytest.mark.parametrize("name,seconds", [("zap", 0.5), ("freeze", spell_effects.FREEZE_DURATION)])
+def test_a_stun_silences_a_tower_and_makes_it_look_again(cards, arena, name, seconds):
+    eng = make_engine(cards, arena)
+    tower = next(t for t in eng.towers if t.side == Side.TOP and t.kind == "princess_left")
+    victim = spawn_unit(eng, cards["giant"], Side.BOTTOM, tower.x, tower.y - 5.0)
+    for _ in range(10):
+        eng.tick()
+    assert tower.target_id == victim.id
+    eng.spells.append(eng.cast(Side.BOTTOM, cards[name], tower.x, tower.y))
+    eng.spells[-1].resolve_at = eng.time
+    eng.tick()
+    stunned_at, health = eng.time, victim.hp
+    assert tower.target_id is None
+    while victim.hp == health:
+        assert eng.time < stunned_at + seconds + 2.0
+        eng.tick()
+    # The stun itself and then a whole wind-up.
+    assert eng.time - stunned_at == pytest.approx(seconds + tower.stats.hit_speed, abs=0.21)
+
+
+# -------------------------------------------------------------------- slow
+
+
+def test_a_slow_takes_its_share_of_walking_and_hitting(cards, arena):
+    def after(share):
+        eng = kings_only(make_engine(cards, arena))
+        walker = spawn_unit(eng, cards["knight"], Side.BOTTOM, 3.5, 8.0)
+        hitter = spawn_unit(eng, cards["knight"], Side.BOTTOM, 14.5, 10.0)
+        victim = spawn_unit(eng, cards["golem"], Side.TOP, 14.5, 11.5)
+        for u in (walker, hitter):
+            mechanics.slow(u, eng.time, 10.0, share, share)
+        for _ in range(60):
+            eng.tick()
+        return walker.y - 8.0, cards["golem"].hp - victim.hp
+
+    (way, damage), (short_way, less_damage) = after(0.0), after(0.5)
+    assert short_way == pytest.approx(way / 2, rel=0.05)
+    assert less_damage == pytest.approx(damage / 2, abs=cards["knight"].damage)
+
+
+def test_the_stronger_of_two_slows_counts_until_it_ends(cards):
+    knight = _fake(cards["knight"])
+    mechanics.slow(knight, 0.0, 2.0, 0.35, 0.35)
+    mechanics.slow(knight, 1.0, 5.0, 0.15, 0.0)
+    assert mechanics.walk_pace(knight, 1.5) == pytest.approx(0.65)
+    assert mechanics.walk_pace(knight, 2.0) == 1.0
+    mechanics.slow(knight, 2.0, 5.0, 0.15, 0.0)
+    assert mechanics.walk_pace(knight, 3.0) == pytest.approx(0.85)
+    assert mechanics.hit_pace(knight, 3.0) == 1.0
+
+
 def test_zap_resets_a_sparky_about_to_fire(cards, arena):
     """The play: a 2-elixir Zap costs Sparky its whole 4-second wind-up."""
     eng = kings_only(make_engine(cards, arena))

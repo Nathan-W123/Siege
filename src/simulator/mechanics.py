@@ -40,11 +40,12 @@ from typing import TYPE_CHECKING
 
 from src.simulator import combat
 from src.simulator.constants import TIME_EPS, Side
+from src.simulator.entities import Tower, Unit
 from src.simulator.targeting import dist
 
 if TYPE_CHECKING:
     from src.simulator.engine import BattleEngine
-    from src.simulator.entities import PendingSpell, Unit
+    from src.simulator.entities import PendingSpell
 
 # How far in front of a building's middle its units come out: a building is
 # three tiles deep, and a unit half a tile in radius.
@@ -132,32 +133,55 @@ def on_attack(unit: "Unit") -> None:
 # ----------------------------------------------------------------- stun
 
 
-def on_stun(unit: "Unit") -> None:
+def on_stun(body: Unit | Tower) -> None:
     """Everything a stun resets.
 
     The attack cooldown goes back to full, which is why a 0.5s Zap costs a
     Sparky its entire 4-second wind-up rather than half a second. The target is
     let go: an X-Bow that was hitting a tower then takes whatever is nearest.
     """
-    break_charge(unit)
-    break_ramp(unit)
-    unit.cooldown = unit.stats.hit_speed
-    unit.target_id = None
+    if isinstance(body, Unit):
+        break_charge(body)
+        break_ramp(body)
+    body.cooldown = body.stats.hit_speed
+    body.target_id = None
 
 
-def apply_stun(engine: "BattleEngine", units: list["Unit"], x: float, y: float,
+def apply_stun(engine: "BattleEngine", bodies: list[Unit | Tower], x: float, y: float,
                radius: float, duration: float) -> None:
-    """Stun every unit in radius for `duration` seconds."""
+    """Stun every unit and tower in radius for `duration` seconds."""
     if duration <= 0:
         return
-    for u in units:
-        if u.hp > 0 and dist(x, y, u.x, u.y) <= radius + u.radius:
-            stun(u, engine.time + duration)
+    for b in bodies:
+        if b.hp > 0 and dist(x, y, b.x, b.y) <= radius + b.radius:
+            stun(b, engine.time + duration)
 
 
-def stun(unit: "Unit", until: float) -> None:
-    unit.frozen_until = max(unit.frozen_until, until)
-    on_stun(unit)
+def stun(body: Unit | Tower, until: float) -> None:
+    body.frozen_until = max(body.frozen_until, until)
+    on_stun(body)
+
+
+# -------------------------------------------------------------------- slow
+
+
+def slow(body: Unit | Tower, now: float, seconds: float, walk: float, hits: float) -> None:
+    """Take a share off how fast `body` walks and hits (Ice Wizard: 0.35 of both).
+
+    Of two slows only the stronger one works, as long as it lasts.
+    """
+    if now < body.slowed_until - TIME_EPS and body.slow_walk + body.slow_hits > walk + hits:
+        return
+    body.slow_walk, body.slow_hits = walk, hits
+    body.slowed_until = now + seconds
+
+
+def walk_pace(unit: Unit, now: float) -> float:
+    return 1.0 - unit.slow_walk if now < unit.slowed_until - TIME_EPS else 1.0
+
+
+def hit_pace(body: Unit | Tower, now: float) -> float:
+    return 1.0 - body.slow_hits if now < body.slowed_until - TIME_EPS else 1.0
 
 
 # ------------------------------------------------------ bringing other units
