@@ -62,6 +62,10 @@ _LONG_AGO = -1000.0
 # What the enemy is taken to have while moves are tried out. Nobody can see it.
 ENEMY_ELIXIR = 5.0
 
+# One bar on the screen, two units in the simulator: at half its health a Cannon Cart
+# loses its wheels, and the rest of it stands there as a cannon.
+_SECOND_HALF = {"cannon_cart": "broken_cannon"}
+
 
 @dataclass
 class PerceivedUnit:
@@ -167,9 +171,13 @@ class ShadowEngine:
                 king.activated = True
 
     def _spawn(self, engine: BattleEngine, perceived: PerceivedUnit) -> None:
-        stats = self.cards.get(perceived.card) or self.cards[self.fallback_card]
+        card, health = perceived.card, max(0.0, min(perceived.hp_fraction, 1.0))
+        if card in _SECOND_HALF:
+            card, health = ((card, 2 * health - 1) if health > 0.5
+                            else (_SECOND_HALF[card], 2 * health))
+        stats = self.cards.get(card) or self.cards[self.fallback_card]
         side = Side.TOP if perceived.hostile else Side.BOTTOM
-        hp = max(1.0, stats.hp * max(0.0, min(perceived.hp_fraction, 1.0)))
+        hp = max(1.0, stats.hp * health)
         unit = Unit(
             id=engine._new_id(), stats=stats, side=side,
             x=min(max(perceived.tile_x, 0.0), engine.arena.width - 0.01),

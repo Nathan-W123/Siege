@@ -104,6 +104,17 @@ def test_only_a_unit_at_full_health_still_has_its_shield(shadow, cards, health, 
     assert engine.units[0].shield_hp == (cards["dark_prince"].shield if shield else 0.0)
 
 
+@pytest.mark.parametrize("bar,name,left", [
+    (1.0, "cannon_cart", 1.0), (0.75, "cannon_cart", 0.5), (0.4, "broken_cannon", 0.8)])
+def test_a_cannon_cart_loses_its_wheels_at_half_its_bar(shadow, cards, bar, name, left):
+    """The game shows one bar for what are two units here, one after the other."""
+    engine = shadow.build(_obs(units=[
+        PerceivedUnit(card="cannon_cart", tile_x=9.0, tile_y=20.0, hostile=True,
+                      hp_fraction=bar, hp_confident=True)]))
+    assert engine.units[0].stats.name == name
+    assert engine.units[0].hp == pytest.approx(cards[name].hp * left)
+
+
 def test_unidentified_detections_still_appear(shadow):
     """An abstaining classifier must not make a unit vanish — position and
     team alone recover most of the observation."""
