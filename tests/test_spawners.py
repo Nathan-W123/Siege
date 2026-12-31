@@ -396,7 +396,8 @@ def test_the_evolved_battle_ram_goes_on(cards, arena):
     charged = 2 * ram.stats.damage
     hits = [e["amount"] for e in run(engine, 10.0) if e["type"] == "tower_damage"]
     assert ram in engine.units
-    assert len(hits) >= 3 and set(hits) == {charged}, "it bounces off far enough to charge again"
+    # It bounces off far enough to charge again, but since December 2026 that is worth half.
+    assert len(hits) >= 3 and hits == [charged] + [charged / 2] * (len(hits) - 1)
 
 
 @pytest.mark.parametrize("name", ["ice_spirit", "fire_spirits", "heal_spirit", "wall_breakers"])

@@ -197,6 +197,8 @@ def attack_scale(unit: "Unit") -> float:
         scale *= unit.stats.dash_damage / unit.stats.damage
     if unit.charged and has_charge(unit):
         scale *= unit.stats.charge_damage_multiplier
+        if unit.charges_spent:
+            scale *= unit.stats.charge_later
     return scale
 
 
@@ -235,6 +237,7 @@ def on_attack(unit: "Unit") -> None:
     Bandit in the 0.1 s after it either, so it ends when she moves next (`aim_dash`)."""
     if unit.charged:
         break_charge(unit)
+        unit.charges_spent += 1
 
 
 def heal(engine: "BattleEngine", side: Side, x: float, y: float, radius: float,

@@ -479,6 +479,8 @@ cards:
     range: {today: 6.0, changed: [2024-01]}
   bats_evo:
     hp: {today: 48, level_11: 122, changed: [deckai]}
+  battle_ram_evo:
+    charge_later: {today: 0.5, changed: [2026-12], note: 286 of 573}
   wizard_evo:
     shield: {today: 83, level_11: 176, changed: [2026-09]}
   skeleton_barrel_evo:

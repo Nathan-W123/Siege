@@ -131,7 +131,9 @@ class CardStats:
     # that don't have the mechanic need no entry in cards.yaml.
     #   charge_*      Prince/Battle Ram/Dark Prince/Ram Rider: move
     #                 `charge_distance` tiles unimpeded, then hit harder and move
-    #                 faster until the charge is spent or broken.
+    #                 faster until the charge is spent or broken. `charge_later`: the
+    #                 share of that damage which the evolved Battle Ram does when it
+    #                 has bounced off and comes again.
     #   hides_after   Royal Ghost, Tesla: nobody can aim at it any more when it has
     #                 had no target in reach for this many seconds, and at a troop
     #                 not from the moment it is played either. A building is
@@ -169,6 +171,7 @@ class CardStats:
     #                 he leaves stays for `death_rage` seconds, longer than the card's.
     charge_distance: float = 0.0
     charge_damage_multiplier: float = 2.0
+    charge_later: float = 1.0
     charge_speed_multiplier: float = 2.0
     hides_after: float = 0.0
     up_time: float = 0.0
