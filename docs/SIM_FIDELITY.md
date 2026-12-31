@@ -72,9 +72,17 @@ by the `rarity` that every card and every unit carries; a Common keeps its numbe
 | Princess tower, health / damage | 3584 / 128 | 3052 / 109 | 3052 / 109 |
 | King tower, health / damage | 6144 / 128 | 4824 / 109 | 4824 / 109 |
 
-The level file scales cards and towers by one ladder (`GROWTH` in `src/simulator/cards.py`).
-From its first level on a card has the very numbers of the game, all 3,644 of the table. Below
-that there is no such card in the game, and it keeps fractions.
+The level file scales cards and towers by one ladder (`GROWTH` in `src/simulator/cards.py`), up
+to level 16. The game has one whole number for every amount, that of level 1 even if the card
+begins later. At any other level it is this number times the ladder, without the fraction: the
+282 health of a Musketeer are 721 at level 11 and 1,153 at level 16. `load_cards()` has the same
+whole numbers. This rule is newer than the table, whose cards had a ladder each from their own
+first level. It came with the
+[update of 31 March 2025](https://supercell.com/en/games/clashroyale/blog/release-notes/april-update/),
+which says no more than "stats scale more consistently across rarities"; but on
+[deckai.app](https://deckai.app/wiki/cards/), which shows all levels of all cards, 448 of 456
+columns follow it to the last digit, all but towers and damage per second. A number that Supercell
+wrote before that day can be up to 3 off now.
 
 Towers grow more slowly than cards up to level 9 and like them from there on. So
 `configs/arena.yaml` has the towers of level 11 divided by what a Common gains up to there
@@ -102,12 +110,14 @@ too.
 The table knows Supercell's changes of August 2023 and none of October 2023: its Tesla hits every
 1.1 s already, its Bomb Tower still every 1.6 s. Numbers have changed in almost every month since.
 `configs/balance_changes.yaml` holds what is different today, after the changes of 16 December
-2026: 240 numbers of 100 cards and six of rules, each with its months and their pages. The largest,
+2026: 289 numbers of 114 cards and six of rules, each with its months and their pages. The largest,
 at level 11:
 
 | Card | What | Table | Today | Last changed |
 |---|---|---|---|---|
 | Furnace | what it is | a building for 28 s | a troop: 727 health, 179 damage every 1.7 s | December 2026 |
+| Goblin Hut | what it brings | 3 Spear Goblins every 11 s | one every 2.4 s, but only while an enemy troop is near | December 2026 |
+| Rascals | the Boy's damage | 133 | 217 | November 2025 |
 | Battle Healer | damage, every | 148, 1.5 s | 268, 2 s | August 2026 |
 | Golemite | damage | 49 | 84 | August 2025 |
 | X-Bow | damage, every | 41, 0.3 s | 61, 0.4 s | October 2026 |
@@ -121,12 +131,14 @@ at level 11:
 | Graveyard | Skeletons | 15 | 12 | June 2026 |
 
 A change counts when its "before" is the number of the table or of the month before. For February,
-April, September and December 2024 no page could be found, and that of March 2024 is another
-site's. The Furnace's damage is not from Supercell either; two other sites agree on it. Four steps
-are on no page that we could read, only the numbers after them: X-Bow 41 to 43 damage, Dart Goblin
-135 to 133, Electro Giant 128 to 50 on towers, and the Three Musketeers of November 2025. Where a
-page has only a percentage (Snowball, Lava Hound, Goblin Drill, the Guards' shield), the number is
-worked out.
+April, September and December 2024 there is no page in any language, and that of March 2024 is left
+only in Chinese. November 2026 has none because its changes came on 19 October. What Supercell's
+pages do not name is from deckai.app, marked `deckai` in the file, like the damage of the Furnace,
+the Ronin and Goblinstein's Monster, and it confirms the numbers for which a page has only a
+percentage. Where both have a number they agree, but for the changes of December, which deckai.app
+did not have yet. Four steps are on no page that we could read, only the numbers after them: X-Bow
+41 to 43 damage and Dart Goblin 135 to 133 (perhaps with the whole numbers of March 2025), Electro
+Giant 128 to 50 on towers, and the Three Musketeers of November 2025.
 
 Pages name the first hit only when it changes. Where only `hit_speed` did, `load_time` has moved
 with it, and the first hit comes when it came before.
@@ -294,7 +306,7 @@ Five cards also do something where they are played, long before they can act (`l
 | Electro Wizard | 3.0 tiles | 159, none to towers | stun of 0.5 s |
 | Ice Wizard | 3.0 tiles | 69, none to towers | his slow for 1 s |
 | Mega Knight | 2.2 tiles, on the ground, 0.3 s later | 355, towers too | 1 tile back |
-| Goblin Drill | 2.0 tiles, on the ground | 51, a quarter of it to towers | 1 tile back |
+| Goblin Drill | 2.0 tiles, on the ground | 52, a quarter of it to towers | 1 tile back |
 | Battle Healer | 2.5 tiles, own troops instead | | gives them 95 |
 
 The range of a shot counts from its thrower, though it starts a little in front of him
@@ -345,15 +357,17 @@ One can walk away from a bomb, and nobody can stop it.
 ## Spells
 
 Every spell was one hit on everything in its circle, a fixed time after it was played.
-Damage is given for the first level of the card.
+Damage is given for the first level of the card, that of Goblin Curse and Vines for level 1.
 
 | Card | It was | It is |
 |---|---|---|
 | Arrows | one hit of 48 | three waves of 48, 0.2 s apart |
 | Lightning | hit all in its circle | three strikes 0.46 s apart, each at the one with the most health left; towers count |
 | Earthquake | one hit of 120 on all | 39 a second for 3 s, 3.5 times that on buildings, 60% on towers; ground units walk at half speed until it ends |
-| Poison | 40 a second, 35% on towers | 57 a second for 8 s, 23% on towers; who is in it walks 15% slower, and still for a second after it |
-| Tornado | 40 once, everybody dragged up to 8.8 tiles | 53 once, 17% on towers; a Knight is dragged 4.5 tiles, a Giant 3.4; not a building, nor who is still being placed |
+| Poison | 40 a second, 35% on towers | 57 a second for 8 s, 22% on towers; who is in it walks 15% slower, and still for a second after it |
+| Goblin Curse | one hit of 60 | 14 a second for 6 s, 29% on towers; slows like Poison |
+| Vines | one hit of 120 on all in the circle | take the three with the most health, towers and buildings too, hold them for 2 s and hurt them every half second: 30, on towers 23% |
+| Tornado | 40 once, everybody dragged up to 8.8 tiles | 53 once, 27% on towers; a Knight is dragged 4.5 tiles, a Giant 3.4; not a building, nor who is still being placed |
 | Freeze | no damage, 4 s | 93, and 3.5 s |
 | Giant Snowball | one hit | also slows walking and hitting by 30% for 3 s |
 | Rage | own troops walk 35% faster and hit 35% harder within 5 tiles | walking, hitting and calling others at 130% within 3 tiles for 4.5 s (a Lumberjack's 5.5 s), for buildings and towers too; stays for up to a second on who leaves; 112 damage once |
@@ -396,7 +410,10 @@ Void is that of its rework
 ([Supercell, August 2026](https://supercell.com/en/games/clashroyale/blog/news/final-august-balance-changes-826/))
 with the changes of October and December; that it strikes three times within 2.5 tiles is older
 ([March 2025](https://theriagames.com/clash-royale/guides/void-unleashed-challenge)). Tornado hurts
-once since April 2025, and which of its two hits is left no page says; here it is the first.
+once since April 2025. That its first hit is the one that is left follows from the damage a second
+that deckai.app shows: one hit in 0.55 s, and the next would come after its end. Vines did
+[405 in five hits](https://www.lootbar.com/blog/en/best-vines-decks-in-clash-royale.html) while they
+held for 2.5 s, so four are left of them.
 Earthquake's `building_damage_percent` 350 means 3.5 times: players' damage tables give 381 on a
 building against 109 on a troop. Tornado's pull, Lightning's order, the time a push takes, whom
 The Log moves and the shape of the rings are crforge's.
@@ -412,8 +429,8 @@ they are played for:
 | Card | What it brings |
 |---|---|
 | Tombstone | 2 Skeletons every 4 s for 30 s, 4 at its end |
-| Furnace, now a troop | 1 Fire Spirit every 6 s, 1 when it falls |
-| Goblin Hut | 3 Spear Goblins every 11 s for 29 s, 1 at its end |
+| Furnace, now a troop | 1 Fire Spirit every 6 s |
+| Goblin Hut | 1 Spear Goblin every 2.4 s while an enemy troop is within 6 tiles, for 30 s; 1 at its end |
 | Barbarian Hut | 3 Barbarians every 15 s for 30 s, 1 at its end |
 | Goblin Cage | a Goblin Brawler at its end, after 20 s at the latest |
 | Goblin Drill, now a building | 1 Goblin every 3 s for 10 s, 2 at its end |
@@ -424,7 +441,9 @@ they are played for:
 | Skeleton Barrel, now a flying troop | 7 Skeletons and 64 damage where it falls, 0.6 s later |
 | Barbarian Barrel, Royal Delivery | 1 Barbarian, 1 Royal Recruit |
 | Battle Ram, Goblin Giant | 2 Barbarians, 2 Spear Goblins when they fall |
+| Cannon Cart | a cannon with the other half of its health, which stands there for 30 s |
 | Goblin Gang | 3 Spear Goblins behind its 3 Goblins |
+| Rascals, Goblinstein | 2 Girls behind the Boy, the Doctor behind his Monster |
 | Elixir Golem | 2 halves, then 4 small ones; the enemy gets 1, 1 and 2 elixir for them |
 | Phoenix | an egg with 262 health where she falls. After 3.8 s she hatches from it, as strong as before, and acts 0.73 s later (`spawn_once`). If the egg is broken before, nothing comes |
 | Elixir Collector | 8 elixir in 110 s |
@@ -434,7 +453,8 @@ destroyed. A freeze or stun delays its next wave, and a Rage hurries it.
 
 Spirits, Wall Breakers and the Battle Ram are gone with their first hit; they used
 to stay and hit again. The Ice Spirit stops what it hits for 1.1 s. The evolved Battle Ram
-bounces off and rams again; how far it bounces no source says.
+bounces off and rams again, since December 2026 with half of its first damage; how far it bounces
+no source says.
 
 *Why it matters:* 51 of the 70 ladder decks hold a card that this changes (23 of them only
 the Ice Spirit), and 10 hold Graveyard, Tombstone, Furnace or Goblin Hut. A policy could
@@ -468,20 +488,21 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
 
 **Not in the simulator**
 
-- **What Supercell has rebuilt since the table** is here only in part. The Furnace walks and shoots.
-  No page says when its first shot comes, how wide it is, or whether it still leaves a Fire Spirit
-  when it falls; here it does, as the building did. The Goblin Hut is the old one: today it has
-  1,180 health and lets one Spear Goblin out every 2.4 s, but only while enemies are near. The Three
-  Musketeers have their new health, but not their second weapon. Abilities work once since August
-  2026 and charge again here.
-- The Cannon Cart has the half of its health that it drives with, and leaves no cannon with the
-  other. Vines hit all in their circle once, not the three with the most health, and hold nobody.
-  Mother Witch and Goblin Curse turn nobody into a pig or a goblin. The Skeleton King collects no
+- **What Supercell has rebuilt since the table** is here only in part. The Furnace walks and shoots,
+  but no page says when its first shot comes or how wide it is. The Goblin Hut stays shut until an
+  enemy troop is near; that near means 6 tiles is only from a search result (Fandom and RoyaleAPI
+  refuse to be read by programs), and that the first Spear Goblin then comes at once is assumed. The
+  Three Musketeers have their new numbers, but not their second weapon.
+- Abilities work once, Boss Bandit's twice, as in the game since August 2026, and go off by
+  themselves after a time. What they do is mostly an estimate: the Little Prince calls a Knight
+  instead of his Guardienne, the Goblinstein four Goblins instead of his lightning.
+- Vines bring no flyer down. Mother Witch and Goblin Curse turn nobody into a pig or a goblin. The
+  Goblin Machine fires no rocket, and the Ronin parries nothing. The Skeleton King collects no
   souls. The Suspicious Bush hides nobody. The Mega Knight does not jump. The Monk's third blow is
   like his others: in the game it does 420 instead of 140 and throws whom it hits 1.8 tiles back,
-  heavy ones too. The Electro Dragon has a circle instead of a chain. Rascals are three equal units.
+  heavy ones too. The Electro Dragon has a circle instead of a chain.
 - An evolution differs from its card only in numbers: no Knight's shield, no Hunter's net, no
-  Skeletons that multiply. Abilities of champions and heroes are estimates.
+  Skeletons that multiply.
 - Which copy of a card is the evolved one (every third or so) is not counted: a deck holds
   either the card or its evolution.
 
@@ -504,16 +525,19 @@ Tombstone, one elixir for each Goblin of a barrel. It used to count them on top 
   (`configs/card_levels.yaml`), not the level of the card that brings it. A level given for a card
   counts for its evolution, not for its hero.
 - At level 1, where training runs, 4% of all pairs of cards and towers need one hit fewer than at
-  level 11, mostly where it takes five or more.
+  level 11, almost always where it takes five or more. Level 1 has no fractions to lose.
 - Units turn at once, and Clone's copies wait for the normal second before they act. Healing
   comes at once, in the game over a second. A Phoenix's egg can be aimed at from the first moment,
   in the game only after 0.3 s.
 
 **Numbers without a source.** Goblin Machine, Suspicious Bush, Goblin Curse, Vines, Ronin, Little
-Prince, Boss Bandit and Goblinstein are not in the table. What Supercell's pages name of them is in,
-the rest is estimated. Little Prince's health is from
-[an article of November 2023](https://mobilematters.gg/clash-royale/clash-royale-little-prince).
-Royal Delivery and Barbarian Barrel have no share for towers anywhere and keep 35%.
+Prince, Boss Bandit and Goblinstein are not in the table. What Supercell's pages and deckai.app name
+of them is in, the rest is estimated: when most of them hit first, how wide they are, and all of the
+Suspicious Bush. (In the game it has 81 health, nobody sees it, and at a building Goblins with 256
+damage jump out of it.) Little Prince's health is from
+[an article of November 2023](https://mobilematters.gg/clash-royale/clash-royale-little-prince)
+and still the same on deckai.app. Royal Delivery and Barbarian Barrel have no share for towers
+anywhere and keep 35%. The Rascal Girls stand behind the Boy, but how far no page says.
 
 **The bots** became better on the same day. They had never played Balloon, Golem, Lava Hound, Ram
 Rider, Royal Giant or Royal Hogs, and had thrown their cheapest spell at empty ground to get at the
@@ -528,8 +552,7 @@ spell at where somebody stands when they play it; those that walk may be gone wh
 of the table (`configs/reference_card_stats.json`, renewed with `--refresh`) on which it lays
 Supercell's changes since (`configs/balance_changes.yaml`), and can rewrite them with `--apply`. It
 leaves alone what it cannot compare: spells with an effect of their own, and cards whose row
-describes something else than ours (huts, Furnace, Rascals, Skeleton Barrel). The tests hold these
-numbers.
+describes something else than ours (huts, Furnace, Skeleton Barrel). The tests hold these numbers.
 
 **When Supercell changes numbers again:** put each into `balance_changes.yaml`, with the month and
 its page, and into the card file. `tests/test_balance_changes.py` says what the simulator does not
@@ -551,10 +574,9 @@ Earlier changes of the rules: 31 July 2026 (211 numbers taken from the table), 3
 1. **Real-match error analysis.** Once live play runs a `human`-tier policy end to end, log where
    the simulator expected something else than what happened. That should decide the next round of
    this list.
-2. **The Goblin Hut** as it is today, when its reach and its lifetime can be read somewhere, and
-   Supercell's changes of every new month.
-3. **Flight time of shots**, then the simplified abilities, as far as matches show that they
-   matter.
+2. **Supercell's changes of every new month**, and the abilities, as far as numbers for them can be
+   read somewhere: 17 of the 70 ladder decks hold a hero or champion.
+3. **Flight time of shots**, as far as matches show that it matters.
 
 Tests: `tests/test_levels.py`, `test_sync_card_stats.py`, `test_balance_changes.py`,
 `test_heroes_evolutions.py` (numbers),
