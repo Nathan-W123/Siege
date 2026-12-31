@@ -364,6 +364,13 @@ def test_each_pellet_ends_at_the_first_body(cards, arena):
     assert lost(behind) == 5 * pellet
 
 
+def test_in_a_crowd_at_his_feet_all_pellets_hit_the_one_in_front(cards, arena):
+    engine = quiet(cards, arena)
+    crowd = [bag(engine, Side.BOTTOM, 9.0 + dx, 9.6) for dx in (-1.0, -0.5, 0.0, 0.5, 1.0)]
+    strike(engine, spawn_unit(engine, cards["hunter"], Side.BOTTOM, 9.0, 8.0))
+    assert [lost(b) / cards["hunter"].damage for b in crowd] == [0, 0, 10, 0, 0]
+
+
 @BOTH_SIDES
 def test_a_hunters_fan_catches_a_crowd(cards, arena, side):
     """The tenth pellet, the outermost, flies to the same side of the board for both."""
