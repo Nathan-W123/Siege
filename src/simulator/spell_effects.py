@@ -23,11 +23,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, NamedTuple
 
 from src.simulator import combat, mechanics, movement
+from src.simulator.entities import Tower, Unit
 from src.simulator.targeting import dist
 
 if TYPE_CHECKING:
     from src.simulator.engine import BattleEngine
-    from src.simulator.entities import PendingSpell, Tower, Unit
+    from src.simulator.entities import PendingSpell
 
 FREEZE_DURATION = 4.0
 RAGE_DURATION = 6.0
@@ -121,13 +122,13 @@ def resolve(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -
         apply_rage(spell, engine, engine.units_of(own) + engine.towers_of(own))
     elif name == "tornado":
         apply_tornado(spell, engine, engine.units_of(enemy))
-    enemies = engine.units_of(enemy) + engine.towers_of(enemy)
     step = min(ROLL_SPEED * engine.arena.dt, spell.roll_range)
-    hit = _reached(spell, enemies, step)
+    hit = _reached(spell, engine.units_of(enemy) + engine.towers_of(enemy), step)
     if damages_this_tick(spell):
-        combat.resolve_spell(spell, hit, events)
+        combat.resolve_spell(spell, [b for b in hit if isinstance(b, Unit)],
+                             [b for b in hit if isinstance(b, Tower)], events)
     if name == "freeze":
-        apply_freeze(spell, engine, enemies)
+        apply_freeze(spell, engine, hit)
     affect(hit, spell, engine)
     if step > 0:
         spell.y += mechanics._ahead(own) * step

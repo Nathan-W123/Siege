@@ -162,8 +162,16 @@ def apply_attack(
     return hit
 
 
-def resolve_spell(spell: PendingSpell, hit: list[Unit | Tower], events: list[dict]) -> None:
-    """One hit of a spell on each of those that it `hit` (reduced vs towers)."""
-    for b in hit:
-        damage = damage_tower if isinstance(b, Tower) else damage_unit
-        damage(b, spell.damage_to(b), events)
+def resolve_spell(
+    spell: PendingSpell,
+    enemy_units: list[Unit],
+    enemy_towers: list[Tower],
+    events: list[dict],
+) -> None:
+    """One hit on every enemy unit and tower the spell covers (reduced vs towers)."""
+    for e in enemy_units:
+        if e.hp > 0 and spell.hits(e):
+            damage_unit(e, spell.damage_to(e), events)
+    for t in enemy_towers:
+        if t.hp > 0 and spell.hits(t):
+            damage_tower(t, spell.damage_to(t), events)
