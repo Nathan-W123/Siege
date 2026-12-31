@@ -172,3 +172,37 @@ def test_unit_can_still_close_the_final_distance_onto_its_own_target(cards, aren
     for _ in range(50):
         eng.tick()
     assert bag.hp < bag.stats.hp  # engaged and landed hits normally
+
+
+@pytest.mark.parametrize("name", ["goblins", "barbarians", "royal_hogs", "royal_recruits",
+                                  "skeleton_army", "skeletons_evo"])
+def test_every_unit_of_a_swarm_gets_going(cards, arena, name):
+    """A swarm of four or more is dropped within half a tile, so its units
+    overlap. They used to reject each other's every step and stood there for
+    the rest of the match."""
+    eng = make_engine(cards, arena)
+    swarm = eng.spawn_units(cards[name], Side.BOTTOM, 3.5, 8.0)
+    start = {u.id: (u.x, u.y) for u in swarm}
+
+    for _ in range(100):  # 10s
+        eng.tick()
+
+    assert len(swarm) >= 4
+    for u in swarm:
+        assert dist(u.x, u.y, *start[u.id]) > 1.0
+
+
+def test_two_cards_dropped_on_one_spot_part(cards, arena):
+    eng = make_engine(cards, arena)
+    first = spawn_unit(eng, cards["knight"], Side.BOTTOM, 3.5, 8.0)
+    second = spawn_unit(eng, cards["knight"], Side.BOTTOM, 3.5, 8.0)
+
+    apart = 0.0
+    for _ in range(50):  # 5s
+        eng.tick()
+        gap = dist(first.x, first.y, second.x, second.y)
+        assert gap >= min(apart, first.radius + second.radius) - 1e-6, "never closer again"
+        apart = max(apart, gap)
+
+    assert apart >= first.radius + second.radius - 1e-6
+    assert min(first.y, second.y) > 9.0, "and both walk on"

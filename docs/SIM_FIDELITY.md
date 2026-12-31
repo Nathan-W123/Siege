@@ -105,6 +105,23 @@ units forbidden from sidestepping into the river.
 behind a tank are deliberate plays whose payoff depends on units flowing
 around each other rather than deadlocking.
 
+### Swarms get going — overlapping units may part
+
+A step was rejected whenever it ended inside another body, also for units that
+overlapped from the start. A swarm of four or more is dropped within half a tile, so
+all of its units overlap: Goblins, Barbarians, Royal Hogs, Royal Recruits, Skeleton Army
+and the evolved Skeletons stood where they had been played until something killed them.
+So did two cards dropped on one spot. Now a step is allowed if it leads two overlapping
+units apart (`collision.blocked`).
+
+*Why it matters:* 25 of the 70 ladder decks hold at least one of these cards, and a
+policy could only learn that they do nothing. This was so from 31 July to 30 December
+2026, so win rates from that time do not compare with later ones.
+
+*Still simpler than the real game:* units do not push each other. Where a tower is
+crowded, the last ones of a swarm wait behind the others instead of squeezing in (3 of 4
+Goblins and 3 of 5 Barbarians reach it).
+
 ### Tornado pulls continuously; Rage is a persistent zone
 
 Tornado now drags units a share of its total pull per tick across its

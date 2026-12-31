@@ -20,6 +20,10 @@ in the roster (`speed * dt` maxes out around 0.2 tiles at dt=0.1s vs. a
 0.5+0.5 tile radius sum), so "don't move if the destination overlaps
 someone" converges to the same standoff distance as an exact clamp within a
 fraction of a tile, at a fraction of the complexity.
+
+Units can start out overlapping: a swarm is dropped within half a tile, and two
+cards may land on one spot. Between those only steps that do not lead further
+apart are rejected. Rejecting every step would lock them in place for good.
 """
 from __future__ import annotations
 
@@ -53,6 +57,10 @@ def blocked(mover: Unit, nx: float, ny: float, all_units: list[Unit]) -> bool:
         dy = ny - other.y
         if dy > reach or dy < -reach:
             continue
-        if dx * dx + dy * dy < reach * reach:
-            return True
+        gap = dx * dx + dy * dy
+        if gap < reach * reach:
+            # Two that overlap already (dropped on one spot) may still part.
+            ox, oy = mover.x - other.x, mover.y - other.y
+            if gap <= ox * ox + oy * oy:
+                return True
     return False
