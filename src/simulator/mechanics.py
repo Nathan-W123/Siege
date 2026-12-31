@@ -253,6 +253,28 @@ def tick_spawner(unit: "Unit", engine: "BattleEngine", dt: float, events: list[d
                        "card": stats.name, "spawned": stats.spawn})
 
 
+def dig(engine: "BattleEngine", side: Side, card: "CardStats", x: float,
+        y: float) -> PendingSpell:
+    """Send a Miner or Goblin Drill on its way from the king tower to (x, y).
+
+    Nobody can aim at it or hurt it there, so it is no unit before it comes up.
+    """
+    king = engine._king_of(side)
+    return PendingSpell(side=side, x=x, y=y, radius=0.0, damage=0.0, tower_multiplier=0.0,
+                        resolve_at=engine.time + dist(king.x, king.y, x, y) / card.dig_speed,
+                        card_name=card.name)
+
+
+def comes_up(spell: PendingSpell, engine: "BattleEngine", events: list[dict]) -> bool:
+    """Whether `spell` is one that digs. If so, it stands on the board now."""
+    card = engine.cards.get(spell.card_name)
+    if card is None or not card.dig_speed:
+        return False
+    for u in engine.spawn_units(card, spell.side, spell.x, spell.y):
+        events.append({"type": "spawn", "side": u.side, "card": card.name, "unit_id": u.id})
+    return True
+
+
 def spawn_from_spell(spell: "PendingSpell", engine: "BattleEngine", events: list[dict]) -> None:
     """The units a spell brings: Goblins where their barrel lands, a Barbarian
     where his stops rolling, and Skeletons one by one on the Graveyard's rim."""

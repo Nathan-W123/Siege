@@ -41,6 +41,11 @@ def play(engine, cards, side, name, x, y):
     return engine.play_card(side, slot_of(player, name), x, seen_from(side, y))
 
 
+def place(engine, cards, side, name, x, y):
+    """Like `play`, but the card stands there at once: a drill has to dig first."""
+    return engine.spawn_units(cards[name], side, x, seen_from(side, y))
+
+
 def arrivals(engine, until):
     """(time, unit) for everything that appears before `until`. It is taken off
     the board again at once, so that it neither fights nor stands in the way."""
@@ -72,7 +77,7 @@ def until_gone(engine, unit, limit=30.0):
 
 # ------------------------------------------------------------- standing cards
 
-# When they come, in seconds after the card was placed, and how many.
+# When they come, in seconds after the card stands there, and how many.
 WAVES = {
     "tombstone": ("skeletons", {1: 2, 5: 2, 9: 2, 13: 2, 17: 2, 21: 2, 25: 2, 29: 2, 30: 4}),
     "furnace": ("fire_spirits", {1: 1, 6: 1, 11: 1, 16: 1, 21: 1, 26: 1, 28: 1}),
@@ -90,7 +95,7 @@ WAVES = {
 @pytest.mark.parametrize("name", WAVES)
 def test_a_building_lets_its_units_out(quiet, cards, side, name):
     unit, waves = WAVES[name]
-    play(quiet, cards, side, name, 9.0, 8.0)
+    place(quiet, cards, side, name, 9.0, 8.0)
     came = arrivals(quiet, 60.0)
     assert Counter(t for t, _ in came) == waves
     assert {(u.stats.name, u.side) for _, u in came} == {(unit, side)}
@@ -174,7 +179,8 @@ def test_what_a_goblin_cage_holds_waits_half_a_second(quiet, cards):
     ("tombstone", 0.0), ("witch", 0.0), ("goblin_drill", 0.5), ("graveyard", 0.4),
     ("goblin_barrel", 1.1), ("barbarian_barrel", 0.5), ("royal_delivery", 0.25)])
 def test_how_soon_they_can_act(quiet, cards, name, wait):
-    play(quiet, cards, Side.BOTTOM, name, 9.0, 12.0)
+    put = place if cards[name].dig_speed else play
+    put(quiet, cards, Side.BOTTOM, name, 9.0, 12.0)
     now, first = arrivals(quiet, 5.0)[0]
     assert first.deployed_at + first.stats.deploy_time == pytest.approx(now + wait)
 

@@ -323,6 +323,7 @@ miner:
   splash_radius: 0.0
   deploy_anywhere: true         # tunnels: any tile on the board is legal
   load_time: 0.7
+  dig_speed: 10.83   # 650 tiles per minute
 
 wall_breakers:
   type: troop
@@ -1107,6 +1108,7 @@ goblin_drill:
   spawn_ready: 0.5
   death_spawn: goblins
   death_spawn_count: 2
+  dig_speed: 5
 
 goblin_giant:
   type: troop

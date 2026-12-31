@@ -70,6 +70,7 @@ class CardStats:
     #   shield        Dark Prince, Guards and Royal Recruits: health in front
     #                 of their own. The hit that breaks it goes no further.
     #   deploy_anywhere  Miner/Goblin Drill tunnel past placement rules.
+    #   dig_speed     Tiles per second they dig, from their king tower.
     #   jumps_river   Hog Rider, Royal Hogs, Ram Rider and both Princes need
     #                 no bridge.
     #   one_shot      Spirits, Wall Breakers, Battle Ram: gone with their
@@ -87,6 +88,7 @@ class CardStats:
     death_delay: float = 0.0
     shield: float = 0.0
     deploy_anywhere: bool = False
+    dig_speed: float = 0.0
     jumps_river: bool = False
     one_shot: bool = False
     hit_stun: float = 0.0

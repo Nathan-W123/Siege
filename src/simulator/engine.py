@@ -168,6 +168,9 @@ class BattleEngine:
         if card.type == CardType.SPELL:
             self.spells.append(self.cast(side, card, x, y))
             return events
+        if card.dig_speed:
+            self.spells.append(mechanics.dig(self, side, card, x, y))
+            return events
         spawned = self.spawn_units(card, side, x, y, card.count)
         if card.second_unit:
             behind = y - 1.0 if side == Side.BOTTOM else y + 1.0
@@ -264,6 +267,8 @@ class BattleEngine:
         due = [s for s in self.spells if s.resolve_at <= self.time + TIME_EPS]
         self.spells = [s for s in self.spells if s.resolve_at > self.time + TIME_EPS]
         for s in due:
+            if mechanics.comes_up(s, self, events):
+                continue
             if s.card_name == "rage":
                 # Self-buff: targets the caster's own units, deals no damage.
                 spell_effects.apply_rage(s, self, self.units_of(s.side))
