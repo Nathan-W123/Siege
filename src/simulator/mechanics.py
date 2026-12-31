@@ -4,7 +4,8 @@ The simulator's generic move/target/hit loop covers most of the roster, but a
 handful of cards are *defined* by a mechanic outside it, and those mechanics
 are exactly the ones that drive card choice:
 
-**Charge** (Prince, Dark Prince, Battle Ram, Ram Rider; the Royal Ghost). Moving unimpeded for a few tiles makes the unit faster and its
+**Charge** (Prince, Dark Prince, Battle Ram, Ram Rider; the Royal Ghost).
+Moving unimpeded for a few tiles makes the unit faster and its
 next hit far harder. Without it, "throw a Skeleton in front of the Prince" —
 one of the cheapest positive trades in the game — is worth nothing, and the
 policy has no reason to learn it.

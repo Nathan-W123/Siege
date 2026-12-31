@@ -319,8 +319,8 @@ class BattleEngine:
                 continue
             reach = u.stats.range + u.radius + tgt.radius
             away = targeting.dist(u.x, u.y, tgt.x, tgt.y) - reach
-            if (away > 0 and not u.is_building
-                    and u.rooted_until <= self.time + TIME_EPS):
+            if ((away > 0 or movement.goes_ashore(u, tgt.y, self.arena))
+                    and not u.is_building and u.rooted_until <= self.time + TIME_EPS):
                 if u.stats.dash_to:
                     mechanics.aim_dash(u, tgt, away + u.stats.range)
                 wx, wy = movement.waypoint_toward(u, tgt.x, tgt.y, self.arena)
