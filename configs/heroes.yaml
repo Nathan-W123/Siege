@@ -9,13 +9,14 @@
 #
 # ability: dash | spawn | damage_buff | shield | taunt | split_on_death
 # ability_charge: seconds of arena time to reach full charge (~18–24s)
+# ability_uses: how often it works (default 1: once, as in the game since August 2026)
 #
 # Champions have the numbers of level 11, where they begin (see `rarity` in cards.yaml): those
 # of the public table with Supercell's changes since (configs/balance_changes.yaml). The table
 # lacks little_prince, boss_bandit and goblinstein; what balance_changes.yaml does not name of
 # them is an estimate. A hero troop has the numbers of the card it is made of (`base`), its
 # cost too. Abilities are estimates, apart from the damage of golden_knight, mighty_miner and
-# boss_bandit.
+# boss_bandit and from what balance_changes.yaml names.
 
 # --- Champions (standalone hero-slot troops) ---
 
@@ -166,8 +167,9 @@ boss_bandit:
   splash_radius: 0.0
   ability: dash
   ability_charge: 20.0
-  ability_damage: 491
+  ability_damage: 491   # in the game that of every dash, which are not her ability
   ability_radius: 2.0
+  ability_uses: 2
 
 goblinstein:
   type: troop

@@ -294,6 +294,7 @@ class CardStats:
     evolution_of: str = ""
     ability: str = ""             # dash | spawn | damage_buff | shield | taunt | split_on_death
     ability_charge: float = 0.0   # seconds on arena to reach full charge
+    ability_uses: int = 1         # how often in all: once since August 2026
     ability_damage: float = 0.0 # burst damage (dash) or multiplier (buff)
     ability_radius: float = 0.0
     ability_duration: float = 0.0

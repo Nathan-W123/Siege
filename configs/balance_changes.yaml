@@ -439,6 +439,7 @@ cards:
     damage: {today: 245, level_11: 245, changed: [2026-01]}
     hit_speed: {today: 1.1, changed: [2026-01]}
     ability_damage: {today: 491, level_11: 491, changed: [2026-01]}
+    ability_uses: {today: 2, changed: [2025-07, 2026-08], note: "all others once since 2026-08"}
   goblinstein:   # the Monster
     hp: {today: 2240, level_11: 2240, changed: [2024-11, 2025-02, 2025-04, 2025-09, 2026-08]}
     damage: {today: 128, level_11: 128, changed: [deckai]}

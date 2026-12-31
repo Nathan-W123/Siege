@@ -36,6 +36,7 @@ class Unit:
     radius: float = field(init=False)   # of its body
     max_hp: float = field(init=False)   # nobody heals it beyond this
     ability_charge: float = 0.0   # 0–1 progress toward next hero ability
+    ability_used: int = 0         # how often it has used it
     damage_multiplier: float = 1.0
     buff_until: float = 0.0       # sim time when the damage buff expires
     shield_hp: float = 0.0        # health in front of its own: the card's shield, or an ability's

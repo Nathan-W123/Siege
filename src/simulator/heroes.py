@@ -12,9 +12,9 @@ if TYPE_CHECKING:
 
 
 def tick_hero_abilities(engine: BattleEngine, dt: float, events: list[dict]) -> None:
-    """Charge heroes on arena and auto-trigger at full charge."""
+    """Charge heroes on arena and auto-trigger at full charge, as often as they may."""
     for u in engine.units:
-        if u.hp <= 0 or not u.is_hero:
+        if u.hp <= 0 or not u.is_hero or u.ability_used >= u.stats.ability_uses:
             continue
         charge_time = u.stats.ability_charge
         if charge_time <= 0:
@@ -22,6 +22,7 @@ def tick_hero_abilities(engine: BattleEngine, dt: float, events: list[dict]) -> 
         u.ability_charge = min(1.0, u.ability_charge + dt / charge_time)
         if u.ability_charge >= 1.0:
             u.ability_charge = 0.0
+            u.ability_used += 1
             trigger_ability(u, engine, events)
 
     for u in engine.units:
@@ -87,7 +88,7 @@ def _dash(hero: Unit, engine: BattleEngine, events: list[dict]) -> None:
             combat.damage_unit(e, dmg, events)
     for t in towers:
         if t.hp > 0 and dist(hero.x, hero.y, t.x, t.y) <= radius + t.radius:
-            combat.damage_tower(t, dmg * 0.35, events)
+            combat.damage_tower(t, dmg, events)
 
 
 def _spawn(hero: Unit, engine: BattleEngine, events: list[dict]) -> None:

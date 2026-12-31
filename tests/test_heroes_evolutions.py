@@ -121,6 +121,29 @@ def test_hero_ability_dash_deals_damage(cards, arena):
     assert enemy.hp < hp_before or hero.x != 10.0
 
 
+def test_a_dash_does_all_its_damage_to_a_tower(cards, arena):
+    """Neither the card table nor a page takes anything off."""
+    engine = make_engine(cards, arena)
+    tower = next(t for t in engine.towers if t.side == Side.TOP and t.kind == "princess_left")
+    knight = spawn_unit(engine, cards["golden_knight"], Side.BOTTOM, tower.x, tower.y - 4.0)
+    trigger_ability(knight, engine, [])
+    assert tower.stats.hp - tower.hp == cards["golden_knight"].ability_damage
+
+
+@pytest.mark.parametrize("name, uses", [("golden_knight", 1), ("hero_giant", 1),
+                                        ("boss_bandit", 2)])
+def test_how_often_an_ability_can_be_used(cards, arena, name, uses):
+    """Once since August 2026, all but Boss Bandit's."""
+    engine = make_engine(cards, arena)
+    engine.towers = [t for t in engine.towers if t.is_king]
+    card = replace(cards[name], speed=0.0, damage=1.0)      # so that the match goes on
+    spawn_unit(engine, card, Side.BOTTOM, 9.0, 8.0, hp=100_000.0)
+    used = 0
+    for _ in range(round(3.5 * card.ability_charge / arena.dt)):
+        used += sum(e["type"] == "hero_ability" for e in engine.tick())
+    assert used == uses
+
+
 def test_hero_spawn_ability(cards, arena):
     engine = make_engine(cards, arena)
     sk = cards["skeleton_king"]
